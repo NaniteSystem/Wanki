@@ -6,8 +6,11 @@ import kotlin.math.roundToInt
 
 /** [MASK] = «Скотч»: draws tape masks, [TEXT] puts text blocks where it taps (page objects, on notebook pages). */
 enum class ToolKind { PEN, MARKER, HIGHLIGHTER, ERASER, LASSO, MASK, TEXT;
+
     /** Leaves ink: it has a colour, a width and an opacity. */
     val draws: Boolean get() = this == PEN || this == MARKER || this == HIGHLIGHTER
+    /** Text blocks are written in the pen's colour. */
+    val hasColor: Boolean get() = draws || this == TEXT
 }
 
 /** What the toolbar has selected. The pen's eraser end and its side button always erase. */
@@ -44,7 +47,7 @@ data class ToolSelection(
     }
 
     /** A colour was picked on the toolbar: a tool without colours gives way to the pen. */
-    fun withColor(c: Int): ToolSelection = copy(color = c, kind = if (kind.draws) kind else ToolKind.PEN)
+    fun withColor(c: Int): ToolSelection = copy(color = c, kind = if (kind.hasColor) kind else ToolKind.PEN)
 
     fun brush(): InkBrush = when (kind) {
         ToolKind.MARKER -> InkBrush(BrushKind.MARKER, translucent(markerOpacity), size * 1.6f)

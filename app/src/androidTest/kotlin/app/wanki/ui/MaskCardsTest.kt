@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import app.wanki.data.AnswerMode
 import app.wanki.data.PageEntity
@@ -109,7 +110,7 @@ class MaskCardsTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("menu"), 10_000)
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-mask-cards"), 10_000)
-        rule.onNodeWithTag("menu-mask-cards").performClick()
+        rule.onNodeWithTag("menu-mask-cards").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasText("Новых карточек: 2", substring = true), 10_000)
         rule.onNodeWithTag("mask-cards-add").performClick()
         rule.waitUntil(5_000) { cards(m.page).size == 2 }
@@ -117,7 +118,7 @@ class MaskCardsTest {
         // again: nothing new
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-mask-cards"), 10_000)
-        rule.onNodeWithTag("menu-mask-cards").performClick()
+        rule.onNodeWithTag("menu-mask-cards").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasText("уже есть карточки", substring = true), 10_000)
         rule.onNodeWithTag("mask-cards-add").assertIsNotEnabled()
         assertEquals(0, runBlocking { repo.addMaskCards(deck.id, m.page.id) })

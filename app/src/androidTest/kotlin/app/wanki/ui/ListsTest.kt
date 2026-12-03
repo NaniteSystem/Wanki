@@ -9,6 +9,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import app.wanki.MainActivity
@@ -67,7 +68,7 @@ class ListsTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("note-${b.id}"), 10_000)
         assertTrue(top("note-${b.id}") < top("note-${a.id}"))
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-sort-TITLE").performClick()
+        rule.onNodeWithTag("menu-sort-TITLE").performScrollTo().performClick()
         rule.waitForIdle()
         assertTrue(top("note-${a.id}") < top("note-${b.id}"))
         rule.activityRule.scenario.recreate()

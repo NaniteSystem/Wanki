@@ -146,7 +146,7 @@ fun DiaryScreen(onOpenDay: (Long) -> Unit) {
 }
 
 @Composable
-fun DiaryDayScreen(epochDay: Long, onBack: () -> Unit, onMemorize: (String) -> Unit = {}) {
+fun DiaryDayScreen(epochDay: Long, onBack: () -> Unit, onMemorize: (String) -> Unit = {}, onSearch: () -> Unit = {}) {
     val graph = LocalContext.current.graph
     val date = LocalDate.ofEpochDay(epochDay)
     val loadedDiary by produceState<app.wanki.data.NotebookEntity?>(null) { value = ui { graph.repository.diary() } }
@@ -193,6 +193,7 @@ fun DiaryDayScreen(epochDay: Long, onBack: () -> Unit, onMemorize: (String) -> U
         state,
         title = "${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.FULL, ru)} ${date.year}",
         onBack = onBack,
+        onSearch = onSearch,
         modifier = Modifier.fillMaxSize(),
         subtitle = date.dayOfWeek.getDisplayName(TextStyle.FULL, ru).replaceFirstChar { it.uppercase() },
         menu = listOf(

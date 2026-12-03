@@ -176,7 +176,7 @@ class PaperTest {
         val nb = runBlocking { repo.createNotebook(title, PageTemplate.LINED, "auto") }
         open(title)
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-notebook-settings").performClick()
+        rule.onNodeWithTag("menu-notebook-settings").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("settings-save"), 5_000)
         rule.onNodeWithTag("settings-landscape").performScrollTo().assertIsEnabled()
         rule.onNodeWithTag("settings-size-ENDLESS").performScrollTo().assertExists()
@@ -190,7 +190,7 @@ class PaperTest {
         rule.waitForIdle()
         // the paper dialog of an endless page cannot turn it
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-template").performClick()
+        rule.onNodeWithTag("menu-template").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("paper-landscape"), 5_000)
         rule.onNodeWithTag("paper-landscape").assertIsNotEnabled()
     }

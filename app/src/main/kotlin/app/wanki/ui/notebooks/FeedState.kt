@@ -74,6 +74,9 @@ class FeedState(
     val history = FeedHistory()
     private val pool = TilePool()
 
+    /** «Только чтение»: nothing can be written. */
+    val locked: Boolean get() = ui.locked
+
     /** The editors of the pages in memory, by page id. */
     val loaded = mutableStateMapOf<String, FeedPage>()
     /** Where the content of unloaded endless pages ends, so they keep their height. */
@@ -105,7 +108,7 @@ class FeedState(
         // the sheet has its real size from here on, before anything is drawn on it or the view is stored
         loaded.getValue(page.id).state.onLoaded = { viewport.setSheets(sheets()); viewport.settle() }
         viewport.working = { active.state.page.id }
-        viewport.canPull = { AutoPage.afterPull(lastEmpty(), pageSize == PageSize.ENDLESS, adding()) }
+        viewport.canPull = { !locked && AutoPage.afterPull(lastEmpty(), pageSize == PageSize.ENDLESS, adding()) }
         viewport.setSheets(sheets())
         viewport.startAt(page.id, page.viewScale, page.viewX ?: 0f, page.viewY ?: 0f)
     }
@@ -214,6 +217,7 @@ class FeedState(
 
     /** Stores what is not stored yet on every page in memory. */
     suspend fun saveAll() {
+        loaded.values.forEach { it.state.layer.settle() }
         val all = savers
         all.forEach { it.request() }
         all.forEach { it.flush() }
@@ -252,7 +256,8 @@ class FeedState(
     private val beside = InkTarget(null, null, nav, writable = false)
 
     private fun target(p: FeedPage) = InkTarget(
-        p.state.page.id, p.state.layer, p.state.viewport, p.state.loaded && !p.state.readOnly && !p.state.retired, p.state::onMask, p.state.bounds,
+        p.state.page.id, p.state.layer, p.state.viewport, p.state.loaded && !p.state.readOnly && !p.state.retired && !locked,
+        p.state::onMask, p.state::onText, p.state::onReadTap, p.state.bounds,
     )
 
     /** Writing, erasing or selecting starts on a page: a selection on another one is over. */
@@ -263,7 +268,11 @@ class FeedState(
         for (p in loaded.values) if (p.state.page.id != id && p.state.layer.hasSelection) p.state.layer.clearSelection()
     }
 
-    internal fun onTap(t: Tap) = if (t == Tap.TWO_FINGER) undo() else redo()
+    internal fun onTap(t: Tap) = when (t) {
+        Tap.TWO_FINGER -> undo()
+        Tap.THREE_FINGER -> redo()
+        Tap.FOUR_FINGER -> Unit
+    }
 
     /** A finger or pen on the canvas stops a fling and the way back of a pull. */
     fun onTouched() {

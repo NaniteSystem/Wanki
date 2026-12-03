@@ -337,7 +337,38 @@ class MigrationTest {
         assertEquals(listOf(listOf("m1", "MASK")), rows("SELECT id, kind FROM page_objects"))
     }
 
+    @Test
+    fun migrate14To15LeavesEverythingWritable() {
+        helper.createDatabase(DB15, 14).apply {
+            execSQL(
+                "INSERT INTO notebooks (id, title, kind, language, template, updatedAt, deleted, pinned, createdAt, deletedAt, pageSize, landscape, color, icon, cover, term, archived, pageMode) " +
+                    "VALUES ('nb', 'Матан', 'NOTEBOOK', 'ru', 'GRID', 900, 0, 1, 800, NULL, 'A4', 0, 'BLUE', 'BOOK', '', '1 курс', 0, 'SINGLE')",
+            )
+            execSQL("INSERT INTO sections (id, notebookId, title, color, position, deleted) VALUES ('s', 'nb', 'Лекции', 'BLUE', 0, 0)")
+            execSQL("INSERT INTO entries (id, sectionId, title, date, number, position, createdAt, updatedAt, autoTitle, deleted) VALUES ('e', 's', 'Лекция 1', 20000, 1, 0, 5, 6, 1, 0)")
+            execSQL("INSERT INTO pages (id, notebookId, pageIndex, template, updatedAt, deleted, landscape, entryId, viewScale, viewX, viewY, backgroundTurn) VALUES ('p', 'nb', 0, 'LINED', 5, 0, 1, 'e', 2, -3, -4, 1)")
+            execSQL("INSERT INTO page_ink (pageId, strokes, recognizedText, recognizedAt, updatedAt) VALUES ('p', X'010203', 'предел', 7, 8)")
+            execSQL("INSERT INTO page_objects (id, pageId, kind, x, y, w, h, rotation, z, text, color, textSize, media, updatedAt) VALUES ('m1', 'p', 'MASK', 1, 2, 3, 4, 0, 0, '', 0, 32, NULL, 9)")
+            execSQL("INSERT INTO source_refs (id, noteId, kind, sourceId, objectId, linked, detached, createdAt, suspendedByDetach) VALUES ('r', 'n', 'PAGE', 'p', 'm1', 1, 0, 5, 0)")
+            execSQL("INSERT INTO bookmarks (pageId, title, color, createdAt) VALUES ('p', 'Теорема', 'RED', 5)")
+            execSQL("INSERT INTO outline_items (id, pageId, title, level, position, collapsed, createdAt) VALUES ('o', 'p', 'Пределы', 1, 0, 0, 5)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB15, 15, true, WankiDatabase.MIGRATION_14_15)
+        fun rows(sql: String): List<List<String?>> = db.query(sql).use { c ->
+            buildList { while (c.moveToNext()) add((0 until c.columnCount).map { c.getString(it) }) }
+        }
+        assertEquals(listOf(listOf("Матан", "900", "1 курс", "SINGLE", "0")), rows("SELECT title, updatedAt, term, pageMode, readOnly FROM notebooks"))
+        assertEquals(listOf(listOf("e", "Лекция 1", "20000", "1", "0")), rows("SELECT id, title, date, number, readOnly FROM entries"))
+        assertEquals(listOf(listOf("p", "e", "1", "1")), rows("SELECT id, entryId, landscape, backgroundTurn FROM pages"))
+        assertEquals(listOf(listOf("3", "предел")), rows("SELECT length(strokes), recognizedText FROM page_ink"))
+        assertEquals(listOf(listOf("p", "m1")), rows("SELECT sourceId, objectId FROM source_refs"))
+        assertEquals(listOf(listOf("m1", "MASK")), rows("SELECT id, kind FROM page_objects"))
+        assertEquals(listOf(listOf("Теорема", "Пределы")), rows("SELECT b.title, o.title FROM bookmarks b JOIN outline_items o ON o.pageId = b.pageId"))
+    }
+
     private companion object {
+        const val DB15 = "migration-test-15"
         const val DB14 = "migration-test-14"
         const val DB13 = "migration-test-13"
         const val DB12 = "migration-test-12"

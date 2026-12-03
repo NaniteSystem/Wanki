@@ -10,6 +10,9 @@ import app.wanki.input.ToolSelection
 import app.wanki.input.decode
 import app.wanki.input.encode
 import app.wanki.scoring.ScoringConfig
+import app.wanki.ui.toolbar.BarConfig
+import app.wanki.ui.toolbar.BarSpot
+import app.wanki.ui.toolbar.QuickColors
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -38,6 +41,31 @@ class Settings(context: Context) {
     var panelPinned by pref("panelPinned", false)
     var panelOpen by pref("panelOpen", false)
     var panelTab by pref("panelTab", "")
+
+    // the page editor: the floating toolbar (`ui/toolbar`) and what the screen does
+    /** The toolbar is on the page. */
+    var barShown by pref("barShown", true)
+    private var barSpotRaw by pref("barSpot", "")
+    /** Where the toolbar is. */
+    var barSpot: BarSpot
+        get() = BarSpot.decode(barSpotRaw)
+        set(v) { barSpotRaw = v.encode() }
+    private var barConfigRaw by pref("barItems", "")
+    /** What is on the toolbar, in order. */
+    var barConfig: BarConfig
+        get() = BarConfig.decode(barConfigRaw)
+        set(v) { barConfigRaw = v.encode() }
+    private var quickColorsRaw by pref("barColors", "")
+    /** The colours on the toolbar. */
+    var quickColors: List<Int>
+        get() = QuickColors.decode(quickColorsRaw)
+        set(v) { quickColorsRaw = QuickColors.encode(v) }
+    /** A double tap of the pen's tip calls the toolbar. */
+    var penDoubleTap by pref("penDoubleTap", true)
+    /** The toolbar's side: the one the writing hand does not cover. */
+    var leftHanded by pref("leftHanded", false)
+    /** The screen stays on while an editor is open. */
+    var keepScreenOn by pref("keepScreenOn", true)
     var reminderEnabled by pref("reminderEnabled", false)
     /** Daily reminder time, minutes after midnight. */
     var reminderMinutes by pref("reminderMinutes", 19 * 60)

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -92,7 +93,7 @@ class PageObjectsUiTest {
     private fun menu(item: String) {
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag(item), 5_000)
-        rule.onNodeWithTag(item).performClick()
+        rule.onNodeWithTag(item).performScrollTo().performClick()
         rule.waitForIdle()
     }
 
@@ -110,7 +111,7 @@ class PageObjectsUiTest {
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-insert-text"), 5_000)
         if (shots) shot("insert-menu")
-        rule.onNodeWithTag("menu-insert-text").performClick()
+        rule.onNodeWithTag("menu-insert-text").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("text-block-field"), 5_000)
         rule.onNodeWithTag("text-block-field").performTextInput(text)
         size?.let { rule.onNodeWithTag("text-size-$it").performClick() }
@@ -121,13 +122,15 @@ class PageObjectsUiTest {
 
     private fun lassoAll() {
         rule.onNodeWithTag("tool-LASSO").performClick()
-        rule.onNodeWithTag("page-canvas").performTouchInput {
-            down(Offset(width * 0.03f, height * 0.03f))
-            moveTo(Offset(width * 0.97f, height * 0.03f))
-            moveTo(Offset(width * 0.97f, height * 0.97f))
-            moveTo(Offset(width * 0.03f, height * 0.97f))
-            moveTo(Offset(width * 0.03f, height * 0.04f))
-            up()
+        rule.withoutToolbar {
+            rule.onNodeWithTag("page-canvas").performTouchInput {
+                down(Offset(width * 0.03f, height * 0.03f))
+                moveTo(Offset(width * 0.97f, height * 0.03f))
+                moveTo(Offset(width * 0.97f, height * 0.97f))
+                moveTo(Offset(width * 0.03f, height * 0.97f))
+                moveTo(Offset(width * 0.03f, height * 0.04f))
+                up()
+            }
         }
         rule.waitUntilAtLeastOneExists(hasTestTag("sel-more"), 5_000)
     }
@@ -213,7 +216,7 @@ class PageObjectsUiTest {
         rule.waitUntil(5_000) { stored(page).size == 1 }
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-insert-image"), 5_000)
-        rule.onNodeWithTag("menu-insert-image").performClick()
+        rule.onNodeWithTag("menu-insert-image").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("insert-gallery"), 5_000)
         assertTrue(rule.onAllNodes(hasTestTag("insert-camera")).fetchSemanticsNodes().isNotEmpty())
         shot("picture-menu")
@@ -260,7 +263,7 @@ class PageObjectsUiTest {
         fun pick() {
             rule.onNodeWithTag("menu").performClick()
             rule.waitUntilAtLeastOneExists(hasTestTag("menu-insert-image"), 5_000)
-            rule.onNodeWithTag("menu-insert-image").performClick()
+            rule.onNodeWithTag("menu-insert-image").performScrollTo().performClick()
             rule.waitUntilAtLeastOneExists(hasTestTag("insert-gallery"), 5_000)
             rule.onNodeWithTag("insert-gallery").performClick()
         }

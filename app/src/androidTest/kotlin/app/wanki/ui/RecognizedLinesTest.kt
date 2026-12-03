@@ -82,8 +82,7 @@ class RecognizedLinesTest {
         rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         // «Текст» is in the overflow menu on a phone, a header button on a wide screen
-        if (rule.onAllNodes(hasTestTag("show-text")).fetchSemanticsNodes().isEmpty()) rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("show-text").performClick()
+        rule.headerMenu("show-text")
     }
 
     private fun waitCalls(n: Int) {

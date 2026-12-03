@@ -364,6 +364,9 @@ interface NotebookDao {
     @Query("UPDATE notebooks SET pageMode = :mode WHERE id = :id")
     suspend fun setPageMode(id: String, mode: String)
 
+    @Query("UPDATE notebooks SET readOnly = :readOnly WHERE id = :id")
+    suspend fun setReadOnly(id: String, readOnly: Boolean)
+
     @Query("UPDATE notebooks SET archived = :archived WHERE id = :id")
     suspend fun setArchived(id: String, archived: Boolean)
 
@@ -632,6 +635,9 @@ interface StructureDao {
 
     @Query("UPDATE entries SET title = :title, autoTitle = 0, updatedAt = :now WHERE id = :id")
     suspend fun renameEntry(id: String, title: String, now: Long)
+
+    @Query("UPDATE entries SET readOnly = :readOnly WHERE id = :id")
+    suspend fun setEntryReadOnly(id: String, readOnly: Boolean)
 
     /** Follows the first recognised line; a title the user typed meanwhile stays. */
     @Query("UPDATE entries SET title = :title WHERE id = :id AND autoTitle = 1 AND title != :title")

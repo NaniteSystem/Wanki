@@ -745,6 +745,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
 
     /** Reverts the last edit; false when nothing was undone (no edit, or an eraser drag or transform is open). */
     fun undo(): Boolean {
+        settle()
         if (gestureOpen) return false
         val e = undoStack.removeLastOrNull() ?: return false
         when (e) {
@@ -760,8 +761,19 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         return true
     }
 
+    /** What the pen's last tap made and the input still holds back (it may be half of a double tap); run to add it. Main thread. */
+    var waiting: (() -> Unit)? = null
+
+    /** Adds what is [waiting]: before anything that needs the page complete. */
+    fun settle() {
+        val w = waiting ?: return
+        waiting = null
+        w()
+    }
+
     /** Re-applies the last undone edit; false when nothing was redone. */
     fun redo(): Boolean {
+        settle()
         if (gestureOpen) return false
         val e = redoStack.removeLastOrNull() ?: return false
         when (e) {

@@ -75,13 +75,15 @@ class CardFromSelectionTest {
     /** Lasso loop over the fraction [x0]..[x1] of the canvas width. */
     private fun lasso(layer: InkLayer, x0: Float, x1: Float) {
         rule.onNodeWithTag("tool-LASSO").performClick()
-        rule.onNodeWithTag("page-canvas").performTouchInput {
-            down(Offset(width * x0, height * 0.02f))
-            moveTo(Offset(width * x1, height * 0.02f))
-            moveTo(Offset(width * x1, height * 0.6f))
-            moveTo(Offset(width * x0, height * 0.6f))
-            moveTo(Offset(width * x0, height * 0.03f))
-            up()
+        rule.withoutToolbar {
+            rule.onNodeWithTag("page-canvas").performTouchInput {
+                down(Offset(width * x0, height * 0.02f))
+                moveTo(Offset(width * x1, height * 0.02f))
+                moveTo(Offset(width * x1, height * 0.6f))
+                moveTo(Offset(width * x0, height * 0.6f))
+                moveTo(Offset(width * x0, height * 0.03f))
+                up()
+            }
         }
         rule.waitUntil(5_000) { rule.runOnUiThread { layer.hasSelection } }
     }

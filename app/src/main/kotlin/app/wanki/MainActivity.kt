@@ -1,5 +1,14 @@
 package app.wanki
 
+import android.view.KeyEvent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import app.wanki.input.PenKeys
+import app.wanki.ui.common.FocusMode
+import app.wanki.ui.common.LocalFocusMode
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -38,12 +47,26 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             WankiTheme(tokens) {
+                val focus = rememberSaveable(saver = FocusMode.Saver) { FocusMode() }
+                DisposableEffect(focus.on) {
+                    val bars = WindowCompat.getInsetsController(window, window.decorView)
+                    if (focus.on) {
+                        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        bars.hide(WindowInsetsCompat.Type.systemBars())
+                    } else bars.show(WindowInsetsCompat.Type.systemBars())
+                    onDispose { }
+                }
                 Surface(Modifier.fillMaxSize()) {
-                    Box(Modifier.safeDrawingPadding()) { MainShell() }
+                    CompositionLocalProvider(LocalFocusMode provides focus) {
+                        Box(if (focus.on) Modifier else Modifier.safeDrawingPadding()) { MainShell() }
+                    }
                 }
             }
         }
     }
+
+    /** Some pens send their side button as a key, whatever has the focus. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = PenKeys.onKey(event) || super.dispatchKeyEvent(event)
 
     /** Tile bitmaps are a cache: give their memory back when the system asks. */
     override fun onTrimMemory(level: Int) {

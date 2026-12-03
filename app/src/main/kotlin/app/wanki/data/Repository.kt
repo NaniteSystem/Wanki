@@ -754,6 +754,18 @@ class Repository(private val db: WankiDatabase) {
     /** How the notebook shows its pages (not an edit: its date stays). */
     suspend fun setPageMode(id: String, mode: PageMode) = notebooks.setPageMode(id, mode.name)
 
+    /** «Только чтение» for the whole notebook. */
+    suspend fun setNotebookReadOnly(id: String, readOnly: Boolean) = notebooks.setReadOnly(id, readOnly)
+
+    /** «Только чтение» for an entry. */
+    suspend fun setEntryReadOnly(id: String, readOnly: Boolean) = structure.setEntryReadOnly(id, readOnly)
+
+    /** The pages of an entry can be written on again: neither it nor its notebook is for reading only. */
+    suspend fun allowEditing(notebookId: String, entryId: String) = db.withTransaction {
+        notebooks.setReadOnly(notebookId, false)
+        structure.setEntryReadOnly(entryId, false)
+    }
+
     suspend fun setArchived(id: String, archived: Boolean) = notebooks.setArchived(id, archived)
 
     suspend fun setPinned(kind: TrashKind, id: String, pinned: Boolean) = when (kind) {

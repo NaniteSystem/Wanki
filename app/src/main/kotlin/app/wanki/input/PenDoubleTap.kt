@@ -72,6 +72,8 @@ class PenDoubleTap(private val slop: Float, private val reach: Float) {
         /** Since the pen last lifted, for a tap that is not part of the writing. */
         const val QUIET_MS = 400L
         const val REACH_DP = 24f
+        /** Small, so that a comma or the short stroke of a character is not a tap. */
+        const val SLOP_DP = 4f
     }
 }
 

@@ -1,5 +1,7 @@
 package app.wanki
 
+import app.wanki.ui.withoutToolbar
+import app.wanki.ui.headerMenu
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -135,7 +137,7 @@ class SmokeTest {
             val t = SystemClock.uptimeMillis()
             for ((i, act) in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).withIndex()) {
                 InstrumentationRegistry.getInstrumentation()
-                    .sendPointerSync(MotionEvent.obtain(t, t + i * 50L, act, dm.widthPixels * 0.5f, top + 40 * dm.density, 0))
+                    .sendPointerSync(MotionEvent.obtain(t, t + i * 50L, act, dm.widthPixels * 0.5f, top + 24 * dm.density, 0))
             }
             SystemClock.sleep(300)
             rule.waitForIdle()
@@ -149,7 +151,7 @@ class SmokeTest {
     private fun menu(item: String) {
         rule.onNode(hasTestTag("menu")).performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag(item), 5_000)
-        rule.onNode(hasTestTag(item)).performClick()
+        rule.onNode(hasTestTag(item)).performScrollTo().performClick()
     }
 
     /** One event of a pen gesture, injected like the hardware would (the hold is real time). */
@@ -490,13 +492,15 @@ class SmokeTest {
         shot("06-notebook-page")
         // lasso around the writing → text actions
         rule.onNode(hasTestTag("tool-LASSO")).performClick()
-        rule.onNode(hasTestTag("page-canvas")).performTouchInput {
-            down(Offset(width * 0.05f, height * 0.15f))
-            moveTo(Offset(width * 0.95f, height * 0.15f))
-            moveTo(Offset(width * 0.95f, height * 0.95f))
-            moveTo(Offset(width * 0.05f, height * 0.95f))
-            moveTo(Offset(width * 0.05f, height * 0.16f))
-            up()
+        rule.withoutToolbar {
+            rule.onNode(hasTestTag("page-canvas")).performTouchInput {
+                down(Offset(width * 0.05f, height * 0.15f))
+                moveTo(Offset(width * 0.95f, height * 0.15f))
+                moveTo(Offset(width * 0.95f, height * 0.95f))
+                moveTo(Offset(width * 0.05f, height * 0.95f))
+                moveTo(Offset(width * 0.05f, height * 0.16f))
+                up()
+            }
         }
         rule.waitUntilAtLeastOneExists(hasText("Текст и перевод"), 5_000)
         shot("07-notebook-lasso")
@@ -505,11 +509,10 @@ class SmokeTest {
         shot("07b-text-dialog")
         rule.onNode(hasText("Закрыть")).performClick()
         // «Текст» lives in the notebook header's overflow menu
-        rule.onNode(hasTestTag("menu")).performClick()
-        rule.onNode(hasTestTag("show-text")).performClick()
+        rule.headerMenu("show-text")
         shot("07c-notebook-text")
         // a second page, back to the first, and the pen popup
-        rule.onNode(hasTestTag("add-page")).performClick()
+        rule.headerMenu("add-page")
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
         rule.onNode(hasTestTag("page-prev")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 2"), 10_000)
@@ -524,7 +527,7 @@ class SmokeTest {
         val dm = rule.activity.resources.displayMetrics
         val top = rule.activity.window.decorView.rootWindowInsets?.systemWindowInsetTop ?: 0
         val x = dm.widthPixels * 0.5f
-        val y = top + 40 * dm.density
+        val y = top + 24 * dm.density
         for ((i, act) in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP).withIndex()) {
             inst.sendPointerSync(android.view.MotionEvent.obtain(t, t + i * 50L, act, x, y, 0))
         }
@@ -534,7 +537,7 @@ class SmokeTest {
         val repo = rule.activity.graph.repository
         val nb = runBlocking { repo.observeNotebooks(NotebookKind.NOTEBOOK).first().maxBy { it.notebook.createdAt }.notebook.id }
         val (p1, p2) = runBlocking { repo.pages(nb).map { it.id } }
-        rule.onNode(hasTestTag("pages-grid")).performClick()
+        rule.headerMenu("pages-grid")
         rule.waitUntilAtLeastOneExists(hasTestTag("page-thumb-1"), 10_000)
         shot("23-page-grid")
         val first = rule.onNode(hasTestTag("page-thumb-0")).fetchSemanticsNode().boundsInRoot.center

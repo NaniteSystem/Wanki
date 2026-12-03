@@ -80,7 +80,7 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
   (`InkTarget`), each page keeps its own `PageEditorState`/`InkLayer`/`InkTiles` behind a `FeedPageViewport`, the tiles share a
   `TilePool`. Only `FeedWindow` (visible ± 1, kept until ± 2, plus pinned pages) is in memory. Undo goes across pages
   (`FeedHistory`). `AutoPage` adds a page after a stroke in the bottom 15 % of the last sheet or a pull past the end, never
-  while the last page is empty, never in `ENDLESS`. `PageChrome` (header, toolbar, panels) works on `FeedState.active`.
+  while the last page is empty, never in `ENDLESS`. `PageChrome` (header, floating toolbar, panels) works on `FeedState.active`.
 - Notebooks (kind `NOTEBOOK`) hold `sections` → `entries` → pages (`pages.entryId`, `pageIndex` counts within the entry; null for
   diary and boards). DB v12. A live page is one whose page, entry, section and notebook are all not deleted: trashing a section
   or entry flags only its own row (queries use `PAGE_PLACE`/`PLACE_LIVE` in `Daos.kt`). The editor and page grid work within one
@@ -101,6 +101,15 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
   card suspended + ref `detached` (undo un-suspends only what the detach suspended), masks moved/copied repoint or get
   new ids. A mask card's fields hold `[mask:<refId>]` (ref id, stable when the mask moves); `CardBlock.Mask` renders the
   page live around the mask (`renderMaskCard`), «Источник удалён» when gone.
+- Page screens (`PageChrome`) have a thin header (`EditorHeader`; everything else is in its ⋮ menu) and the floating toolbar
+  (`ui/toolbar`: `FloatingToolbar`/`BarState`, pure logic in `BarDock`, `BarSpot`, `BarConfig`, `QuickColors`; place, items and colours
+  are in `Settings`). Notes keep `InkToolbar`. The pen calls the bar with a double tap (`PenDoubleTap`: ≤ 300 ms, ≤ 24 dp; `InkInputHandler`
+  holds the first tap's dot or erasing back until it is known not to be one — `InkLayer.waiting`, `settle()` adds it at once) or two
+  presses of its button (`ButtonDoublePress`, `PenKeys`). The canvas asks the screen through `CanvasCalls`.
+- Focus mode (`LocalFocusMode`, four-finger tap): `MainActivity` hides the system bars, `MainShell` the rail, `PageChrome` the rest; left with
+  the same tap or «Назад», and with the screen.
+- «Только чтение» (`notebooks.readOnly`, `entries.readOnly`, DB v15) is `PageUiState.locked`: nothing is drawn, pen and finger scroll, a tap
+  opens tape or an address in a text block (`PageLinks`). `PageEditorState.readOnly` is something else: unreadable ink.
 - Page media are `page-<uuid>.jpg|png|pdf` in the media folder (pictures ≤ 2048 px, imported PDFs kept whole as
   backgrounds). The daily purge deletes unreferenced `page-*` files older than 24 h; pages in the trash keep theirs.
   Memory caches are bounded by bytes: tiles 64 MB, pictures min(32 MB, heap/8), PDF backgrounds 48 MB.

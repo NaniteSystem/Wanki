@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -69,7 +70,7 @@ class PdfUiTest {
     private fun menu(item: String) {
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag(item), 5_000)
-        rule.onNodeWithTag(item).performClick()
+        rule.onNodeWithTag(item).performScrollTo().performClick()
         rule.waitForIdle()
     }
 

@@ -49,6 +49,8 @@ fun InkSurface(
     enabled: Boolean = true,
     /** Pan and zoom still work, drawing, erasing and selecting do not. */
     readOnly: Boolean = false,
+    /** «Только чтение»: like [readOnly], the pen scrolls too and a tap calls [onReadTap]. */
+    reading: Boolean = false,
     showInk: Boolean = true,
     gestures: Boolean = false,
     eraser: EraserSettings = EraserSettings(),
@@ -62,6 +64,10 @@ fun InkSurface(
     openMasks: Set<String> = emptySet(),
     /** A finished «Скотч» gesture; null where there is no tape. */
     onMask: ((List<androidx.compose.ui.geometry.Offset>, MaskGesture) -> Unit)? = null,
+    /** A tap with the «Текст» tool (world coordinates); null where there are no text blocks. */
+    onText: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
+    onReadTap: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
+    calls: CanvasCalls? = null,
     overlay: DrawScope.() -> Unit = {},
 ) {
     // made at first use: canvases with tiles never draw strokes one by one
@@ -80,6 +86,8 @@ fun InkSurface(
     var line by remember { mutableStateOf<LinePreview?>(null) }
     val swiped by rememberUpdatedState(onPageSwipe)
     val masked by rememberUpdatedState(onMask)
+    val textTapped by rememberUpdatedState(onText)
+    val readTapped by rememberUpdatedState(onReadTap)
     val cursorColor = MaterialTheme.colorScheme.onSurfaceVariant
     val scaleIcon = painterResource(R.drawable.ic_open_in_full)
     val rotateIcon = painterResource(R.drawable.ic_rotate_right)
@@ -109,7 +117,7 @@ fun InkSurface(
                 drawSelection(layer, scale, touchPx)
                 line?.let { drawLinePreview(it) }
             }
-            if (!readOnly) drawHandles(layer, scale, ox, oy, touchPx, scaleIcon, rotateIcon)
+            if (!readOnly && !reading) drawHandles(layer, scale, ox, oy, touchPx, scaleIcon, rotateIcon)
             overlay()
             cursor?.let { drawCircle(cursorColor, it.radius, androidx.compose.ui.geometry.Offset(it.x, it.y), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())) }
         }
@@ -127,6 +135,7 @@ fun InkSurface(
                     view.addFinishedStrokesListener(handler)
                     view.setOnTouchListener(handler)
                     view.setOnHoverListener(handler)
+                    view.setOnGenericMotionListener { _, e -> handler.onGenericMotion(e) }
                     OpenTrace.mark("InProgressStrokesView factory end")
                 }
             },
@@ -138,6 +147,7 @@ fun InkSurface(
                     it.tool = tool
                     it.enabled = enabled
                     it.readOnly = readOnly
+                    it.reading = reading
                     it.gestures = gestures
                     it.eraser = eraser
                     it.onEraserCursor = { c -> cursor = c }
@@ -146,6 +156,9 @@ fun InkSurface(
                     it.onViewGestureEnd = { viewEnded() }
                     it.onLinePreview = { p -> line = p }
                     it.onMask = if (onMask != null) ({ pts, g -> masked?.invoke(pts, g) }) else null
+                    it.onText = if (onText != null) ({ p -> textTapped?.invoke(p) }) else null
+                    it.onReadTap = { p -> readTapped?.invoke(p) }
+                    calls?.let(it::setCalls)
                     it.onPageSwipe = if (onPageSwipe != null) ({ dir -> swiped?.invoke(dir) }) else null
                 }
             },

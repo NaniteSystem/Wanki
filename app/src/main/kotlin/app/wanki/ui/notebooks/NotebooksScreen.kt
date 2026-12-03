@@ -326,6 +326,7 @@ fun NotebookScreen(
     onOpenCard: (cardId: String) -> Unit = {},
     /** A page of another entry of the notebook (a bookmark). */
     onOpenPage: (pageId: String) -> Unit = {},
+    onSearch: (currentPageId: String) -> Unit = {},
 ) {
     val graph = LocalContext.current.graph
     app.wanki.input.OpenTrace.mark("NotebookScreen composing")
@@ -340,12 +341,16 @@ fun NotebookScreen(
     }
     val opening by produceState<Opening?>(null, preload) {
         // not read ahead: read it here, so the pages still come
-        value = preload.opening.await() ?: ui { graph.repository.notebook(notebookId)?.let { Opening(it, graph.repository.openingPages(notebookId, initialPageId)) } }
+        value = preload.opening.await() ?: ui { graph.repository.notebook(notebookId)?.let { nb ->
+            val read = graph.repository.openingPages(notebookId, initialPageId)
+            Opening(nb, read, openingEntry(graph, read))
+        } }
     }
     val stored by produceState<NotebookEntity?>(null, notebookId, settingsRev) { value = ui { graph.repository.notebook(notebookId) } }
     val notebook = stored ?: opening?.notebook
     val entryId = opening?.pages?.firstOrNull()?.entryId
-    val entry by remember(entryId) { entryId?.let { graph.repository.observeEntry(it) } ?: flowOf(null) }.collectAsState(null)
+    val storedEntry by remember(entryId) { entryId?.let { graph.repository.observeEntry(it) } ?: flowOf(null) }.collectAsState(null)
+    val entry = storedEntry ?: opening?.entry
     val flowPages by remember(entryId) { entryId?.let { graph.repository.observeEntryPages(it) } ?: flowOf<List<PageEntity>?>(null) }
         .collectAsState<List<PageEntity>?, List<PageEntity>?>(null)
     // nothing to show: a notebook without entries has no pages
@@ -366,6 +371,8 @@ fun NotebookScreen(
     val nb = notebook ?: return
     val i = PageOrder.keep(pages.map { it.id }, shownId, index ?: initialIndex ?: return)
     val pageUi = rememberPageUi()
+    val locked = nb.readOnly || entry?.readOnly == true
+    androidx.compose.runtime.SideEffect { pageUi.locked = locked }
     val panelState = rememberSidePanel(graph.settings)
     val density = LocalDensity.current
     val areaOf = { id: String ->
@@ -531,10 +538,16 @@ fun NotebookScreen(
 
     Box(Modifier.fillMaxSize()) {
         val title = entry?.title ?: nb.title
-        val subtitle = "стр. ${shownIndex + 1} из ${pages.size}"
-        val primary = listOf(
+        val subtitle = nb.title.takeIf { entry != null }
+        val nav = PageNav(shownIndex, pages.size) { to -> jumpFrom(page.id, to); goTo(to) }
+        fun allowEditing() = graph.appScope.listAction(undo, "Не удалось разрешить правку") {
+            entryId?.let { graph.repository.allowEditing(nb.id, it) }
+            ui { settingsRev++ }
+        }
+        fun forbidEditing() = graph.appScope.listAction(undo, "Не удалось запретить правку") { entryId?.let { graph.repository.setEntryReadOnly(it, true) } }
+        val pageItems = listOf(
             HeaderAction(R.drawable.ic_grid_view, "Все страницы", "pages-grid") { onGrid(page.id) },
-            HeaderAction(R.drawable.ic_add, "Добавить страницу", "add-page", enabled = adder.pendingIndex == null) { addPage() },
+            HeaderAction(R.drawable.ic_add, "Добавить страницу", "add-page", enabled = adder.pendingIndex == null && !locked) { addPage() },
             bookmarkOf[page.id].let { b ->
                 HeaderAction(if (b == null) R.drawable.ic_bookmark else R.drawable.ic_bookmark_filled, if (b == null) "Добавить закладку" else "Закладка…", "bookmark") {
                     bookmarking = page.id
@@ -543,7 +556,7 @@ fun NotebookScreen(
             state.textAction(),
         )
         val otherMode = if (mode == PageMode.FEED) PageMode.SINGLE else PageMode.FEED
-        val menu = listOf(
+        val menu = pageItems + listOf(
             HeaderAction(R.drawable.ic_edit, "Переименовать запись", "menu-rename-entry", enabled = entry != null) { renaming = true },
             HeaderAction(R.drawable.ic_article, if (otherMode == PageMode.SINGLE) "Показывать по одной странице" else "Показывать лентой", "menu-page-mode") {
                 graph.appScope.listAction(undo, "Не удалось сменить вид") {
@@ -551,15 +564,19 @@ fun NotebookScreen(
                     ui { settingsRev++ }
                 }
             },
+            HeaderAction(
+                R.drawable.ic_lock, if (!locked) "Только чтение" else if (nb.readOnly) "Разрешить правку тетради" else "Разрешить правку",
+                "menu-read-only", enabled = entryId != null,
+            ) { if (locked) allowEditing() else forbidEditing() },
             HeaderAction(R.drawable.ic_settings, "Настройки тетради", "menu-notebook-settings") { showSettings = true },
             HeaderAction(R.drawable.ic_toc, "В оглавление", "menu-outline") { addPageToOutline() },
-            HeaderAction(R.drawable.ic_rotate_right, "Повернуть страницу", "menu-turn", enabled = !state.endless) { pageActions.turn(setOf(state.page.id)) },
-            state.paperAction(), state.fitAction(),
+            HeaderAction(R.drawable.ic_rotate_right, "Повернуть страницу", "menu-turn", enabled = !state.endless && !locked) { pageActions.turn(setOf(state.page.id)) },
+            state.paperAction(enabled = !locked), state.fitAction(),
             HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт в PDF", "menu-export-pdf") { exporting = true },
         ) + listOfNotNull(cardsHere.takeIf { it.isNotEmpty() }?.let {
             HeaderAction(R.drawable.ic_style, "Карточки отсюда (${it.size})", "menu-cards-here") { showCards = true }
         }) + listOfNotNull(pick?.let { p ->
-            HeaderAction(R.drawable.ic_upload_file, "Импорт PDF или картинок", "menu-import") {
+            HeaderAction(R.drawable.ic_upload_file, "Импорт PDF или картинок", "menu-import", enabled = !locked) {
                 try {
                     p(arrayOf("application/pdf", "image/*"))
                 } catch (e: ActivityNotFoundException) {
@@ -567,18 +584,16 @@ fun NotebookScreen(
                 }
             }
         })
-        val pageBar = @Composable {
-            PageNavBar(shownIndex, pages.size, { to -> jumpFrom(page.id, to); goTo(to) })
-        }
         if (feed != null) PageChrome(
-            state, feed.savers, title, onBack, Modifier.fillMaxSize(), subtitle, primary, menu, pageBar,
+            state, feed.savers, title, onBack, { onSearch(page.id) }, Modifier.fillMaxSize(), subtitle, menu, nav,
             onMoveSelection = { moving = true }, history = feed, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id],
-        ) { FeedCanvas(feed, Modifier.fillMaxSize().testTag("page-canvas"), bookmarkOf) }
+            onUnlock = ::allowEditing,
+        ) { calls -> FeedCanvas(feed, Modifier.fillMaxSize().testTag("page-canvas"), bookmarkOf, calls) }
         else PageEditor(
-            state, title, onBack, Modifier.fillMaxSize(), subtitle, primary, menu, pageBar,
+            state, title, onBack, { onSearch(page.id) }, Modifier.fillMaxSize(), subtitle, menu, nav,
             // a fling past the last (or before the first) page does nothing
             onPageSwipe = { dir -> goTo(shownIndex + dir) },
-            onMoveSelection = { moving = true }, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id],
+            onMoveSelection = { moving = true }, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id], onUnlock = ::allowEditing,
         )
         val back = returnTo?.let { id -> pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 && it != shownIndex }
         if (back != null) ElevatedAssistChip(

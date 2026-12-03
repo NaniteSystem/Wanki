@@ -52,8 +52,7 @@ class PageGridTest {
         rule.waitUntilAtLeastOneExists(hasText("$name $stamp"), 10_000)
         rule.onNode(hasText("$name $stamp")).performClick()
         rule.openFirstEntry()
-        rule.waitUntilAtLeastOneExists(hasTestTag("pages-grid"), 10_000)
-        rule.onNodeWithTag("pages-grid").performClick()
+        rule.headerMenu("pages-grid")
         // the grid is filled from the pages flow: wait for the last cell, not just the first
         rule.waitUntilAtLeastOneExists(hasTestTag("page-thumb-${pages - 1}"), 10_000)
     }
@@ -218,8 +217,7 @@ class PageGridTest {
         }
         rule.waitUntil(10_000) { ids(nb) == listOf(b, c, a) }
         rule.onNodeWithTag("back").performClick()
-        rule.waitUntilAtLeastOneExists(hasTestTag("pages-grid"), 10_000)
-        rule.onNodeWithTag("pages-grid").performClick()
+        rule.headerMenu("pages-grid")
         rule.waitUntilAtLeastOneExists(hasTestTag("page-thumb-2"), 10_000)
         assertEquals(listOf(b, c, a), ids(nb))
     }

@@ -1,9 +1,11 @@
 package app.wanki
 
+import app.wanki.ui.headerMenu
 import app.wanki.ui.openFirstEntry
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -41,10 +43,10 @@ class RecreateTest {
 
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
         rule.onNode(hasTestTag("page-canvas")).assertExists()
-        rule.onNodeWithText("2 / 2").assertExists()
+        rule.onNode(hasTestTag("page-next")).assertIsNotEnabled()
     }
 
-    /** The header stays usable at phone width: «Добавить страницу» is visible and the new page appears. */
+    /** The header stays usable at phone width: «Добавить страницу» is in the menu and the new page appears. */
     @Test
     fun addPageWorksAtPhoneWidth() {
         val title = "Add ${System.currentTimeMillis()}"
@@ -55,7 +57,7 @@ class RecreateTest {
         rule.onNode(hasText(title)).performClick()
         rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 1"), 10_000)
-        rule.onNode(hasTestTag("add-page")).assertIsDisplayed().performClick()
+        rule.headerMenu("add-page")
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
         rule.onNode(hasTestTag("page-canvas")).assertIsDisplayed()
         rule.onNode(hasTestTag("page-prev")).assertIsDisplayed().assertIsEnabled()
@@ -76,8 +78,7 @@ class RecreateTest {
         rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 2"), 10_000)
         // «Текст» lives in the notebook header's overflow menu
-        rule.onNode(hasTestTag("menu")).performClick()
-        rule.onNode(hasTestTag("show-text")).performClick()
+        rule.headerMenu("show-text")
         rule.waitUntilAtLeastOneExists(hasText("Распознанный текст"), 10_000)
         rule.onNode(hasTestTag("page-next")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
