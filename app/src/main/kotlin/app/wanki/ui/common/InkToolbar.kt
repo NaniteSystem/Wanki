@@ -77,6 +77,14 @@ private fun ToolKind.label() = when (this) {
 private val ToolKind.hasColors get() = this == ToolKind.PEN || this == ToolKind.MARKER || this == ToolKind.HIGHLIGHTER
 private val ToolKind.hasOptions get() = hasColors || this == ToolKind.ERASER
 
+/** The undo and redo of a canvas of several pages. */
+interface UndoRedo {
+    val canUndo: Boolean
+    val canRedo: Boolean
+    fun undo()
+    fun redo()
+}
+
 /**
  * One row of icon buttons: tools, undo, redo. Tapping the selected pen / marker / highlighter opens
  * a popup with colours and sizes; the selected tool shows its colour as a dot.
@@ -90,6 +98,8 @@ fun InkToolbar(
     onEraser: (EraserSettings) -> Unit,
     modifier: Modifier = Modifier,
     tools: List<ToolKind> = ToolKind.entries,
+    /** Null: the [layer]'s own. */
+    history: UndoRedo? = null,
 ) {
     AppBar(modifier) {
         Row(
@@ -103,12 +113,12 @@ fun InkToolbar(
                 }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                IconButton(onClick = layer::undo, enabled = layer.canUndo, modifier = Modifier.testTag("undo")) {
+                IconButton(onClick = { if (history != null) history.undo() else layer.undo() }, enabled = history?.canUndo ?: layer.canUndo, modifier = Modifier.testTag("undo")) {
                     Icon(painterResource(R.drawable.ic_undo), contentDescription = "Отменить")
                 }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                IconButton(onClick = layer::redo, enabled = layer.canRedo, modifier = Modifier.testTag("redo")) {
+                IconButton(onClick = { if (history != null) history.redo() else layer.redo() }, enabled = history?.canRedo ?: layer.canRedo, modifier = Modifier.testTag("redo")) {
                     Icon(painterResource(R.drawable.ic_redo), contentDescription = "Повторить")
                 }
             }

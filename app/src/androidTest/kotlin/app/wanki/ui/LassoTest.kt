@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import app.wanki.MainActivity
 import app.wanki.data.PageEntity
+import app.wanki.data.PageMode
 import app.wanki.data.PageTemplate
 import app.wanki.graph
 import app.wanki.ink.InkPoint
@@ -53,8 +54,10 @@ class LassoTest {
     /** A short pen stroke around (x, y) on the page (world units). */
     private fun ink(x: Float, y: Float) = InkStroke(listOf(InkPoint(x, y, 0), InkPoint(x + 120f, y + 30f, 40), InkPoint(x + 200f, y, 80)))
 
-    private fun notebook(title: String, pages: Int, landscape: Boolean = false, first: List<InkStroke> = listOf(ink(400f, 200f))): List<PageEntity> = runBlocking {
-        val nb = repo.createNotebook(title, PageTemplate.BLANK, "auto", landscape = landscape)
+    private fun notebook(
+        title: String, pages: Int, landscape: Boolean = false, first: List<InkStroke> = listOf(ink(400f, 200f)), mode: PageMode = PageMode.FEED,
+    ): List<PageEntity> = runBlocking {
+        val nb = repo.createNotebook(title, PageTemplate.BLANK, "auto", landscape = landscape, pageMode = mode)
         repeat(pages - 1) { repo.addPage(nb) }
         val all = repo.pages(nb.id)
         repo.saveInk(all[0], first)
@@ -116,7 +119,8 @@ class LassoTest {
     @Test
     fun copyPasteOnAnotherPage() {
         val title = "Lasso copy $stamp"
-        val pages = notebook(title, 2)
+        // one at a time: the second page's canvas is made when it is turned to
+        val pages = notebook(title, 2, mode = PageMode.SINGLE)
         val t1 = open(title, "стр. 1 из 2")
         lassoAll(t1.layer)
         shot("selection-bar-handles")

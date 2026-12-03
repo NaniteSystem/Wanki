@@ -185,7 +185,18 @@ data class NotebookEntity(
     val term: String = "",
     /** Archived notebooks are shown only by the shelf's archive filter. */
     val archived: Boolean = false,
+    /** A [PageMode] name: how the pages of an entry are shown. */
+    val pageMode: String = PageMode.FEED.name,
 )
+
+/** Pages of an entry one under another, or one at a time. */
+enum class PageMode {
+    FEED, SINGLE;
+
+    companion object {
+        fun of(name: String): PageMode = entries.firstOrNull { it.name == name } ?: FEED
+    }
+}
 
 /** How a notebook looks on the shelf, and its semester. */
 data class NotebookLook(val color: String = "", val icon: String = "", val cover: String? = null, val term: String = "")

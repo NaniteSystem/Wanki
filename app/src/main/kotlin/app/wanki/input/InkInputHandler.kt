@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.ink.authoring.InProgressStrokeId
@@ -23,6 +24,28 @@ import kotlin.math.hypot
 
 /** What a «Скотч» gesture was: a tap (on a mask), a drag (a rectangle) or a hold then drag (a polygon). */
 enum class MaskGesture { TAP, RECT, POLYGON }
+
+/**
+ * What a touch on a canvas of several pages works on: the page under it ([key] its id), or only the view ([layer] null).
+ * A page that is not [writable] (still loading, unreadable) can only be scrolled and zoomed.
+ */
+internal class InkTarget(
+    val key: String?,
+    val layer: InkLayer?,
+    val viewport: Viewport,
+    val writable: Boolean,
+    val onMask: ((List<androidx.compose.ui.geometry.Offset>, MaskGesture) -> Unit)? = null,
+    /** A moved selection's centre stays inside this (world units). */
+    val moveLimits: app.wanki.ink.InkRect? = null,
+)
+
+/** The quick-scroll thumb of a canvas, dragged with a finger. */
+internal interface ScrubHandle {
+    /** A finger went down: true when it took the thumb. */
+    fun down(x: Float, y: Float): Boolean
+    fun move(y: Float)
+    fun up()
+}
 
 /** A straight line held with the pen, in world coordinates, drawn instead of the stroke while the pen is still down. */
 internal data class LinePreview(val from: androidx.compose.ui.geometry.Offset, val to: androidx.compose.ui.geometry.Offset, val brush: InkBrush)
@@ -68,6 +91,24 @@ internal class InkInputHandler(
     var onLinePreview: (LinePreview?) -> Unit = {}
     /** A finished «Скотч» gesture: its outline in world coordinates (the rectangle for [MaskGesture.RECT]). */
     var onMask: ((List<androidx.compose.ui.geometry.Offset>, MaskGesture) -> Unit)? = null
+
+    // --- a canvas of several pages (the feed): what is written on is decided where each gesture starts
+    /** The target under a screen point; null on a canvas of one page. */
+    var pick: ((x: Float, y: Float) -> InkTarget)? = null
+    /** A gesture that writes, erases or selects starts on this target. */
+    var onTarget: (InkTarget) -> Unit = {}
+    /** Any touch: a running fling stops. */
+    var onTouched: () -> Unit = {}
+    /** A pan or pinch is over, however it ended. */
+    var onNavigationEnd: () -> Unit = {}
+    /** A pan or pinch ended with this velocity (px/s; 0 when the fingers stood still or zoomed). Null: no flings. */
+    var onFling: ((vx: Float, vy: Float) -> Unit)? = null
+    /** A two- or three-finger tap; null: undo and redo on the [layer]. */
+    var onTap: ((Tap) -> Unit)? = null
+    var scrub: ScrubHandle? = null
+    private var target: InkTarget? = null
+    private var scrubPointer = -1
+    private var velocity: VelocityTracker? = null
 
     /**
      * Points are captured here, straight from the touch events, so the stroke model does not
@@ -138,6 +179,7 @@ internal class InkInputHandler(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouch(v: View, event: MotionEvent): Boolean {
         // Always consume so a pen landing while the palm already rests on the screen still arrives.
+        if (onFling != null) trackVelocity(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { trackTapDown(event); onDown(v, event) }
             MotionEvent.ACTION_MOVE -> { trackTapMove(event); onMove(event) }
@@ -146,11 +188,48 @@ internal class InkInputHandler(
                 onUp(event)
                 // a pen stroke, eraser drag or move still open: undo now would race it, drop the tap
                 val busy = drawStroke != null || lineEnd != null || erasePointer >= 0 || movePointer >= 0
-                if (tap != null && enabled && !readOnly && !busy) layer?.let { if (tap == Tap.TWO_FINGER) it.undo() else it.redo() }
+                val onTap = onTap
+                if (tap != null && enabled && !busy) {
+                    if (onTap != null) onTap(tap)
+                    else if (!readOnly) layer?.let { if (tap == Tap.TWO_FINGER) it.undo() else it.redo() }
+                }
             }
             MotionEvent.ACTION_CANCEL -> { taps.reset(); cancelAll(event) }
         }
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            velocity?.recycle()
+            velocity = null
+        }
         return true
+    }
+
+    private fun trackVelocity(e: MotionEvent) {
+        val v = velocity ?: VelocityTracker.obtain().also { velocity = it }
+        v.addMovement(e)
+    }
+
+    /** The mean velocity of the event's fingers (px/s); zero when slower than the system's fling. */
+    private fun flingVelocity(e: MotionEvent): Pair<Float, Float> {
+        val v = velocity ?: return 0f to 0f
+        val config = ViewConfiguration.get(view.context)
+        v.computeCurrentVelocity(1000, config.scaledMaximumFlingVelocity.toFloat())
+        val ids = (0 until e.pointerCount).filter { isFinger(e.getToolType(it)) }.map(e::getPointerId)
+        if (ids.isEmpty()) return 0f to 0f
+        val vx = ids.sumOf { v.getXVelocity(it).toDouble() }.toFloat() / ids.size
+        val vy = ids.sumOf { v.getYVelocity(it).toDouble() }.toFloat() / ids.size
+        return if (hypot(vx, vy) < config.scaledMinimumFlingVelocity) 0f to 0f else vx to vy
+    }
+
+    /** On a canvas of several pages: the page under the point becomes the one this gesture works on, unless one is running. */
+    private fun retarget(x: Float, y: Float) {
+        val pick = pick ?: return
+        if (drawStroke != null || lineEnd != null || erasePointer >= 0 || lassoPointer >= 0 || movePointer >= 0) return
+        val t = pick(x, y)
+        target = t
+        layer = t.layer
+        viewport = t.viewport
+        readOnly = !t.writable || t.layer == null
+        onMask = t.onMask
     }
 
     /** A pen (or mouse) pointer anywhere in the event: fingers next to it are a resting hand, not a tap. */
@@ -190,15 +269,20 @@ internal class InkInputHandler(
         if (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER) StylusTracker.onStylusEvent(e.eventTime)
         Log.d(TAG, "down type=$type enabled=$enabled layer=${layer != null} stylusActive=${StylusTracker.isStylusActive(e.eventTime)}")
         if (!enabled) return
+        onTouched()
 
         val stylusLike = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER || type == MotionEvent.TOOL_TYPE_MOUSE
         if (stylusLike) {
-            if (readOnly) return
+            if (readOnly && pick == null) return
             // the pen wins over a finger stroke or gesture that was probably the palm
             cancelDraw(e)
             cancelFingerErase(e)
             cancelFingerSelect(e)
             endNavigation()
+            onTouched() // a pull the palm was making goes back at once, not under the pen
+            retarget(e.getX(i), e.getY(i))
+            if (readOnly) return
+            target?.let(onTarget)
             val erase = type == MotionEvent.TOOL_TYPE_ERASER || tool.isEraser ||
                 (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
             when {
@@ -210,6 +294,12 @@ internal class InkInputHandler(
             return
         }
         if (!isFinger(type)) return
+        if (scrubPointer >= 0) return
+        if (e.pointerCount == 1 && scrub?.down(e.getX(i), e.getY(i)) == true) {
+            scrubPointer = id
+            return
+        }
+        retarget(e.getX(i), e.getY(i))
 
         val nav = viewport != null
         if (nav && fingerCount(e) >= 2) {
@@ -227,6 +317,7 @@ internal class InkInputHandler(
             if (nav) startPan(id, e.getX(i), e.getY(i))
             return
         }
+        target?.let(onTarget)
         when {
             tool.isEraser -> startErase(id, e.getX(i), e.getY(i))
             tool.isLasso -> startLasso(id, e.getX(i), e.getY(i))
@@ -241,10 +332,19 @@ internal class InkInputHandler(
     }
 
     private fun onMove(e: MotionEvent) {
+        if (scrubPointer >= 0) {
+            val i = e.findPointerIndex(scrubPointer)
+            if (i >= 0) scrub?.move(e.getY(i))
+            return
+        }
         if (movePointer >= 0) {
             val i = e.findPointerIndex(movePointer)
             val b = moveBounds
-            if (i >= 0 && b != null) layer?.transformSelection(SelectionHandles.transform(moveHandle, b, moveStart, world(e.getX(i), e.getY(i))))
+            if (i >= 0 && b != null) {
+                val m = SelectionHandles.transform(moveHandle, b, moveStart, world(e.getX(i), e.getY(i)))
+                val limits = target?.moveLimits?.takeIf { moveHandle == Handle.MOVE }
+                layer?.transformSelection(if (limits != null) FeedSelection.limit(m, b, limits) else m)
+            }
             return
         }
         if (lassoPointer >= 0) {
@@ -294,6 +394,11 @@ internal class InkInputHandler(
 
     private fun onUp(e: MotionEvent) {
         val id = e.getPointerId(e.actionIndex)
+        if (id == scrubPointer) {
+            scrubPointer = -1
+            scrub?.up()
+            return
+        }
         if (id == movePointer) {
             movePointer = -1
             if (isCanceled(e)) layer?.cancelTransform() else {
@@ -329,15 +434,25 @@ internal class InkInputHandler(
             drawStroke = null
             drawPointer = -1
         }
-        if (id == panPointer) { panPointer = -1; onViewGestureEnd() }
+        if (id == panPointer) {
+            panPointer = -1
+            onViewGestureEnd()
+            onNavigationEnd()
+            val (vx, vy) = if (isCanceled(e)) 0f to 0f else flingVelocity(e)
+            onFling?.invoke(vx, vy)
+        }
         if (pinching && (e.actionMasked == MotionEvent.ACTION_UP || e.pointerCount - 1 < 2)) {
             val swipe = if (e.actionMasked == MotionEvent.ACTION_CANCEL) 0 else pageSwipe()
+            val zoomed = startSpan < 1f || lastSpan / startSpan !in 0.9f..1.1f
             endNavigation(keepView = swipe != 0)
+            val (vx, vy) = if (zoomed || isCanceled(e)) 0f to 0f else flingVelocity(e)
+            onFling?.invoke(vx, vy)
             if (swipe != 0) onPageSwipe?.invoke(swipe)
         }
     }
 
     private fun cancelAll(e: MotionEvent) {
+        if (scrubPointer >= 0) { scrubPointer = -1; scrub?.up() }
         cancelDraw(e)
         drawPointer = -1
         if (movePointer >= 0) { movePointer = -1; layer?.cancelTransform() }
@@ -577,6 +692,7 @@ internal class InkInputHandler(
         viewport?.pinching = false
         panPointer = -1
         if (moved && !keepView) onViewGestureEnd()
+        if (moved) onNavigationEnd()
     }
 
     private fun pinchGeometry(e: MotionEvent): Triple<Float, Float, Float> {
@@ -651,6 +767,8 @@ internal class InkInputHandler(
     /** The view goes away: no timer may outlive it. */
     fun release() {
         view.removeCallbacks(holdCheck)
+        velocity?.recycle()
+        velocity = null
     }
 
     /** androidx.ink finished rendering: our layer already has the stroke, drop the in-progress copy. */

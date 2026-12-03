@@ -16,6 +16,11 @@ import app.wanki.search.SearchSources
 import kotlinx.coroutines.flow.flowOf
 import app.wanki.data.SourceKind
 import app.wanki.ink.InkRect
+import app.wanki.ink.InkStroke
+import app.wanki.input.AutoPage
+import app.wanki.data.PageMode
+import androidx.compose.material3.ElevatedAssistChip
+import androidx.compose.ui.platform.LocalDensity
 import app.wanki.ui.common.ui
 import app.wanki.ui.common.ErrorSnackbar
 import app.wanki.ui.common.rememberUiScope
@@ -263,7 +268,7 @@ fun NotebooksScreen(
         NotebookSettingsDialog(null, onDismiss = { creating = false }, terms = terms) { f ->
             creating = false
             graph.appScope.listAction(undo, "Не удалось создать тетрадь") {
-                val n = graph.repository.createNotebook(f.title, f.template, f.language, f.pageSize, f.landscape, f.look, firstEntry = false)
+                val n = graph.repository.createNotebook(f.title, f.template, f.language, f.pageSize, f.landscape, f.look, firstEntry = false, pageMode = f.pageMode)
                 onOpen(n.id)
             }
         }
@@ -296,7 +301,10 @@ private fun rememberDocumentsPicker(onPicked: (List<Uri>) -> Unit): ((Array<Stri
 }
 
 
-/** The pages of one entry of a notebook (the one [initialPageId] belongs to), one at a time with page navigation. */
+/**
+ * The pages of one entry of a notebook (the one [initialPageId] belongs to), as the notebook shows them: one under another
+ * ([FeedState]) or one at a time, with page navigation. Writing at the bottom of the last page adds the next one.
+ */
 @Composable
 fun NotebookScreen(
     notebookId: String, initialPageId: String?, onBack: () -> Unit, onGrid: (currentPageId: String) -> Unit,
@@ -342,24 +350,73 @@ fun NotebookScreen(
     // the opening page is known as soon as the pages are: no frame waits for the index to be stored
     val initialIndex = if (pages.isEmpty()) null else initialPageId?.let { id -> pages.indexOfFirst { it.id == id }.takeIf { it >= 0 } } ?: 0
     androidx.compose.runtime.SideEffect { if (index == null && initialIndex != null) index = initialIndex }
-    LaunchedEffect(pages, adder.pendingIndex) {
-        adder.arrived(pages.size)?.let { index = it }
-    }
     val nb = notebook ?: return
     val i = index ?: initialIndex ?: return
-    val page = pages.getOrNull(i) ?: return
     val pageUi = rememberPageUi()
-    // the marks belong to the page the search hit opened; once the reader turns away they are not shown again
-    val mark = highlight.takeIf { page.id == initialPageId }
-    val areaRect = area.takeIf { page.id == initialPageId }?.split(',')?.mapNotNull { it.toFloatOrNull() }
-        ?.takeIf { it.size == 4 }?.let { (x, y, w, h) -> InkRect(x, y, x + w, y + h) }
-    val state = remember(page.id) {
-        app.wanki.input.OpenTrace.mark("editor state created")
-        PageEditorState(graph, nb, page, infinite = false, ui = pageUi, preload = preload, highlightQuery = mark, onHighlightShown = onHighlightShown, sourceArea = areaRect)
-            .also { it.startLoad(scope) }
+    val density = LocalDensity.current
+    val areaOf = { id: String ->
+        area.takeIf { id == initialPageId }?.split(',')?.mapNotNull { it.toFloatOrNull() }
+            ?.takeIf { it.size == 4 }?.let { (x, y, w, h) -> InkRect(x, y, x + w, y + h) }
     }
-    androidx.compose.runtime.SideEffect { state.notebook = nb }
+    val mode = PageMode.of(nb.pageMode)
+    if (pages.isEmpty()) return
+    val feed = if (mode == PageMode.FEED) remember(entryId, preload) {
+        app.wanki.input.OpenTrace.mark("feed created")
+        FeedState(graph, scope, nb, pages, pageUi, density).also { f ->
+            // the marks belong to the page the search hit opened; once the reader turns away they are not shown again
+            val first = pages[i.coerceIn(pages.indices)]
+            f.open(first, preload, highlight.takeIf { first.id == initialPageId }, onHighlightShown, areaOf(first.id))
+        }
+    } else null
+    if (feed != null) {
+        feed.sheets() // a sheet that changed its size lays the feed out again
+        androidx.compose.runtime.SideEffect { feed.update(nb, pages) }
+    }
+    val shownIndex = feed?.viewport?.current?.takeIf { it in pages.indices } ?: i
+    val page = pages.getOrNull(shownIndex) ?: return
+    // kept for recreation and for the other way of showing the pages
+    androidx.compose.runtime.SideEffect { if (feed != null && feed.viewport.hasLayout) index = shownIndex }
+    val state = feed?.active?.state ?: remember(page.id) {
+        app.wanki.input.OpenTrace.mark("editor state created")
+        PageEditorState(
+            graph, nb, page, infinite = false, ui = pageUi, preload = preload, highlightQuery = highlight.takeIf { page.id == initialPageId },
+            onHighlightShown = onHighlightShown, sourceArea = areaOf(page.id),
+        ).also { it.startLoad(scope) }
+    }
+    fun goTo(target: Int) {
+        val to = target.coerceIn(0, pages.lastIndex)
+        if (feed != null) feed.scrollTo(pages[to].id) else index = to
+    }
+    LaunchedEffect(pages, adder.pendingIndex) {
+        adder.arrived(pages.size)?.let(::goTo)
+    }
+    // after a jump further than the next page: the way back, for a while
+    var returnTo by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(returnTo) { if (returnTo != null) { delay(RETURN_MS); returnTo = null } }
+    fun jumpFrom(id: String, to: Int) {
+        if (kotlin.math.abs(pages.indexOfFirst { it.id == id } - to) > 1) returnTo = id
+    }
     fun addPage() = adder.add(pages.size) { graph.repository.addPage(nb, entryId = page.entryId) }
+    // a page that adds itself is like the one it follows
+    fun addLike(last: PageEntity, jump: Boolean) = adder.add(pages.size, jump) {
+        graph.repository.addPage(nb, runCatching { PageTemplate.valueOf(last.template) }.getOrNull(), entryId = last.entryId, landscape = last.landscape)
+    }
+    fun onWritten(s: PageEditorState, stroke: InkStroke) {
+        val at = pages.indexOfFirst { it.id == s.page.id }
+        val written = stroke.bounds() ?: return
+        if (AutoPage.afterStroke(at, pages.size, written, s.bounds, s.endless, adder.pendingIndex != null)) addLike(s.page, jump = false)
+    }
+    androidx.compose.runtime.SideEffect {
+        if (feed != null) {
+            feed.onWritten = ::onWritten
+            feed.adding = { adder.pendingIndex != null }
+            feed.onPulled = { (feed.loaded[pages.last().id]?.state?.page ?: pages.last()).let { addLike(it, jump = true) } }
+            feed.scrub.onJump = { from -> jumpFrom(from, feed.viewport.current) }
+        } else {
+            state.notebook = nb
+            state.layer.onWritten = { onWritten(state, it) }
+        }
+    }
     var moving by remember { mutableStateOf(false) }
     var showCards by remember { mutableStateOf(false) }
     val cardsHere by remember(page.id) { graph.repository.observeCardsFrom(SourceKind.PAGE, page.id) }.collectAsState(emptyList())
@@ -369,12 +426,12 @@ fun NotebookScreen(
     // the first imported page, shown once it arrives through the flow
     var jumpTo by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(pages, jumpTo) {
-        jumpTo?.let { if (it < pages.size) { index = it; jumpTo = null } }
+        jumpTo?.let { if (it < pages.size) { goTo(it); jumpTo = null } }
     }
     val appContext = LocalContext.current.applicationContext
     val pick = rememberDocumentsPicker { uris ->
         importing = true
-        val after = i
+        val after = shownIndex
         graph.appScope.launch {
             // whatever happens, the progress dialog ends with a message
             val r = try {
@@ -395,45 +452,65 @@ fun NotebookScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        PageEditor(
-            state, entry?.title ?: nb.title, onBack, Modifier.fillMaxSize(),
-            subtitle = "стр. ${i + 1} из ${pages.size}",
-            primary = listOf(
-                HeaderAction(R.drawable.ic_grid_view, "Все страницы", "pages-grid") { onGrid(page.id) },
-                HeaderAction(R.drawable.ic_add, "Добавить страницу", "add-page", enabled = adder.pendingIndex == null) { addPage() },
-                state.textAction(),
-            ),
-            menu = listOf(
-                HeaderAction(R.drawable.ic_edit, "Переименовать запись", "menu-rename-entry", enabled = entry != null) { renaming = true },
-                HeaderAction(R.drawable.ic_settings, "Настройки тетради", "menu-notebook-settings") { showSettings = true },
-                state.paperAction(), state.fitAction(),
-                HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт в PDF", "menu-export-pdf") { exporting = true },
-            ) + listOfNotNull(cardsHere.takeIf { it.isNotEmpty() }?.let {
-                HeaderAction(R.drawable.ic_style, "Карточки отсюда (${it.size})", "menu-cards-here") { showCards = true }
-            }) + listOfNotNull(pick?.let { p ->
-                HeaderAction(R.drawable.ic_upload_file, "Импорт PDF или картинок", "menu-import") {
-                    try {
-                        p(arrayOf("application/pdf", "image/*"))
-                    } catch (e: ActivityNotFoundException) {
-                        scope.launch { undo.say("Нет приложения для выбора файлов") }
-                    }
+        val title = entry?.title ?: nb.title
+        val subtitle = "стр. ${shownIndex + 1} из ${pages.size}"
+        val primary = listOf(
+            HeaderAction(R.drawable.ic_grid_view, "Все страницы", "pages-grid") { onGrid(page.id) },
+            HeaderAction(R.drawable.ic_add, "Добавить страницу", "add-page", enabled = adder.pendingIndex == null) { addPage() },
+            state.textAction(),
+        )
+        val otherMode = if (mode == PageMode.FEED) PageMode.SINGLE else PageMode.FEED
+        val menu = listOf(
+            HeaderAction(R.drawable.ic_edit, "Переименовать запись", "menu-rename-entry", enabled = entry != null) { renaming = true },
+            HeaderAction(R.drawable.ic_article, if (otherMode == PageMode.SINGLE) "Показывать по одной странице" else "Показывать лентой", "menu-page-mode") {
+                graph.appScope.listAction(undo, "Не удалось сменить вид") {
+                    graph.repository.setPageMode(nb.id, otherMode)
+                    ui { settingsRev++ }
                 }
-            }),
-            pageBar = { PageNavBar(i, pages.size, { index = it.coerceIn(0, pages.lastIndex) }) },
-            // a fling past the last (or before the first) page does nothing: pages are added with «+»
-            onPageSwipe = { dir -> index = (i + dir).coerceIn(0, pages.lastIndex) },
+            },
+            HeaderAction(R.drawable.ic_settings, "Настройки тетради", "menu-notebook-settings") { showSettings = true },
+            state.paperAction(), state.fitAction(),
+            HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт в PDF", "menu-export-pdf") { exporting = true },
+        ) + listOfNotNull(cardsHere.takeIf { it.isNotEmpty() }?.let {
+            HeaderAction(R.drawable.ic_style, "Карточки отсюда (${it.size})", "menu-cards-here") { showCards = true }
+        }) + listOfNotNull(pick?.let { p ->
+            HeaderAction(R.drawable.ic_upload_file, "Импорт PDF или картинок", "menu-import") {
+                try {
+                    p(arrayOf("application/pdf", "image/*"))
+                } catch (e: ActivityNotFoundException) {
+                    scope.launch { undo.say("Нет приложения для выбора файлов") }
+                }
+            }
+        })
+        val pageBar = @Composable {
+            PageNavBar(shownIndex, pages.size, { to -> jumpFrom(page.id, to); goTo(to) })
+        }
+        if (feed != null) PageChrome(
+            state, feed.savers, title, onBack, Modifier.fillMaxSize(), subtitle, primary, menu, pageBar,
+            onMoveSelection = { moving = true }, history = feed,
+        ) { FeedCanvas(feed, Modifier.fillMaxSize().testTag("page-canvas")) }
+        else PageEditor(
+            state, title, onBack, Modifier.fillMaxSize(), subtitle, primary, menu, pageBar,
+            // a fling past the last (or before the first) page does nothing
+            onPageSwipe = { dir -> goTo(shownIndex + dir) },
             onMoveSelection = { moving = true },
+        )
+        val back = returnTo?.let { id -> pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 && it != shownIndex }
+        if (back != null) ElevatedAssistChip(
+            onClick = { returnTo = null; goTo(back) },
+            label = { Text("Вернуться на стр. ${back + 1}") },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp).testTag("page-return"),
         )
         if (exporting) ExportDialog(
             nb, page,
             allPages = { graph.repository.pages(nb.id) },
             entryPages = page.entryId?.let { id -> { graph.repository.entryPages(id) } },
-            beforeExport = { state.saver.request(); state.saver.flush() },
+            beforeExport = { if (feed != null) feed.saveAll() else { state.saver.request(); state.saver.flush() } },
             onDismiss = { exporting = false },
         )
         if (showCards) CardsFromHereSheet(cardsHere, onOpen = { showCards = false; onOpenCard(it) }, onDismiss = { showCards = false })
         if (importing) ProgressDialog("Добавляю страницы…", "import-progress")
-        if (moving) MoveToPageDialog(pages, page.id, onPick = { target ->
+        if (moving) MoveToPageDialog(pages, state.page.id, onPick = { target ->
             moving = false
             moveSelectionToPage(graph, undo, state, nb, target)
         }, onDismiss = { moving = false })
@@ -453,3 +530,6 @@ fun NotebookScreen(
         ErrorSnackbar(addError, "Не удалось добавить страницу", ::addPage, Modifier.align(Alignment.BottomCenter), adder::dismissError)
     }
 }
+
+/** How long «Вернуться на стр. N» is offered. */
+private const val RETURN_MS = 8000L

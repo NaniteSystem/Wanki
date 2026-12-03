@@ -33,7 +33,7 @@ abstract class WankiDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "wanki.db"
-        const val VERSION = 12
+        const val VERSION = 13
 
         fun create(context: Context): WankiDatabase =
             Room.databaseBuilder(context, WankiDatabase::class.java, NAME)
@@ -241,6 +241,13 @@ abstract class WankiDatabase : RoomDatabase() {
             }
         }
 
+        /** v13: how a notebook shows its pages; every notebook starts with the feed. */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notebooks` ADD COLUMN `pageMode` TEXT NOT NULL DEFAULT 'FEED'")
+            }
+        }
+
         private val STRUCTURE_SQL = listOf(
             "ALTER TABLE `notebooks` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE `notebooks` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''",
@@ -260,7 +267,7 @@ abstract class WankiDatabase : RoomDatabase() {
 
         val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
         )
     }
 }

@@ -74,6 +74,13 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
 - Pages own `page_objects` (text blocks and pictures, drawn under the ink; `MASK` = tape, drawn over the ink, open/closed
   is view state only) and `page_lines` (recognised text per line, keyed by an order-independent `lineKey` of its stroke
   chunks; corrections stay while the key exists; `page_ink.recognizedText` stays the joined text for search). DB v11.
+- A notebook shows an entry's pages as `notebooks.pageMode` says (`PageMode`, DB v13): `FEED` (default) or `SINGLE` (`PageEditor` +
+  `InkSurface`, page swipes). The feed (`FeedState`/`FeedCanvas`, pure logic in `input/FeedLayout`, `FeedPages`, `FeedViewport`)
+  is one canvas and one `InkInputHandler` for all pages: `pick` decides at the start of a gesture which page it works on
+  (`InkTarget`), each page keeps its own `PageEditorState`/`InkLayer`/`InkTiles` behind a `FeedPageViewport`, the tiles share a
+  `TilePool`. Only `FeedWindow` (visible ± 1, kept until ± 2, plus pinned pages) is in memory. Undo goes across pages
+  (`FeedHistory`). `AutoPage` adds a page after a stroke in the bottom 15 % of the last sheet or a pull past the end, never
+  while the last page is empty, never in `ENDLESS`. `PageChrome` (header, toolbar, panels) works on `FeedState.active`.
 - Notebooks (kind `NOTEBOOK`) hold `sections` → `entries` → pages (`pages.entryId`, `pageIndex` counts within the entry; null for
   diary and boards). DB v12. A live page is one whose page, entry, section and notebook are all not deleted: trashing a section
   or entry flags only its own row (queries use `PAGE_PLACE`/`PLACE_LIVE` in `Daos.kt`). The editor and page grid work within one

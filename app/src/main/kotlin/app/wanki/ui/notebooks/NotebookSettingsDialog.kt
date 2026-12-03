@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.wanki.data.Cover
 import app.wanki.data.CoverPattern
 import app.wanki.data.NotebookLook
+import app.wanki.data.PageMode
 import app.wanki.data.Repository
 import app.wanki.data.SubjectColor
 import app.wanki.data.SubjectIcon
@@ -50,12 +51,14 @@ import app.wanki.ui.common.label
 /** What [NotebookSettingsDialog] edits. */
 data class NotebookForm(
     val title: String, val language: String, val template: PageTemplate, val pageSize: PageSize, val landscape: Boolean, val look: NotebookLook,
+    val pageMode: PageMode = PageMode.FEED,
 )
 
 /** Stores a form of an existing notebook. */
 internal suspend fun Repository.saveNotebookForm(id: String, f: NotebookForm) {
     setNotebookSettings(id, f.title, f.language, f.template, f.pageSize, f.landscape)
     setNotebookLook(id, f.look)
+    setPageMode(id, f.pageMode)
 }
 
 /**
@@ -81,6 +84,7 @@ fun NotebookSettingsDialog(
         mutableStateOf(initial?.let { runCatching { PageSize.valueOf(it.pageSize) }.getOrNull() } ?: PageSize.A4)
     }
     var landscape by rememberSaveable { mutableStateOf(initial?.landscape ?: false) }
+    var mode by rememberSaveable { mutableStateOf(PageMode.of(initial?.pageMode ?: PageMode.FEED.name)) }
     var color by rememberSaveable { mutableStateOf(initial?.subjectColor ?: SubjectColor.entries.random()) }
     var icon by rememberSaveable { mutableStateOf(SubjectIcon.of(initial?.icon ?: "")) }
     var cover by rememberSaveable { mutableStateOf(initial?.cover) }
@@ -155,6 +159,12 @@ fun NotebookSettingsDialog(
                     FilterChip(!landscape || !turnable, { landscape = false }, { Text("Книжная") }, modifier = Modifier.testTag("settings-portrait"))
                     FilterChip(landscape && turnable, { landscape = true }, { Text("Альбомная") }, enabled = turnable, modifier = Modifier.testTag("settings-landscape"))
                 }
+                Text("Показ страниц", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PageMode.entries.forEach { m ->
+                        FilterChip(mode == m, { mode = m }, { Text(m.label()) }, modifier = Modifier.testTag("settings-mode-${m.name}"))
+                    }
+                }
                 Text("Язык записей (для распознавания)", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NotebookLanguages.forEach { (code, name) ->
@@ -169,7 +179,7 @@ fun NotebookSettingsDialog(
                     onSave(
                         NotebookForm(
                             title.trim().ifBlank { initial?.title ?: "Тетрадь" }, lang, template, size, landscape && size != PageSize.ENDLESS,
-                            NotebookLook(color.name, icon.name, cover, term.trim()),
+                            NotebookLook(color.name, icon.name, cover, term.trim()), mode,
                         ),
                     )
                 },
@@ -178,6 +188,11 @@ fun NotebookSettingsDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
+}
+
+internal fun PageMode.label(): String = when (this) {
+    PageMode.FEED -> "Лента"
+    PageMode.SINGLE -> "По одной странице"
 }
 
 private fun CoverPattern.label(): String = when (this) {

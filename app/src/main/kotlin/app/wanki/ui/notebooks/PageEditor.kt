@@ -7,6 +7,7 @@ import app.wanki.ui.common.listAction
 import app.wanki.ui.common.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +52,7 @@ import app.wanki.recognition.SearchText
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import app.wanki.data.PageSize
+import app.wanki.data.Settings
 import app.wanki.data.PageTemplate
 import androidx.compose.runtime.mutableFloatStateOf
 import app.wanki.graph
@@ -76,6 +78,8 @@ import app.wanki.input.toModelOrNull
 import app.wanki.data.NotebookKind
 import app.wanki.data.PageObjectEntity
 import app.wanki.data.PageObjectKind
+import app.wanki.input.FeedPageViewport
+import app.wanki.input.FeedViewport
 import app.wanki.input.Viewport
 import app.wanki.input.PageBackgrounds
 import androidx.compose.runtime.snapshotFlow
@@ -89,6 +93,7 @@ import app.wanki.ui.common.ErrorSnackbar
 import app.wanki.ui.common.SaveErrorSnackbar
 import app.wanki.ui.common.SerialSaver
 import app.wanki.ui.common.SelectionBar
+import app.wanki.ui.common.UndoRedo
 import app.wanki.ui.common.TextActionsDialog
 import app.wanki.ui.common.CardFromSelectionDialog
 import app.wanki.ui.common.CardSource
@@ -133,15 +138,35 @@ import app.wanki.ui.common.Undo
 import app.wanki.ui.theme.AppTheme
 import java.io.File
 
-/**
- * Open panels of a page screen. Lives in the screen (not in the per-page [PageEditorState]), so turning a
- * page keeps the text panel open; saved across recreation.
- */
 /** How long a search highlight stays on the page. */
 const val HIGHLIGHT_MS = 4000L
 /** How long a card's source area stays outlined. */
 const val AREA_MS = 3000L
 
+/** The tool and the eraser of a kind of page, remembered in the settings. */
+class PageTools(private val settings: Settings, notebookKind: String) {
+    private val section = InkSection.ofNotebookKind(notebookKind)
+
+    var tool by mutableStateOf(settings.tool(section))
+        private set
+    var eraser by mutableStateOf(settings.eraser(section))
+        private set
+
+    fun selectTool(t: ToolSelection) {
+        tool = t
+        settings.setTool(section, t)
+    }
+
+    fun selectEraser(e: EraserSettings) {
+        eraser = e
+        settings.setEraser(section, e)
+    }
+}
+
+/**
+ * Open panels of a page screen. Lives in the screen (not in the per-page [PageEditorState]), so turning a
+ * page keeps the text panel open; saved across recreation.
+ */
 class PageUiState {
     var showText by mutableStateOf(false)
     var showPaper by mutableStateOf(false)
@@ -297,6 +322,9 @@ class PageEditorState(
     private val onHighlightShown: () -> Unit = {},
     /** A card's source area: outlined for a few seconds after the page opens, with the view on it. */
     private val sourceArea: InkRect? = null,
+    /** The feed this page is part of; null: the page is the whole canvas. */
+    private val feed: FeedViewport? = null,
+    private val tools: PageTools = PageTools(graph.settings, notebook.kind),
 ) {
     /** Current notebook settings; replaced when they change, so the state (and unsaved ink) stays. */
     var notebook by mutableStateOf(notebook)
@@ -305,8 +333,9 @@ class PageEditorState(
     val layer = InkLayer()
 
     fun cardSource() = CardSource(SourceKind.PAGE, page.id, notebook.id, notebook.language)
-    val viewport = Viewport(minScale = if (infinite) 0.1f else 0.3f, bounds = if (infinite) null else PageGeometry.bounds(page.landscape, pageSizeOf(notebook)))
-    private val section = InkSection.ofNotebookKind(notebook.kind)
+    val viewport: Viewport = (if (infinite) null else PageGeometry.bounds(page.landscape, pageSizeOf(notebook))).let { sheet ->
+        if (feed != null) FeedPageViewport(feed, page.id, sheet) else Viewport(minScale = if (infinite) 0.1f else 0.3f, bounds = sheet)
+    }
 
     /** Saves the ink one save at a time; a failure is kept in [SerialSaver.error] until a save succeeds. */
     val saver = SerialSaver(graph.appScope) { saveIfDirty() }
@@ -317,24 +346,15 @@ class PageEditorState(
         val x = page.viewX
         val y = page.viewY
         if (s != null && x != null && y != null) {
-            viewport.restore(s, x, y)
+            // a feed opens where its opening page was left ([FeedViewport.startAt]); its other pages follow
+            if (feed == null) viewport.restore(s, x, y)
             savedView = Triple(s, x, y)
         }
     }
-    var tool by mutableStateOf(graph.settings.tool(section))
-        private set
-
-    fun selectTool(t: ToolSelection) {
-        tool = t
-        graph.settings.setTool(section, t)
-    }
-    var eraser by mutableStateOf(graph.settings.eraser(section))
-        private set
-
-    fun selectEraser(e: EraserSettings) {
-        eraser = e
-        graph.settings.setEraser(section, e)
-    }
+    val tool: ToolSelection get() = tools.tool
+    val eraser: EraserSettings get() = tools.eraser
+    fun selectTool(t: ToolSelection) = tools.selectTool(t)
+    fun selectEraser(e: EraserSettings) = tools.selectEraser(e)
     var loaded by mutableStateOf(false)
         private set
 
@@ -379,6 +399,9 @@ class PageEditorState(
     var viewError by mutableStateOf<Throwable?>(null)
         private set
 
+    /** A view save made for this page failed. */
+    internal fun viewFailed(e: Throwable) { viewError = e }
+
     /** Retry from the snackbar: saves the view now. */
     fun retryViewSave() {
         graph.appScope.launch {
@@ -406,6 +429,11 @@ class PageEditorState(
 
     /** The sheet in world units, following the paper size and (for endless pages) the content. */
     val bounds: InkRect get() = PageGeometry.bounds(page.landscape, pageSize, contentBottom)
+
+    /** Before the ink is read: the content is expected to end here (an endless page read again). */
+    internal fun expectBottom(y: Float) {
+        if (endless && !loaded) contentBottom = y
+    }
 
     /** Recomputes [contentBottom] and the viewport limits; called when a gesture or edit ended, never per move. */
     fun refreshBounds() {
@@ -477,6 +505,9 @@ class PageEditorState(
         loadJob = scope.launch(Dispatchers.Main) { load() }
     }
 
+    /** The page has been read (or could not be). */
+    internal var onLoaded: () -> Unit = {}
+
     /** The editor left before its page was read: the read stops. */
     internal fun stopLoad() { if (!loaded) loadJob?.cancel() }
 
@@ -495,6 +526,7 @@ class PageEditorState(
             readOnly = true
         }
         loaded = true
+        onLoaded()
         OpenTrace.mark("loaded")
     }
 
@@ -574,8 +606,9 @@ class PageEditorState(
         // opening a page does not recognise it (a big page would cost the canvas): lines are checked after an edit
         recognizedVersion = layer.version
         refreshBounds()
-        // a stored view deep down an endless page was clamped to the short sheet before the ink was read
-        savedView?.let { (sc, x, y) -> if (endless && viewport.hasLayout) viewport.restore(sc, x, y) }
+        // a stored view deep down an endless page was clamped to the short sheet before the ink was read (a feed keeps
+        // its own: [FeedViewport.settle])
+        savedView?.let { (sc, x, y) -> if (feed == null && endless && viewport.hasLayout) viewport.restore(sc, x, y) }
     }
 
     /**
@@ -627,7 +660,7 @@ class PageEditorState(
      * within 24 of it, so consecutive inserts do not hide each other.
      */
     private fun insertCentre(): Pair<Float, Float> {
-        val v = viewport.visibleWorld()
+        val v = viewport.visiblePaper()
         var x = (v.left + v.right) / 2
         var y = (v.top + v.bottom) / 2
         while (layer.objects.any { kotlin.math.hypot(it.centerX - x, it.centerY - y) <= INSERT_TAKEN }) {
@@ -864,7 +897,7 @@ class PageEditorState(
     fun paste() {
         val clip = pastable() ?: return
         if (!loaded || readOnly) return
-        val v = viewport.visibleWorld()
+        val v = viewport.visiblePaper()
         layer.paste(clip, (v.left + v.right) / 2, (v.top + v.bottom) / 2)
         selectTool(tool.copy(kind = ToolKind.LASSO))
     }
@@ -877,6 +910,9 @@ class PageEditorState(
     var backgroundFailed by mutableStateOf(false)
         private set
 
+    /** How large the background is rendered for the zoom's own size (a feed keeps its pages' together within bounds). */
+    var backgroundSide: (Int) -> Int = { it }
+
     /** Renders the background again when the zoom passes a power of two; a finer render that fails keeps the coarser one. */
     suspend fun followBackground() {
         val name = page.backgroundMedia
@@ -888,7 +924,7 @@ class PageEditorState(
         val pdfPage = page.backgroundPage
         val box = PageBackgrounds.box(page.landscape, pageSize)
         val long = maxOf(box.width, box.height)
-        snapshotFlow { PageBackgrounds.sideFor(long, viewport.scale) }.distinctUntilChanged().collectLatest { side ->
+        snapshotFlow { backgroundSide(PageBackgrounds.sideFor(long, viewport.scale)) }.distinctUntilChanged().collectLatest { side ->
             val b = PageBackgrounds.bitmap(graph.media, name, pdfPage, side)
             if (b != null) {
                 background = b
@@ -930,34 +966,13 @@ private const val INSERT_STEP = 48f
 fun PageEditorState.textAction() = HeaderAction(R.drawable.ic_notes, "Текст", "show-text") { showText = !showText }
 
 /**
- * Full-screen page: header, one-row toolbar, the zoomable canvas, [pageBar] and the recognized
- * text (side panel on wide windows, bottom sheet on phones).
- * Pinch with two fingers to zoom; with a pen nearby one finger pans.
+ * What an open page does by itself while it is on screen: reads its ink, saves after every gesture, recognises after a
+ * pause, follows its background; leaving, it saves once more. [keepView]: its zoom and pan are stored then too.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PageEditor(
-    state: PageEditorState,
-    title: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    primary: List<HeaderAction> = emptyList(),
-    menu: List<HeaderAction> = emptyList(),
-    pageBar: @Composable () -> Unit = {},
-    /** A two-finger fling at the page edge turns the page: +1 next, -1 previous. */
-    onPageSwipe: ((Int) -> Unit)? = null,
-    /** «На другую страницу…» for the lasso selection (notebooks only). */
-    onMoveSelection: (() -> Unit)? = null,
-) {
+internal fun PageEffects(state: PageEditorState, keepView: Boolean = true) {
     val context = LocalContext.current
     val graph = context.graph
-    var translateAll by remember { mutableStateOf(false) }
-    var maskCards by remember { mutableStateOf(false) }
-    val undo = LocalUndo.current
-    val insert = remember(state) { InsertUi() }
-    androidx.compose.runtime.SideEffect { app.wanki.input.OpenTrace.mark("PageEditor composed") }
-
     // usually started already when the screen made the state, so the page is read while this composes
     LaunchedEffect(state) { state.startLoad(this) }
     LaunchedEffect(state, state.loaded) { if (state.loaded) ui { state.showHighlight() } }
@@ -973,8 +988,6 @@ fun PageEditor(
         delay(2500)
         ui { state.recognizeIfDirty() }
     }
-    // leaving while saves fail asks first; leaving any other way still saves once more and reports a failure
-    val back = rememberGuardedBack(state.saver, onBack)
     DisposableEffect(state) {
         state.opened()
         onDispose {
@@ -991,7 +1004,7 @@ fun PageEditor(
                 } finally {
                     finalWrite.end()
                 }
-                runCatching { state.saveView() }.onFailure {
+                if (keepView) runCatching { state.saveView() }.onFailure {
                     Log.e("Wanki", "page $id: view not saved", it)
                     Toast.makeText(context.applicationContext, "Не удалось сохранить вид страницы", Toast.LENGTH_LONG).show()
                 }
@@ -999,6 +1012,103 @@ fun PageEditor(
             }.invokeOnCompletion { finalWrite.end() } // also when cancelled before it started
         }
     }
+}
+
+/**
+ * Full-screen page: header, one-row toolbar, the zoomable canvas, [pageBar] and the recognized
+ * text (side panel on wide windows, bottom sheet on phones).
+ * Pinch with two fingers to zoom; with a pen nearby one finger pans.
+ */
+@Composable
+fun PageEditor(
+    state: PageEditorState,
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    primary: List<HeaderAction> = emptyList(),
+    menu: List<HeaderAction> = emptyList(),
+    pageBar: @Composable () -> Unit = {},
+    /** A two-finger fling at the page edge turns the page: +1 next, -1 previous. */
+    onPageSwipe: ((Int) -> Unit)? = null,
+    /** «На другую страницу…» for the lasso selection (notebooks only). */
+    onMoveSelection: (() -> Unit)? = null,
+) {
+    PageEffects(state)
+    PageChrome(state, listOf(state.saver), title, onBack, modifier, subtitle, primary, menu, pageBar, onMoveSelection) {
+        val paint = AppTheme.tokens.page
+        InkSurface(
+            layer = state.layer,
+            tool = state.tool,
+            viewport = state.viewport,
+            enabled = state.loaded,
+            readOnly = state.readOnly,
+            gestures = true,
+            eraser = state.eraser,
+            onViewGestureEnd = state::onViewGestureEnd,
+            onPageSwipe = onPageSwipe,
+            openMasks = state.openMasks,
+            onMask = state::onMask,
+            modifier = Modifier.fillMaxSize().testTag("page-canvas"),
+            background = {
+                if (state.infinite) drawBoard(state.viewport.visibleWorld(), state.viewport.scale, paint)
+                else {
+                    drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, state.viewport.visibleWorld(), paint)
+                    state.background?.let { b ->
+                        drawIntoCanvas { PageBackgrounds.draw(it.nativeCanvas, b, PageBackgrounds.box(state.page.landscape, state.pageSize)) }
+                    }
+                }
+            },
+        )
+        HighlightBoxes(state)
+        SourceAreaOutline(state)
+        if (state.backgroundFailed) BackgroundFailed(Modifier.align(Alignment.TopStart))
+    }
+}
+
+/** «Фон не загрузился». */
+@Composable
+internal fun BackgroundFailed(modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small, modifier = modifier.padding(8.dp)) {
+        Text(
+            "Фон не загрузился",
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("background-failed"),
+        )
+    }
+}
+
+/**
+ * Everything around the canvas of a page screen: header, toolbar, selection bar, the recognised text, dialogs and save
+ * errors. They work on [state], the page being read or written on; [savers] are those of every page open on the screen,
+ * [history] (a canvas of several pages) undoes across them.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PageChrome(
+    state: PageEditorState,
+    savers: List<SerialSaver>,
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    primary: List<HeaderAction> = emptyList(),
+    menu: List<HeaderAction> = emptyList(),
+    pageBar: @Composable () -> Unit = {},
+    onMoveSelection: (() -> Unit)? = null,
+    history: UndoRedo? = null,
+    canvas: @Composable BoxScope.() -> Unit,
+) {
+    val context = LocalContext.current
+    val graph = context.graph
+    var translateAll by remember { mutableStateOf(false) }
+    var maskCards by remember { mutableStateOf(false) }
+    val undo = LocalUndo.current
+    val insert = remember(state) { InsertUi() }
+    androidx.compose.runtime.SideEffect { app.wanki.input.OpenTrace.mark("PageEditor composed") }
+    // leaving while saves fail asks first; leaving any other way still saves once more and reports a failure
+    val back = rememberGuardedBack(savers, onBack)
 
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 600.dp
@@ -1020,6 +1130,7 @@ fun PageEditor(
             InkToolbar(
                 state.tool, state::selectTool, state.layer, state.eraser, state::selectEraser, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 tools = if (state.objectsAllowed) ToolKind.entries else ToolKind.entries - ToolKind.MASK,
+                history = history,
             )
             if (state.layer.hasSelection && !state.readOnly) {
                 SelectionBar(
@@ -1040,57 +1151,16 @@ fun PageEditor(
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                val paint = AppTheme.tokens.page
-                Box(Modifier.weight(1f).fillMaxSize()) {
-                InkSurface(
-                    layer = state.layer,
-                    tool = state.tool,
-                    viewport = state.viewport,
-                    enabled = state.loaded,
-                    readOnly = state.readOnly,
-                    gestures = true,
-                    eraser = state.eraser,
-                    onViewGestureEnd = state::onViewGestureEnd,
-                    onPageSwipe = onPageSwipe,
-                    openMasks = state.openMasks,
-                    onMask = state::onMask,
-                    modifier = Modifier.fillMaxSize().testTag("page-canvas"),
-                    background = {
-                        if (state.infinite) drawBoard(state.viewport.visibleWorld(), state.viewport.scale, paint)
-                        else {
-                            drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, state.viewport.visibleWorld(), paint)
-                            state.background?.let { b ->
-                                drawIntoCanvas { PageBackgrounds.draw(it.nativeCanvas, b, PageBackgrounds.box(state.page.landscape, state.pageSize)) }
-                            }
-                        }
-                    },
-                )
-                HighlightBoxes(state)
-                SourceAreaOutline(state)
-                if (state.backgroundFailed) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-                    ) {
-                        Text(
-                            "Фон не загрузился",
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("background-failed"),
-                        )
-                    }
-                }
-                }
+                Box(Modifier.weight(1f).fillMaxSize()) { canvas() }
                 if (state.showText && wide) {
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, border = AppTheme.tokens.border, modifier = Modifier.width(280.dp).fillMaxSize()) {
-                        RecognizedLinesPanel(state, onTranslate = { translateAll = true })
+                        androidx.compose.runtime.key(state) { RecognizedLinesPanel(state, onTranslate = { translateAll = true }) }
                     }
                 }
             }
             pageBar()
         }
-        SaveErrorSnackbar(state.saver, Modifier.align(Alignment.BottomCenter))
+        SaveErrorSnackbar(savers, Modifier.align(Alignment.BottomCenter))
         ErrorSnackbar(state.viewError, "Не удалось сохранить вид страницы", onRetry = state::retryViewSave, modifier = Modifier.align(Alignment.BottomCenter))
         if (state.showText && !wide) {
             ModalBottomSheet(
@@ -1098,7 +1168,7 @@ fun PageEditor(
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 modifier = Modifier.heightIn(max = sheetMax),
             ) {
-                RecognizedLinesPanel(state, onTranslate = { translateAll = true })
+                androidx.compose.runtime.key(state) { RecognizedLinesPanel(state, onTranslate = { translateAll = true }) }
             }
         }
     }

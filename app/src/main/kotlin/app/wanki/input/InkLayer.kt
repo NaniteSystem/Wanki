@@ -100,6 +100,10 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
 
     fun addChangeListener(l: ChangeListener) { changeListeners += l }
     fun removeChangeListener(l: ChangeListener) { changeListeners -= l }
+    /** Called after every new undo step (not for undo and redo). */
+    var onEdit: (() -> Unit)? = null
+    /** Called with a stroke that was just written ([add]). */
+    var onWritten: ((InkStroke) -> Unit)? = null
     private val undoStack = ArrayDeque<Edit>()
     private val redoStack = ArrayDeque<Edit>()
 
@@ -576,6 +580,20 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     fun add(s: InkStroke) { outsideErase {
         insertAt(strokes.size, s)
         push(Edit.Added(listOf(s)))
+        onWritten?.invoke(s)
+    } }
+
+    /**
+     * Strokes and objects that were stored on this page meanwhile (moved here from another page), as one undo step; the
+     * objects keep their ids. Nothing gets selected.
+     */
+    fun addStored(list: List<InkStroke>, objs: List<PageObject>) { outsideErase {
+        val fresh = objs.filter { o -> objects.none { it.id == o.id } }
+        if (list.isEmpty() && fresh.isEmpty()) return
+        list.forEach { insertAt(strokes.size, it) }
+        val changes = fresh.map { ObjectChange(null, it) }
+        applyObjects(changes, forward = true)
+        push(Edit.Added(list, changes))
     } }
 
     fun eraseAt(x: Float, y: Float, radius: Float): Boolean = eraseAlong(x, y, x, y, radius, EraserMode.WHOLE)
@@ -891,5 +909,6 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         if (undoStack.size > 200) undoStack.removeFirst()
         redoStack.clear()
         version++
+        onEdit?.invoke()
     }
 }

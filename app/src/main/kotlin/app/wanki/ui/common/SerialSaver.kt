@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /**
@@ -91,10 +94,19 @@ class SerialSaver(private val scope: CoroutineScope, private val save: suspend (
  * save. The snackbar goes away by itself once a later save succeeds.
  */
 @Composable
-fun SaveErrorSnackbar(saver: SerialSaver, modifier: Modifier = Modifier) {
-    val error by saver.error.collectAsState()
-    ErrorSnackbar(error, "Не удалось сохранить", onRetry = saver::request, modifier = modifier)
+fun SaveErrorSnackbar(saver: SerialSaver, modifier: Modifier = Modifier) = SaveErrorSnackbar(listOf(saver), modifier)
+
+/** Like above for several savers at once: shown while any of them has a failed save; «Повторить» retries those. */
+@Composable
+fun SaveErrorSnackbar(savers: List<SerialSaver>, modifier: Modifier = Modifier) {
+    val error by rememberFirstError(savers)
+    ErrorSnackbar(error, "Не удалось сохранить", onRetry = { savers.forEach { if (it.error.value != null) it.request() } }, modifier = modifier)
 }
+
+@Composable
+private fun rememberFirstError(savers: List<SerialSaver>): State<Throwable?> =
+    remember(savers) { if (savers.isEmpty()) flowOf(null) else combine(savers.map { it.error }) { l -> l.firstOrNull { it != null } } }
+        .collectAsState(savers.firstNotNullOfOrNull { it.error.value })
 
 /**
  * Shows [message] while [error] is set, with «Повторить» ([onRetry]) and, when [onDismiss] is
@@ -125,8 +137,13 @@ fun ErrorSnackbar(
  * on screen otherwise); «Выйти без сохранения» leaves and drops the unsaved changes knowingly.
  */
 @Composable
-fun rememberGuardedBack(saver: SerialSaver, onBack: () -> Unit): () -> Unit {
-    val error by saver.error.collectAsState()
+fun rememberGuardedBack(saver: SerialSaver, onBack: () -> Unit): () -> Unit = rememberGuardedBack(listOf(saver), onBack)
+
+/** Like above for a screen saved by several [savers]. */
+@Composable
+fun rememberGuardedBack(savers: List<SerialSaver>, onBack: () -> Unit): () -> Unit {
+    val error by rememberFirstError(savers)
+    val all by rememberUpdatedState(savers)
     val latestBack by rememberUpdatedState(onBack)
     var asking by remember { mutableStateOf(false) }
     var waiting by remember { mutableStateOf(false) }
@@ -134,14 +151,14 @@ fun rememberGuardedBack(saver: SerialSaver, onBack: () -> Unit): () -> Unit {
     // a later save that succeeded makes the question moot
     LaunchedEffect(error) { if (error == null) asking = false }
     // a save still running may yet fail: wait for it before leaving, then ask if it did
-    val guarded = remember(saver) {
+    val guarded = remember {
         {
             if (!waiting) {
                 waiting = true
                 scope.launch {
                     try {
-                        saver.flush()
-                        if (saver.error.value != null) asking = true else latestBack()
+                        all.forEach { it.flush() }
+                        if (all.any { it.error.value != null }) asking = true else latestBack()
                     } finally {
                         waiting = false
                     }
@@ -159,9 +176,9 @@ fun rememberGuardedBack(saver: SerialSaver, onBack: () -> Unit): () -> Unit {
                 TextButton(onClick = {
                     asking = false
                     scope.launch {
-                        saver.request()
-                        saver.flush()
-                        if (saver.error.value == null) latestBack()
+                        all.forEach { if (it.error.value != null) it.request() }
+                        all.forEach { it.flush() }
+                        if (all.none { it.error.value != null }) latestBack()
                     }
                 }) { Text("Повторить") }
             },

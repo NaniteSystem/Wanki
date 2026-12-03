@@ -19,12 +19,19 @@ class PageAdder(private val scope: CoroutineScope) {
     var pendingIndex by mutableStateOf<Int?>(null)
         private set
 
+    /** Whether the page being added is shown once it arrives. */
+    private var jump = true
+
     private val _error = MutableStateFlow<Throwable?>(null)
     val error: StateFlow<Throwable?> = _error.asStateFlow()
 
-    /** Inserts a page that will be at [target]; ignored while another one is on its way. */
-    fun add(target: Int, insert: suspend () -> Unit) {
+    /**
+     * Inserts a page that will be at [target]; ignored while another one is on its way. Without [jump] the reader stays
+     * where they are (a page added while they write).
+     */
+    fun add(target: Int, jump: Boolean = true, insert: suspend () -> Unit) {
         if (pendingIndex != null) return
+        this.jump = jump
         // set before the insert: the flow may deliver the new page before the insert returns
         pendingIndex = target
         scope.launch {
@@ -41,12 +48,12 @@ class PageAdder(private val scope: CoroutineScope) {
         }
     }
 
-    /** The index to show now that [pageCount] pages are known, or null while the new page has not arrived. */
+    /** The index to show now that [pageCount] pages are known, or null while the new page has not arrived (or is not to be shown). */
     fun arrived(pageCount: Int): Int? {
         val p = pendingIndex ?: return null
         if (p >= pageCount) return null
         pendingIndex = null
-        return p
+        return p.takeIf { jump }
     }
 
     fun dismissError() { _error.value = null }

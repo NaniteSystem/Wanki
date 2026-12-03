@@ -18,6 +18,7 @@ import app.wanki.data.newId
 import app.wanki.ink.InkAffine
 import app.wanki.input.InkClip
 import app.wanki.input.toEntity
+import app.wanki.input.toModelOrNull
 import app.wanki.data.MovedInk
 import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.Undo
@@ -82,12 +83,17 @@ fun moveSelectionToPage(graph: AppGraph, undo: Undo, state: PageEditorState, not
     // save stored the moved strokes on the source again (doubled) or dropped them from the target. A new page gets its
     // id now, so an editor of it cannot read it empty between its insert and the move either.
     val toId = target?.id ?: newId()
+    // the target may be on screen too (the feed): its editor gets the moved ink below, and until then no save of its
+    // older copy may start. One still loading reads the page after this write
+    val open = target?.let { PageEditorState.editorOf(it.id) }
+    open?.let { it.saveHolds++ }
     PageWrites.launchWrite(graph.appScope, from.id, toId) {
         var to: PageEntity? = null
         var keys: MovedInk? = null
         try {
             val page = target ?: graph.repository.addPage(notebook, id = toId, entryId = from.entryId)
             val rest = withContext(Dispatchers.Default) { encodeRest() }
+            open?.saver?.flush() // a save that was already running
             keys = graph.repository.moveToPage(from, rest, page, strokes, objects, restObjects)
             to = page
         } catch (e: CancellationException) {
@@ -101,6 +107,14 @@ fun moveSelectionToPage(graph: AppGraph, undo: Undo, state: PageEditorState, not
                 if (keys == null) layer.restoreTake(take, clip, bounds.left, bounds.top)
             } finally {
                 state.saveHolds--
+            }
+            open?.let { e ->
+                try {
+                    keys?.let { m -> e.layer.addStored(m.strokes, m.objects.mapNotNull { it.toModelOrNull() }) }
+                } finally {
+                    e.saveHolds--
+                }
+                if (e.editable || PageEditorState.openEditorOf(toId)?.loaded != true) e.saver.request()
             }
             // a closed editor's layer is saved too, unless the page was opened again and has loaded meanwhile (its new
             // editor holds the page now); one still loading reads the page again after this save

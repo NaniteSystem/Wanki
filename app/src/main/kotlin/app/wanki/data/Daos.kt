@@ -361,6 +361,9 @@ interface NotebookDao {
     @Query("UPDATE notebooks SET color = :color, icon = :icon, cover = :cover, term = :term WHERE id = :id")
     suspend fun setLook(id: String, color: String, icon: String, cover: String?, term: String)
 
+    @Query("UPDATE notebooks SET pageMode = :mode WHERE id = :id")
+    suspend fun setPageMode(id: String, mode: String)
+
     @Query("UPDATE notebooks SET archived = :archived WHERE id = :id")
     suspend fun setArchived(id: String, archived: Boolean)
 
