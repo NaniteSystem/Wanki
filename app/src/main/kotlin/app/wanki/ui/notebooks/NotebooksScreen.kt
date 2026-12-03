@@ -151,7 +151,7 @@ fun NotebooksScreen(
             )
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
-                placeholder = { Text("Поиск по записям и написанному от руки") },
+                placeholder = { Text("Поиск по тетрадям") },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
             if (query.isNotBlank()) {

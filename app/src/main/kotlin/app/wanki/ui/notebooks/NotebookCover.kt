@@ -31,6 +31,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -146,7 +149,9 @@ fun NotebookCover(title: String, color: SubjectColor, icon: SubjectIcon, cover: 
         // on a photo the badge has nothing plain to lie on
         if (photo == null) SubjectBadge(icon, title, 52.dp, Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 14.dp).size(52.dp))
         Text(
-            title, color = OnSubject, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            title, color = OnSubject, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            // subjects have long names and covers are narrow: «Математиче-ский анализ»
+            style = MaterialTheme.typography.titleMedium.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Simple, localeList = LocaleList("ru")),
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .then(if (photo != null) Modifier.background(PhotoScrim) else Modifier)
                 .padding(start = 22.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
