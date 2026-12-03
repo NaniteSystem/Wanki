@@ -1,7 +1,6 @@
 package app.wanki.ui.texts
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,7 +58,7 @@ internal fun Directional(language: String, content: @Composable () -> Unit) {
 
 @Composable
 internal fun Badge(label: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.secondaryContainer) {
-    Surface(color = color, contentColor = contentColorFor(color), shape = RoundedCornerShape(8.dp), modifier = modifier) {
+    Surface(color = color, contentColor = contentColorFor(color), shape = MaterialTheme.shapes.extraSmall, modifier = modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }

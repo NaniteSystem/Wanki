@@ -1,16 +1,59 @@
 package app.wanki.ui.theme
 
+import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import app.wanki.isDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import app.wanki.graph
 
-/** Wanki's own warm paper theme (no Material You dynamic colours); light or dark as chosen in settings. */
+val LocalAppTokens = staticCompositionLocalOf { appTokens(AppStyle.DEFAULT, dark = false) }
+
+/** The current style's tokens; colours, type and shapes are also in [MaterialTheme]. */
+object AppTheme {
+    val tokens: AppTokens
+        @Composable @ReadOnlyComposable get() = LocalAppTokens.current
+}
+
+/** The style chosen in settings. */
 @Composable
-fun WankiTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isDarkTheme()) WankiDarkColors else WankiLightColors,
-        typography = WankiTypography,
-        shapes = WankiShapes,
-        content = content,
-    )
+fun currentStyle(): AppStyle = AppStyle.of(LocalContext.current.graph.settings.style)
+
+/** Whether [style] is shown dark: the mode chosen in settings (system, light, dark), or the style's own until one is chosen. */
+@Composable
+fun isDarkTheme(style: AppStyle = currentStyle()): Boolean =
+    ThemeMode.resolve(LocalContext.current.graph.settings.theme, style).isDark(isSystemInDarkTheme())
+
+private fun wallpaperScheme(context: Context, dark: Boolean): ColorScheme? = when {
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> null
+    dark -> dynamicDarkColorScheme(context)
+    else -> dynamicLightColorScheme(context)
+}
+
+/** The tokens of [style], with the wallpaper's colours where the style uses them (Android 12+). */
+@Composable
+fun rememberAppTokens(style: AppStyle, dark: Boolean): AppTokens {
+    val context = LocalContext.current
+    // a new wallpaper arrives as a configuration change
+    val configuration = LocalConfiguration.current
+    return remember(style, dark, context, configuration) {
+        appTokens(style, dark, if (style == AppStyle.EXPRESSIVE) wallpaperScheme(context, dark) else null)
+    }
+}
+
+/** The app's theme in the style and mode chosen in settings; a change applies at once. */
+@Composable
+fun WankiTheme(tokens: AppTokens = currentStyle().let { rememberAppTokens(it, isDarkTheme(it)) }, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalAppTokens provides tokens) {
+        MaterialTheme(colorScheme = tokens.colors, typography = tokens.typography, shapes = tokens.shapes, content = content)
+    }
 }

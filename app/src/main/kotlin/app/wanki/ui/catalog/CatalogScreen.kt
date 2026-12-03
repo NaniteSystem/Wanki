@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,6 +27,7 @@ import app.wanki.catalog.CatalogDeck
 import app.wanki.catalog.CatalogInstaller
 import app.wanki.data.DeckEntity
 import app.wanki.graph
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.languageName
 
@@ -78,7 +78,7 @@ private fun CatalogItem(
     onInstall: () -> Unit,
     onOpenDeck: (String) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

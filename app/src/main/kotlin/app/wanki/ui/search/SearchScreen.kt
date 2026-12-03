@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,6 +32,7 @@ import app.wanki.search.GlobalSearch
 import app.wanki.search.SearchHit
 import app.wanki.search.SearchResults
 import app.wanki.search.SearchSources
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.ui
 import kotlinx.coroutines.delay
@@ -95,7 +95,7 @@ fun SearchScreen(initialQuery: String, onBack: () -> Unit, onQuery: (String) -> 
                     )
                 }
                 items(s.hits, key = { "${it.group}-${it.key}" }) { h ->
-                    Card(Modifier.fillMaxWidth().clickable { onOpen(h, shown.query) }.testTag("search-hit-${h.group.name}-${h.key}")) {
+                    AppCard(Modifier.fillMaxWidth().clickable { onOpen(h, shown.query) }.testTag("search-hit-${h.group.name}-${h.key}")) {
                         Column(Modifier.padding(12.dp)) {
                             Text(h.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (h.detail.isNotBlank()) Text(h.detail, maxLines = 3, overflow = TextOverflow.Ellipsis)

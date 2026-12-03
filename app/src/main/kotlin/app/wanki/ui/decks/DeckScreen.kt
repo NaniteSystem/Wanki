@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,8 +38,11 @@ import app.wanki.data.AnswerMode
 import app.wanki.data.DeckEntity
 import app.wanki.graph
 import app.wanki.ui.browser.CardBrowser
+import app.wanki.ui.common.AppCard
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.languageName
+import app.wanki.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
 /** A deck: what is due, its subdecks, and its cards (subdecks included) with search. */
@@ -95,9 +96,9 @@ fun DeckScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Сегодня", style = MaterialTheme.typography.labelMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("новых ${row.newCount}", color = NewColor, fontWeight = FontWeight.SemiBold, softWrap = false)
-                            Text("изучаемых ${row.learnCount}", color = LearnColor, fontWeight = FontWeight.SemiBold, softWrap = false)
-                            Text("повторить ${row.reviewCount}", color = DueColor, fontWeight = FontWeight.SemiBold, softWrap = false)
+                            Text("новых ${row.newCount}", color = AppTheme.tokens.status.new, fontWeight = FontWeight.SemiBold, softWrap = false)
+                            Text("изучаемых ${row.learnCount}", color = AppTheme.tokens.status.learn, fontWeight = FontWeight.SemiBold, softWrap = false)
+                            Text("повторить ${row.reviewCount}", color = AppTheme.tokens.status.due, fontWeight = FontWeight.SemiBold, softWrap = false)
                         }
                     }
                     Button(onClick = { onStudy(deckId) }, enabled = row.newCount + row.dueCount > 0) { Text("Учить") }
@@ -113,7 +114,7 @@ fun DeckScreen(
                         item("subdecks-title") { Text("Вложенные колоды", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp)) }
                         children.forEach { c ->
                             item("subdeck-${c.deck.id}") {
-                                Card(Modifier.fillMaxWidth().clickable { onOpenDeck(c.deck.id) }) {
+                                AppCard(Modifier.fillMaxWidth().clickable { onOpenDeck(c.deck.id) }) {
                                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(c.deck.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                         Counts(c.newCount, c.learnCount, c.reviewCount)
@@ -141,7 +142,7 @@ private fun AddCardDialog(deck: DeckEntity, onDismiss: () -> Unit) {
     var tags by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(AnswerMode.valueOf(deck.defaultAnswerMode)) }
     var added by remember { mutableIntStateOf(0) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новая карточка") },
         text = {

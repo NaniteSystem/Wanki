@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -56,16 +53,15 @@ import app.wanki.practice.CharQuality
 import app.wanki.ui.common.DeckPickerDialog
 import app.wanki.ui.common.Languages
 import app.wanki.R
+import app.wanki.ui.common.AppCard
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.HeaderAction
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.languageName
 import app.wanki.ui.common.ui
+import app.wanki.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-
-val NewColor = Color(0xFF1E5BD8)
-val LearnColor = Color(0xFFC0392B)
-val DueColor = Color(0xFF2E9E5B)
 
 @Composable
 fun DecksScreen(
@@ -183,7 +179,7 @@ fun DecksScreen(
         }
     }
     importStatus?.let { msg ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { importStatus = null },
             title = { Text("Импорт") },
             text = { Text(msg) },
@@ -201,7 +197,7 @@ fun DecksScreen(
 /** Entry to texts learned by heart; [hasTexts] and [today] are null while loading. */
 @Composable
 private fun TextsRow(hasTexts: Boolean?, today: Int?, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("open-texts")) {
+    AppCard(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("open-texts")) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Тексты", style = MaterialTheme.typography.titleMedium)
@@ -238,7 +234,7 @@ private fun PracticeBanner(weak: List<CharQuality>, onPractice: () -> Unit) {
 
 @Composable
 private fun DeckRowCard(r: DeckRow, onToggle: () -> Unit, onOpen: () -> Unit, onStudy: () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(start = (r.depth * 20).dp).clickable(onClick = onOpen)) {
+    AppCard(Modifier.fillMaxWidth().padding(start = (r.depth * 20).dp).clickable(onClick = onOpen)) {
         Row(Modifier.padding(start = 4.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (r.hasChildren) {
                 TextButton(onClick = onToggle, modifier = Modifier.width(44.dp)) { Text(if (r.deck.collapsed) "▸" else "▾") }
@@ -266,9 +262,9 @@ private fun DeckRowCard(r: DeckRow, onToggle: () -> Unit, onOpen: () -> Unit, on
 @Composable
 fun Counts(new: Int, learn: Int, review: Int) {
     Row(Modifier.padding(horizontal = 4.dp)) {
-        Text("$new", color = NewColor, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-        Text("$learn", color = LearnColor, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-        Text("$review", color = DueColor, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("$new", color = AppTheme.tokens.status.new, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("$learn", color = AppTheme.tokens.status.learn, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("$review", color = AppTheme.tokens.status.due, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -280,7 +276,7 @@ private fun CreateDeckDialog(tree: DeckTree?, onDismiss: () -> Unit, onCreate: (
     var mode by remember { mutableStateOf(AnswerMode.HANDWRITING) }
     var parent by remember { mutableStateOf<DeckEntity?>(null) }
     var picking by remember { mutableStateOf(false) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новая колода") },
         text = {

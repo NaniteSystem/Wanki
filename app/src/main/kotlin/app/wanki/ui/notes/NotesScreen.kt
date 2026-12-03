@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -323,7 +322,7 @@ fun NoteEditorScreen(id: String?, onBack: () -> Unit, onCreated: (String) -> Uni
                         )
                         NoteBlockType.INK -> {
                             Surface(
-                                shape = RoundedCornerShape(10.dp), color = WritingPaper,
+                                shape = MaterialTheme.shapes.small, color = WritingPaper,
                                 modifier = Modifier.fillMaxWidth().height(b.heightDp.dp).padding(vertical = 4.dp)
                                     .pointerInput(b.id) {
                                         // only watches: the touch still reaches the canvas

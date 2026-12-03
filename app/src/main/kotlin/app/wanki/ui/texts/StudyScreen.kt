@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +58,7 @@ import app.wanki.texts.WordBreaker
 import app.wanki.texts.WordDisplay
 import app.wanki.texts.Words
 import app.wanki.texts.TextWords
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
@@ -414,9 +413,9 @@ private fun PieceCard(
     speak: (TextPieceEntity) -> Unit,
 ) {
     val error = state.isError(piece.id)
-    val colors = if (error) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer) else CardDefaults.cardColors()
+    val color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow
     val mod = Modifier.fillMaxWidth().let { if (markable) it.clickable { state.toggleError(piece.id) } else it }
-    Card(colors = colors, modifier = mod) {
+    AppCard(mod, color) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${piece.pieceIndex + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,11 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wanki.data.Repository
 import app.wanki.graph
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.ui
-import app.wanki.ui.decks.DueColor
-import app.wanki.ui.decks.LearnColor
-import app.wanki.ui.decks.NewColor
+import app.wanki.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -102,7 +99,7 @@ private fun Tiles(s: Repository.Stats) {
 
 @Composable
 private fun Tile(value: String, label: String) {
-    Surface(tonalElevation = 2.dp, shape = MaterialTheme.shapes.medium) {
+    AppCard {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(min = 120.dp)) {
             Text(value, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -201,9 +198,10 @@ private fun States(s: Repository.Stats) {
     val review = s.states.filter { !it.isNew && !it.suspended && it.state == "REVIEW" }.sumOf { it.n }
     val suspended = s.states.filter { it.suspended }.sumOf { it.n }
     val total = max(1, fresh + learning + review + suspended)
+    val status = AppTheme.tokens.status
     val parts = listOf(
-        Triple("Новые", fresh, NewColor), Triple("Изучаемые", learning, LearnColor),
-        Triple("Выученные", review, DueColor), Triple("Приостановленные", suspended, Color(0xFFB0A060)),
+        Triple("Новые", fresh, status.new), Triple("Изучаемые", learning, status.learn),
+        Triple("Выученные", review, status.due), Triple("Приостановленные", suspended, status.suspended),
     )
     Canvas(Modifier.fillMaxWidth().height(18.dp)) {
         var x = 0f

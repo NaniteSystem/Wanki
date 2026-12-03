@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,8 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.wanki.R
+import app.wanki.ui.theme.AppTheme
 
 /** A header button; [icon] 0 means no icon (allowed for menu items only). */
 data class HeaderAction(
@@ -56,17 +55,18 @@ fun ScreenHeader(
     actions: @Composable () -> Unit = {}, // kept for screens not converted yet
 ) {
     val (visible, overflow) = splitActions(primary, menu)
+    val space = AppTheme.tokens.spacing
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = space.s, vertical = space.s),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(space.xs),
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Назад")
             }
         }
-        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = space.s)) {
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
                 Text(
@@ -92,7 +92,7 @@ private fun OverflowMenu(items: List<HeaderAction>) {
         IconButton(onClick = { open = true }, modifier = Modifier.testTag("menu")) {
             Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Ещё")
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppMenu(expanded = open, onDismissRequest = { open = false }) {
             items.forEach { a ->
                 DropdownMenuItem(
                     text = { Text(a.label) },

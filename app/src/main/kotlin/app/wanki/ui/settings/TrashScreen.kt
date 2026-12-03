@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,7 @@ import app.wanki.data.TRASH_DAYS
 import app.wanki.data.TrashItem
 import app.wanki.data.TrashKind
 import app.wanki.graph
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ConfirmDialog
 import app.wanki.ui.common.HeaderAction
 import app.wanki.ui.common.LocalUndo
@@ -140,7 +140,7 @@ fun TrashScreen(onBack: () -> Unit) {
                     )
                 }
                 items(list, key = { it.kind.name + it.id }) { item ->
-                    Card(Modifier.fillMaxWidth().testTag("trash-row-${item.id}")) {
+                    AppCard(Modifier.fillMaxWidth().testTag("trash-row-${item.id}")) {
                         Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(painterResource(icon(item.kind)), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {

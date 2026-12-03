@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -44,21 +43,21 @@ import app.wanki.recognition.ModelStatus
 import app.wanki.ui.common.LocalUndo
 import app.wanki.ui.common.copyToClipboard
 import app.wanki.ui.common.listAction
-
-private val HighlightColor = Color(0x55FFD54F)
+import app.wanki.ui.theme.AppTheme
 
 /** Translucent boxes over the lines a search matched; the canvas below keeps getting the touches. */
 @Composable
 internal fun HighlightBoxes(state: PageEditorState) {
     val boxes = state.highlight
     if (boxes.isEmpty()) return
+    val color = AppTheme.tokens.page.highlight
     Canvas(Modifier.fillMaxSize().testTag("page-highlight")) {
         val vp = state.viewport
         val pad = 4f * vp.scale
         for (b in boxes) {
             val x = b.left * vp.scale + vp.offsetX - pad
             val y = b.top * vp.scale + vp.offsetY - pad
-            drawRect(HighlightColor, Offset(x, y), Size(b.width * vp.scale + 2 * pad, b.height * vp.scale + 2 * pad))
+            drawRect(color, Offset(x, y), Size(b.width * vp.scale + 2 * pad, b.height * vp.scale + 2 * pad))
         }
     }
 }

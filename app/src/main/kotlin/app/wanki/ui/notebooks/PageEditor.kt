@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
@@ -129,7 +128,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.FileProvider
 import app.wanki.media.PictureImport
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.Undo
+import app.wanki.ui.theme.AppTheme
 import java.io.File
 
 /**
@@ -1034,6 +1035,7 @@ fun PageEditor(
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
+                val paint = AppTheme.tokens.page
                 Box(Modifier.weight(1f).fillMaxSize()) {
                 InkSurface(
                     layer = state.layer,
@@ -1049,9 +1051,9 @@ fun PageEditor(
                     onMask = state::onMask,
                     modifier = Modifier.fillMaxSize().testTag("page-canvas"),
                     background = {
-                        if (state.infinite) drawBoard(state.viewport.visibleWorld(), state.viewport.scale)
+                        if (state.infinite) drawBoard(state.viewport.visibleWorld(), state.viewport.scale, paint)
                         else {
-                            drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, state.viewport.visibleWorld())
+                            drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, state.viewport.visibleWorld(), paint)
                             state.background?.let { b ->
                                 drawIntoCanvas { PageBackgrounds.draw(it.nativeCanvas, b, PageBackgrounds.box(state.page.landscape, state.pageSize)) }
                             }
@@ -1076,7 +1078,7 @@ fun PageEditor(
                 }
                 }
                 if (state.showText && wide) {
-                    Surface(tonalElevation = 1.dp, modifier = Modifier.width(280.dp).fillMaxSize()) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, border = AppTheme.tokens.border, modifier = Modifier.width(280.dp).fillMaxSize()) {
                         RecognizedLinesPanel(state, onTranslate = { translateAll = true })
                     }
                 }
@@ -1099,7 +1101,7 @@ fun PageEditor(
         // turning the page to portrait can leave writing past its edge: offer to select it
         var turned by remember { mutableStateOf(false) }
         val offPage = remember(turned, state.page.landscape, state.layer.strokesRev) { if (turned && !state.page.landscape && !state.endless) state.offPageCount() else 0 }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { state.showPaper = false },
             title = { Text("Бумага") },
             text = {
@@ -1208,7 +1210,7 @@ private fun InsertDialogs(state: PageEditorState, insert: InsertUi) {
         else TextBlockDialog(o.text, o.textSize, onDone = { t, size -> insert.editing = null; state.editText(id, t, size) }, onDismiss = { insert.editing = null })
     }
     if (insert.picture) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { insert.picture = false },
             title = { Text("Картинка") },
             text = {

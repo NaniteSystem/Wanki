@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -152,7 +151,7 @@ fun rememberGuardedBack(saver: SerialSaver, onBack: () -> Unit): () -> Unit {
     }
     BackHandler { guarded() }
     if (asking) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { asking = false },
             title = { Text("Изменения не сохранены") },
             text = { Text("Последние изменения не удалось сохранить. Если выйти сейчас, они пропадут.") },

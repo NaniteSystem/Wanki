@@ -30,8 +30,10 @@ class Settings(context: Context) {
 
     /** Read the answer aloud when it is shown. */
     var autoSpeak by pref("autoSpeak", false)
-    /** "system", "light" or "dark". */
-    var theme by pref("theme", "system")
+    /** "system", "light" or "dark"; "" = not chosen yet, the style decides (`ThemeMode.resolve`). */
+    var theme by pref("theme", "")
+    /** Name of the interface style (`AppStyle`); "" = the default one. */
+    var style by pref("style", "")
     var reminderEnabled by pref("reminderEnabled", false)
     /** Daily reminder time, minutes after midnight. */
     var reminderMinutes by pref("reminderMinutes", 19 * 60)

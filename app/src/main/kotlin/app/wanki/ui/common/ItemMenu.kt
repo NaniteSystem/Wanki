@@ -1,6 +1,5 @@
 package app.wanki.ui.common
 
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -15,7 +14,7 @@ import androidx.compose.ui.res.painterResource
  */
 @Composable
 fun ItemMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<HeaderAction>) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    AppMenu(expanded = expanded, onDismissRequest = onDismiss) {
         items.forEach { a ->
             DropdownMenuItem(
                 text = { Text(a.label) },

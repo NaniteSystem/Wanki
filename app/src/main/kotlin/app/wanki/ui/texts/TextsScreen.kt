@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,11 +49,10 @@ import app.wanki.data.TextToday
 import app.wanki.data.TodayItem
 import app.wanki.graph
 import app.wanki.texts.TextSchedule
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.ui
-import app.wanki.ui.decks.DueColor
-import app.wanki.ui.decks.LearnColor
-import app.wanki.ui.decks.NewColor
+import app.wanki.ui.theme.AppTheme
 
 private data class Progress(val learned: Int, val total: Int)
 
@@ -143,11 +141,12 @@ private fun SectionTitle(text: String) {
 /** "Новое: <title> · N"; a tap opens the study session for this block. */
 @Composable
 private fun TodayRow(item: TodayItem, onClick: () -> Unit) {
+    val status = AppTheme.tokens.status
     val (kind, color) = when (item) {
-        is TodayItem.NewPortion -> (if (scheduleOf(item.text.schedule) == TextSchedule.HIFZ) "Сабак" else "Новое") to NewColor
-        is TodayItem.Review -> "Повторить" to DueColor
-        is TodayItem.Sabqi -> "Сабки" to LearnColor
-        is TodayItem.Manzil -> "Манзиль" to DueColor
+        is TodayItem.NewPortion -> (if (scheduleOf(item.text.schedule) == TextSchedule.HIFZ) "Сабак" else "Новое") to status.new
+        is TodayItem.Review -> "Повторить" to status.due
+        is TodayItem.Sabqi -> "Сабки" to status.learn
+        is TodayItem.Manzil -> "Манзиль" to status.due
     }
     val title = when (item) {
         is TodayItem.NewPortion -> item.text.title
@@ -174,7 +173,7 @@ private fun TodayRow(item: TodayItem, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TextRow(t: TextEntity, progress: Progress?, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    AppCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

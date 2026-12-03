@@ -59,7 +59,10 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
 - Each piece stores its word list (`text_pieces.words`, `PieceWords`); it is recomputed when the content,
   language or readings change. Per-word typing stats (`text_word_stats`) reset when the word's piece is edited
   (`WordHistory`). `{表記|よみ}` markup is accepted in any text. Typed runs are logged with recitation mode `TYPED`; unfinished attempts live in `typing_drafts`.
-- Writing canvases stay paper-colored (`WritingPaper`) in the dark theme.
+- The look is one of four styles (`ui/theme/AppStyle`, chosen in settings apart from light/dark): take colours, gaps, outlines,
+  shadows and the desk/paper from `AppTheme.tokens` / `MaterialTheme`, never `Color(0x…)` in a screen; cards, bars, menus and
+  dialogs are `AppCard`, `AppBar`, `AppMenu`, `AppDialog` (`ui/common/AppSurfaces.kt`). `AppStyleTest` checks contrast.
+- Writing canvases stay paper-colored (`WritingPaper`) in the dark theme; page paper is light in both modes.
 - Navigation state is saveable (`RouteCodec`); MainActivity handles configuration changes itself.
 - Ink saves after every finished gesture through `SerialSaver`; errors are shown, never swallowed.
 - Ink format is `InkCodec` v3: one length-prefixed, self-contained chunk per stroke (`encodeStroke`/`assemble`,

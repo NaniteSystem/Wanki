@@ -40,6 +40,8 @@ import app.wanki.input.PictureState
 import app.wanki.input.drawPageObject
 import app.wanki.input.toModelOrNull
 import app.wanki.data.PageObjectKind
+import app.wanki.ui.theme.AppTheme
+import app.wanki.ui.theme.PagePaint
 import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.ui.graphics.FilterQuality
@@ -56,21 +58,25 @@ private const val THUMB_LONG_SIDE = 340
 private const val THUMB_PICTURE_SIDE = 256
 private val cache = ThumbnailCache<ImageBitmap>(maxEntries = 32)
 
+/** Thumbnails drawn with another paint (a style change) are other entries. */
+private val PagePaint.cacheKey get() = "/${hashCode()}"
+
 /**
  * A page as a small picture: paper, template, background, objects and strokes scaled into the box (aspect 1000:1414, landscape
  * 1414:1000). An [PageSize.ENDLESS] page shows its top 1000 × 1414. Plain paper shows while it renders; the bitmap is
- * cached by page id and `updatedAt`.
+ * cached by page id, paper and `updatedAt`.
  */
 @Composable
 fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: PageSize = PageSize.A4) {
     val graph = LocalContext.current.graph
-    val key = page.id + (if (pageSize == PageSize.ENDLESS) "/e" else if (page.landscape) "/l" else "")
+    val paint = AppTheme.tokens.page
+    val key = page.id + (if (pageSize == PageSize.ENDLESS) "/e" else if (page.landscape) "/l" else "") + paint.cacheKey
     var bitmap by remember(key, page.updatedAt) { mutableStateOf(cache.get(key, page.updatedAt)) }
     LaunchedEffect(key, page.updatedAt) {
         if (bitmap != null) return@LaunchedEffect
         // a broken page keeps plain paper: one card must not take the list down
         try {
-            val rendered = renderPage(graph, page, pageSize)
+            val rendered = renderPage(graph, page, pageSize, paint = paint)
             cache.put(key, page.updatedAt, rendered)
             bitmap = rendered
         } catch (e: CancellationException) {
@@ -82,7 +88,7 @@ fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: Pag
     val size = PageGeometry.size(page.landscape, pageSize)
     Canvas(modifier.aspectRatio(size.width / size.height).semantics { contentDescription = "Страница" }) {
         val b = bitmap
-        if (b == null) drawRect(PaperColor)
+        if (b == null) drawRect(paint.paper)
         else drawImage(b, dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()), filterQuality = FilterQuality.Medium)
     }
 }
@@ -90,7 +96,7 @@ fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: Pag
 /** Loads [page] and renders it with [renderThumbnail] ([crop], [open], [longSide] as there). */
 internal suspend fun renderPage(
     graph: app.wanki.AppGraph, page: PageEntity, pageSize: PageSize, crop: InkRect? = null, open: Set<String> = emptySet(),
-    longSide: Int = THUMB_LONG_SIDE,
+    longSide: Int = THUMB_LONG_SIDE, paint: PagePaint = PagePaint.Neutral,
 ): ImageBitmap = withContext(Dispatchers.IO) {
     val repository = graph.repository
     val strokes = repository.loadInk(page.id)
@@ -100,7 +106,7 @@ internal suspend fun renderPage(
         .associateWith { runCatching { graph.media.bitmap(it, THUMB_PICTURE_SIDE) }.getOrNull() }
     try {
         withContext(Dispatchers.Default) {
-            renderThumbnail(PageTemplate.valueOf(page.template), page.landscape, strokes, pageSize, objects, background, pictures, crop, open, longSide)
+            renderThumbnail(PageTemplate.valueOf(page.template), page.landscape, strokes, pageSize, objects, background, pictures, crop, open, longSide, paint)
         }
     } finally {
         // drawn into the thumbnail: no longer needed
@@ -110,7 +116,7 @@ internal suspend fun renderPage(
 }
 
 /** What a mask card shows: the page around the mask, null when the ref, page or mask is gone (or the ref is detached). */
-internal suspend fun renderMaskCard(graph: app.wanki.AppGraph, refId: String, revealed: Boolean): ImageBitmap? {
+internal suspend fun renderMaskCard(graph: app.wanki.AppGraph, refId: String, revealed: Boolean, paint: PagePaint = PagePaint.Neutral): ImageBitmap? {
     val repository = graph.repository
     val ref = repository.sourceRef(refId)?.takeIf { !it.detached } ?: return null
     val page = repository.page(ref.sourceId) ?: return null
@@ -122,7 +128,7 @@ internal suspend fun renderMaskCard(graph: app.wanki.AppGraph, refId: String, re
     val h = maxOf(b.height * 1.5f, 400f)
     val crop = InkRect(b.centerX - w / 2, b.centerY - h / 2, b.centerX + w / 2, b.centerY + h / 2)
     val others = repository.pageObjects(page.id).filter { it.kind == PageObjectKind.MASK.name && it.id != mask.id }.mapTo(HashSet()) { it.id }
-    return renderPage(graph, page, size, crop, if (revealed) others + mask.id else others, longSide = MASK_CARD_LONG_SIDE)
+    return renderPage(graph, page, size, crop, if (revealed) others + mask.id else others, MASK_CARD_LONG_SIDE, paint)
 }
 
 private const val MASK_CARD_LONG_SIDE = 720
@@ -141,7 +147,7 @@ internal fun renderThumbnail(
     crop: InkRect? = null,
     /** Masks drawn open (outline only). */
     open: Set<String> = emptySet(),
-    longSide: Int = THUMB_LONG_SIDE,
+    longSide: Int = THUMB_LONG_SIDE, paint: PagePaint = PagePaint.Neutral,
 ): ImageBitmap {
     val page = PageGeometry.size(landscape, pageSize)
     val area = crop ?: InkRect(0f, 0f, page.width, page.height)
@@ -150,9 +156,9 @@ internal fun renderThumbnail(
     val canvas = ComposeCanvas(image)
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, androidx.compose.ui.geometry.Size(image.width.toFloat(), image.height.toFloat())) {
         // a crop may reach past the drawn sheet (endless page below its cut, outside the page)
-        if (crop != null) drawRect(PaperColor)
+        if (crop != null) drawRect(paint.paper)
         withTransform({ scale(scale, scale, pivot = Offset.Zero); translate(-area.left, -area.top) }) {
-            drawPage(template, landscape, pageSize)
+            drawPage(template, landscape, pageSize, paint = paint)
             drawIntoCanvas { c ->
                 background?.let { PageBackgrounds.draw(c.nativeCanvas, it, PageBackgrounds.box(landscape, pageSize)) }
                 for (o in objects) {
@@ -193,12 +199,14 @@ private val boardCache = ThumbnailCache<ImageBitmap>(maxEntries = 32)
 @Composable
 fun BoardThumbnail(page: PageEntity, modifier: Modifier = Modifier) {
     val repository = LocalContext.current.graph.repository
-    var bitmap by remember(page.id, page.updatedAt) { mutableStateOf(boardCache.get(page.id, page.updatedAt)) }
-    LaunchedEffect(page.id, page.updatedAt) {
+    val paint = AppTheme.tokens.page
+    val key = page.id + paint.cacheKey
+    var bitmap by remember(key, page.updatedAt) { mutableStateOf(boardCache.get(key, page.updatedAt)) }
+    LaunchedEffect(key, page.updatedAt) {
         if (bitmap != null) return@LaunchedEffect
         try {
-            val rendered = withContext(Dispatchers.Default) { renderBoardThumbnail(repository.loadInk(page.id)) }
-            boardCache.put(page.id, page.updatedAt, rendered)
+            val rendered = withContext(Dispatchers.Default) { renderBoardThumbnail(repository.loadInk(page.id), paint) }
+            boardCache.put(key, page.updatedAt, rendered)
             bitmap = rendered
         } catch (e: CancellationException) {
             throw e
@@ -208,12 +216,12 @@ fun BoardThumbnail(page: PageEntity, modifier: Modifier = Modifier) {
     }
     Canvas(modifier.aspectRatio(BOARD_ASPECT).semantics { contentDescription = "Доска" }) {
         val b = bitmap
-        if (b == null) drawRect(PaperColor)
+        if (b == null) drawRect(paint.paper)
         else drawImage(b, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
     }
 }
 
-internal fun renderBoardThumbnail(strokes: List<InkStroke>): ImageBitmap {
+internal fun renderBoardThumbnail(strokes: List<InkStroke>, paint: PagePaint = PagePaint.Neutral): ImageBitmap {
     val bounds = strokes.mapNotNull { it.bounds() }.reduceOrNull { a, b -> a.union(b) }
     // pad the ink, then widen the shorter side to the 4:3 frame around the same centre
     var w = maxOf(bounds?.width ?: 0f, 1f) * 1.1f + 40f
@@ -227,7 +235,7 @@ internal fun renderBoardThumbnail(strokes: List<InkStroke>): ImageBitmap {
     val canvas = ComposeCanvas(image)
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, androidx.compose.ui.geometry.Size(image.width.toFloat(), image.height.toFloat())) {
         val visible = app.wanki.ink.InkRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
-        withTransform({ scale(scale, scale, pivot = Offset.Zero); translate(-visible.left, -visible.top) }) { drawBoard(visible, scale) }
+        withTransform({ scale(scale, scale, pivot = Offset.Zero); translate(-visible.left, -visible.top) }) { drawBoard(visible, scale, paint) }
         if (strokes.isNotEmpty()) drawIntoCanvas { InkRaster.draw(it.nativeCanvas, strokes, scale, visible.left, visible.top, MIN_STROKE_PX) }
     }
     return image
