@@ -5,6 +5,7 @@ import app.wanki.data.CardQuery
 import app.wanki.data.CardWithNote
 import app.wanki.data.DeckTree
 import app.wanki.data.NoteEntity
+import app.wanki.data.EntryPlace
 import app.wanki.data.PageSearchHit
 import app.wanki.data.Repository
 import app.wanki.data.TextRepository
@@ -26,6 +27,7 @@ object SearchSources {
     fun all(repository: Repository, texts: TextRepository): List<SearchSource> = listOf(
         decksAndCards(repository),
         SearchSource("Тексты") { q -> texts.search(q).map { textHit(it, q) } },
+        SearchSource("Записи тетрадей") { q -> repository.searchEntries(q).map(::entryHit) },
         pages(repository::searchPages),
     )
 
@@ -76,10 +78,21 @@ object SearchSources {
         val title = when (group) {
             SearchGroup.DIARY -> h.date?.let { LocalDate.ofEpochDay(it).format(DAY) } ?: h.notebookTitle
             SearchGroup.BOARDS -> h.notebookTitle
-            else -> "${h.notebookTitle} · стр. ${h.pageIndex + 1}"
+            else -> pageTitle(h)
         }
         return SearchHit(group, h.pageId, title, SearchMatch.snippet(h.recognizedText, query), SearchTarget.Page(h))
     }
+
+    /** «Тетрадь · Запись · стр. 3». */
+    fun pageTitle(h: PageSearchHit): String =
+        listOfNotNull(h.notebookTitle, h.entryTitle).distinct().joinToString(" · ") + " · стр. ${h.pageIndex + 1}"
+
+    fun entryHit(p: EntryPlace) = SearchHit(
+        SearchGroup.NOTEBOOKS, "entry-${p.entryId}", p.title, entryDetail(p), SearchTarget.Entry(p),
+    )
+
+    /** «Тетрадь · Лекции · 5 декабря 2026». */
+    fun entryDetail(p: EntryPlace): String = "${p.notebookTitle} · ${p.sectionTitle} · ${LocalDate.ofEpochDay(p.date).format(DAY)}"
 
     private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
 }

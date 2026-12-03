@@ -1,5 +1,19 @@
 package app.wanki.ui.notebooks
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import app.wanki.data.Cover
+import app.wanki.data.EntryEntity
+import app.wanki.data.EntryPlace
+import app.wanki.data.ShelfFilter
+import app.wanki.data.SubjectIcon
+import app.wanki.search.SearchSources
+import kotlinx.coroutines.flow.flowOf
 import app.wanki.data.SourceKind
 import app.wanki.ink.InkRect
 import app.wanki.ui.common.ui
@@ -52,7 +66,6 @@ import app.wanki.data.ListOrder
 import app.wanki.data.NotebookEntity
 import app.wanki.data.Settings.Companion.SECTION_NOTEBOOKS
 import app.wanki.data.TrashKind
-import app.wanki.ui.common.FirstPageThumbnail
 import app.wanki.ui.common.ListActions
 import app.wanki.ui.common.ListCard
 import app.wanki.ui.common.LocalUndo
@@ -85,27 +98,49 @@ import app.wanki.importer.message
 import app.wanki.ui.common.AppCard
 import kotlinx.coroutines.launch
 
+/** The shelf: notebooks as covers, filtered by semester; «Начать пару» on each. */
 @Composable
 fun NotebooksScreen(
-    onOpen: (notebookId: String, pageId: String?) -> Unit,
+    onOpen: (notebookId: String) -> Unit,
+    /** An entry just made, at its page. */
+    onOpenEntry: (EntryEntity, PageEntity) -> Unit,
     onOpenHit: (PageSearchHit, query: String) -> Unit,
+    onOpenPlace: (EntryPlace) -> Unit,
 ) {
     val graph = LocalContext.current.graph
     val notebooks by remember { graph.repository.observeNotebooks(NotebookKind.NOTEBOOK) }.collectAsState(null)
     val sort = graph.settings.listSort(SECTION_NOTEBOOKS)
-    val sorted = remember(notebooks, sort) {
-        ListOrder.sort(notebooks.orEmpty(), sort, { it.notebook.pinned }, { it.notebook.title }, { it.notebook.updatedAt }, { it.notebook.createdAt })
+    var term by rememberSaveable { mutableStateOf<String?>(null) }
+    var archive by rememberSaveable { mutableStateOf(false) }
+    val terms = remember(notebooks) { ShelfFilter.terms(notebooks.orEmpty().map { it.notebook }) }
+    val archived = notebooks.orEmpty().any { it.notebook.archived }
+    // a filter whose last notebook is gone shows everything again
+    val filter = ShelfFilter(term?.takeIf { it in terms }, archive && archived)
+    val sorted = remember(notebooks, sort, filter) {
+        ListOrder.sort(
+            notebooks.orEmpty().filter { filter.shows(it.notebook) }, sort,
+            { it.notebook.pinned }, { it.notebook.title }, { it.notebook.updatedAt }, { it.notebook.createdAt },
+        )
     }
     val undo = LocalUndo.current
+    val scope = rememberUiScope()
     val actions = remember { ListActions(graph.repository, undo, graph.appScope) }
     var renaming by remember { mutableStateOf<NotebookEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
     var settingsFor by remember { mutableStateOf<NotebookEntity?>(null) }
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<PageSearchHit>>(emptyList()) }
+    var places by remember { mutableStateOf<List<EntryPlace>>(emptyList()) }
     LaunchedEffect(query) {
         delay(250)
-        hits = ui { graph.repository.searchPages(query, NotebookKind.NOTEBOOK) }
+        ui {
+            places = graph.repository.searchEntries(query)
+            hits = graph.repository.searchPages(query, NotebookKind.NOTEBOOK)
+        }
+    }
+    fun startLesson(id: String) = scope.listAction(undo, "Не удалось начать пару") {
+        val (entry, page) = graph.repository.startLesson(id)
+        ui { onOpenEntry(entry, page) }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -116,16 +151,24 @@ fun NotebooksScreen(
             )
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
-                placeholder = { Text("Поиск по написанному от руки") },
+                placeholder = { Text("Поиск по записям и написанному от руки") },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
             if (query.isNotBlank()) {
                 LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hits.isEmpty()) item { Text("Ничего не найдено", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (hits.isEmpty() && places.isEmpty()) item { Text("Ничего не найдено", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    items(places, key = { "entry-${it.entryId}" }) { p ->
+                        AppCard(Modifier.fillMaxWidth().clickable { onOpenPlace(p) }.testTag("entry-hit-${p.entryId}")) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(p.title, style = MaterialTheme.typography.labelLarge)
+                                Text(SearchSources.entryDetail(p), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                     items(hits, key = { it.pageId }) { h ->
                         AppCard(Modifier.fillMaxWidth().clickable { onOpenHit(h, query) }) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("${h.notebookTitle} · стр. ${h.pageIndex + 1}", style = MaterialTheme.typography.labelLarge)
+                                Text(SearchSources.pageTitle(h), style = MaterialTheme.typography.labelLarge)
                                 Text(SearchMatch.snippet(h.recognizedText, query), maxLines = 3)
                             }
                         }
@@ -133,36 +176,73 @@ fun NotebooksScreen(
                 }
             } else ListState(
                 loading = notebooks == null, isEmpty = notebooks.orEmpty().isEmpty(),
-                emptyTitle = "Пока нет тетрадей", emptyHint = "Пишите от руки: конспекты, прописи, черновики",
+                emptyTitle = "Пока нет тетрадей", emptyHint = "Заведите тетрадь для предмета: лекции, семинары, домашние задания",
                 emptyAction = HeaderAction(R.drawable.ic_book_2, "Новая тетрадь", "notebooks-empty-new") { creating = true },
             ) {
-                LazyVerticalGrid(
-                    GridCells.Adaptive(150.dp),
-                    Modifier.fillMaxSize().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(sorted, key = { it.notebook.id }) { n ->
-                        val nb = n.notebook
-                        ListCard(
-                            "notebook-${nb.id}", nb.pinned,
-                            itemMenu(
-                                nb.pinned,
-                                onRename = { renaming = nb },
-                                onDuplicate = { actions.duplicateNotebook(nb.id) },
-                                onPin = { actions.pin(TrashKind.NOTEBOOK, nb.id, !nb.pinned) },
-                                onDelete = { undo.deleted(TrashKind.NOTEBOOK, nb.id) },
-                                onSettings = { settingsFor = nb },
-                            ),
-                            onClick = { onOpen(nb.id, null) },
-                        ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                FirstPageThumbnail(nb.id)
-                                Text(nb.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    "${n.pageCount} стр. · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(nb.updatedAt))}",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                Column(Modifier.fillMaxSize()) {
+                    if (terms.isNotEmpty() || archived) LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            FilterChip(!filter.archive && filter.term == null, { term = null; archive = false }, { Text("Все") }, modifier = Modifier.testTag("term-all"))
+                        }
+                        items(terms) { t ->
+                            FilterChip(!filter.archive && filter.term == t, { term = t; archive = false }, { Text(t) }, modifier = Modifier.testTag("term-$t"))
+                        }
+                        if (archived) item {
+                            FilterChip(filter.archive, { archive = !filter.archive }, { Text("Архив") }, modifier = Modifier.testTag("term-archive"))
+                        }
+                    }
+                    if (sorted.isEmpty()) Text(
+                        "Все тетради в архиве", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp),
+                    )
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(150.dp),
+                        Modifier.fillMaxSize(),
+                        // the floating button must not cover the last row's «Начать пару»
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(sorted, key = { it.notebook.id }) { n ->
+                            val nb = n.notebook
+                            ListCard(
+                                "notebook-${nb.id}", nb.pinned,
+                                listOf(HeaderAction(R.drawable.ic_play_circle, "Начать пару", "start-lesson") { startLesson(nb.id) }) +
+                                    itemMenu(
+                                        nb.pinned,
+                                        onRename = { renaming = nb },
+                                        onDuplicate = { actions.duplicateNotebook(nb.id) },
+                                        onPin = { actions.pin(TrashKind.NOTEBOOK, nb.id, !nb.pinned) },
+                                        onDelete = { undo.deleted(TrashKind.NOTEBOOK, nb.id) },
+                                        onSettings = { settingsFor = nb },
+                                    ) +
+                                    HeaderAction(if (nb.archived) R.drawable.ic_unarchive else R.drawable.ic_archive, if (nb.archived) "Вернуть из архива" else "В архив", "archive") {
+                                        graph.appScope.listAction(undo, "Не удалось изменить архив") { graph.repository.setArchived(nb.id, !nb.archived) }
+                                    },
+                                onClick = { onOpen(nb.id) },
+                            ) {
+                                Column {
+                                    NotebookCover(nb.title, nb.subjectColor, SubjectIcon.of(nb.icon), Cover.of(nb.cover), Modifier.fillMaxWidth().aspectRatio(0.9f))
+                                    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                            if (nb.term.isNotBlank()) Text(nb.term, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                "${n.entryCount} зап. · ${n.pageCount} стр.",
+                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(nb.updatedAt)),
+                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        IconButton(onClick = { startLesson(nb.id) }, modifier = Modifier.testTag("start-lesson-${nb.id}")) {
+                                            Icon(painterResource(R.drawable.ic_play_circle), contentDescription = "Начать пару", tint = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -180,20 +260,18 @@ fun NotebooksScreen(
     }
 
     if (creating) {
-        NotebookSettingsDialog(null, onDismiss = { creating = false }) { title, lang, template, size, landscape ->
+        NotebookSettingsDialog(null, onDismiss = { creating = false }, terms = terms) { f ->
             creating = false
             graph.appScope.listAction(undo, "Не удалось создать тетрадь") {
-                val n = graph.repository.createNotebook(title, template, lang, size, landscape)
-                onOpen(n.id, null)
+                val n = graph.repository.createNotebook(f.title, f.template, f.language, f.pageSize, f.landscape, f.look, firstEntry = false)
+                onOpen(n.id)
             }
         }
     }
     settingsFor?.let { nb ->
-        NotebookSettingsDialog(nb, onDismiss = { settingsFor = null }) { title, lang, template, size, landscape ->
+        NotebookSettingsDialog(nb, onDismiss = { settingsFor = null }, terms = terms) { f ->
             settingsFor = null
-            graph.appScope.listAction(undo, "Не удалось сохранить настройки") {
-                graph.repository.setNotebookSettings(nb.id, title, lang, template, size, landscape)
-            }
+            graph.appScope.listAction(undo, "Не удалось сохранить настройки") { graph.repository.saveNotebookForm(nb.id, f) }
         }
     }
 }
@@ -218,7 +296,7 @@ private fun rememberDocumentsPicker(onPicked: (List<Uri>) -> Unit): ((Array<Stri
 }
 
 
-/** A notebook: one page at a time with page navigation. */
+/** The pages of one entry of a notebook (the one [initialPageId] belongs to), one at a time with page navigation. */
 @Composable
 fun NotebookScreen(
     notebookId: String, initialPageId: String?, onBack: () -> Unit, onGrid: (currentPageId: String) -> Unit,
@@ -239,12 +317,20 @@ fun NotebookScreen(
     // waiting for the queries and the flow below
     val scope = rememberUiScope()
     val preload = remember(notebookId) {
-        scope.preloadInk(graph, notebookId) { pages -> initialPageId?.let { id -> pages.firstOrNull { it.id == id } } ?: pages.firstOrNull() }
+        scope.preloadInk(graph, notebookId, initialPageId)
     }
-    val opening by produceState<Opening?>(null, preload) { value = preload.opening.await() }
+    val opening by produceState<Opening?>(null, preload) {
+        // not read ahead: read it here, so the pages still come
+        value = preload.opening.await() ?: ui { graph.repository.notebook(notebookId)?.let { Opening(it, graph.repository.openingPages(notebookId, initialPageId)) } }
+    }
     val stored by produceState<NotebookEntity?>(null, notebookId, settingsRev) { value = ui { graph.repository.notebook(notebookId) } }
     val notebook = stored ?: opening?.notebook
-    val flowPages by remember(notebookId) { graph.repository.observePages(notebookId) }.collectAsState<List<PageEntity>, List<PageEntity>?>(null)
+    val entryId = opening?.pages?.firstOrNull()?.entryId
+    val entry by remember(entryId) { entryId?.let { graph.repository.observeEntry(it) } ?: flowOf(null) }.collectAsState(null)
+    val flowPages by remember(entryId) { entryId?.let { graph.repository.observeEntryPages(it) } ?: flowOf<List<PageEntity>?>(null) }
+        .collectAsState<List<PageEntity>?, List<PageEntity>?>(null)
+    // nothing to show: a notebook without entries has no pages
+    LaunchedEffect(opening) { if (opening?.pages?.isEmpty() == true) onBack() }
     val pages = flowPages ?: opening?.pages ?: emptyList()
     var index by rememberSaveable(notebookId) { mutableStateOf<Int?>(null) }
     // a page that was just added: the current page stays on screen until it arrives through the flow
@@ -273,10 +359,11 @@ fun NotebookScreen(
             .also { it.startLoad(scope) }
     }
     androidx.compose.runtime.SideEffect { state.notebook = nb }
-    fun addPage() = adder.add(pages.size) { graph.repository.addPage(nb) }
+    fun addPage() = adder.add(pages.size) { graph.repository.addPage(nb, entryId = page.entryId) }
     var moving by remember { mutableStateOf(false) }
     var showCards by remember { mutableStateOf(false) }
     val cardsHere by remember(page.id) { graph.repository.observeCardsFrom(SourceKind.PAGE, page.id) }.collectAsState(emptyList())
+    var renaming by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     // the first imported page, shown once it arrives through the flow
@@ -291,7 +378,7 @@ fun NotebookScreen(
         graph.appScope.launch {
             // whatever happens, the progress dialog ends with a message
             val r = try {
-                PageImporter(appContext, graph.repository, graph.media).import(uris, nb.id, after)
+                PageImporter(appContext, graph.repository, graph.media).import(uris, page.entryId ?: error("page ${page.id} has no entry"), after)
             } catch (e: CancellationException) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { ui { importing = false } }
                 throw e
@@ -309,7 +396,7 @@ fun NotebookScreen(
 
     Box(Modifier.fillMaxSize()) {
         PageEditor(
-            state, nb.title, onBack, Modifier.fillMaxSize(),
+            state, entry?.title ?: nb.title, onBack, Modifier.fillMaxSize(),
             subtitle = "стр. ${i + 1} из ${pages.size}",
             primary = listOf(
                 HeaderAction(R.drawable.ic_grid_view, "Все страницы", "pages-grid") { onGrid(page.id) },
@@ -317,6 +404,7 @@ fun NotebookScreen(
                 state.textAction(),
             ),
             menu = listOf(
+                HeaderAction(R.drawable.ic_edit, "Переименовать запись", "menu-rename-entry", enabled = entry != null) { renaming = true },
                 HeaderAction(R.drawable.ic_settings, "Настройки тетради", "menu-notebook-settings") { showSettings = true },
                 state.paperAction(), state.fitAction(),
                 HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт в PDF", "menu-export-pdf") { exporting = true },
@@ -339,6 +427,7 @@ fun NotebookScreen(
         if (exporting) ExportDialog(
             nb, page,
             allPages = { graph.repository.pages(nb.id) },
+            entryPages = page.entryId?.let { id -> { graph.repository.entryPages(id) } },
             beforeExport = { state.saver.request(); state.saver.flush() },
             onDismiss = { exporting = false },
         )
@@ -348,10 +437,16 @@ fun NotebookScreen(
             moving = false
             moveSelectionToPage(graph, undo, state, nb, target)
         }, onDismiss = { moving = false })
-        if (showSettings) NotebookSettingsDialog(nb, onDismiss = { showSettings = false }) { title, lang, template, size, landscape ->
+        entry?.takeIf { renaming }?.let { e ->
+            RenameDialog(e.title, onDismiss = { renaming = false }) { title ->
+                renaming = false
+                graph.appScope.listAction(undo, "Не удалось переименовать") { graph.repository.renameEntry(e.id, title) }
+            }
+        }
+        if (showSettings) NotebookSettingsDialog(nb, onDismiss = { showSettings = false }) { form ->
             showSettings = false
             graph.appScope.listAction(undo, "Не удалось сохранить настройки") {
-                graph.repository.setNotebookSettings(nb.id, title, lang, template, size, landscape)
+                graph.repository.saveNotebookForm(nb.id, form)
                 ui { settingsRev++ }
             }
         }

@@ -93,6 +93,12 @@ class SmokeTest {
 
     private fun tab(label: String) = rule.onNode(hasTestTag("tab-$label")).performClick()
 
+    /** A new notebook opens at its sections: «Начать пару» makes «Лекция 1» and opens its page. */
+    private fun startLesson() {
+        rule.waitUntilAtLeastOneExists(hasTestTag("start-lesson-empty"), 10_000)
+        rule.onNode(hasTestTag("start-lesson-empty")).performClick()
+    }
+
     private fun back() {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
@@ -166,6 +172,7 @@ class SmokeTest {
         val before = rule.runOnUiThread { InkTiles.live().toSet() }
         clickNew("+ Тетрадь", "notebooks-empty-new")
         rule.onNode(hasText("Создать")).performClick()
+        startLesson()
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         rule.waitUntil(10_000) { rule.runOnUiThread { InkTiles.live().any { it !in before } } }
         val tiles = rule.runOnUiThread { InkTiles.live().first { it !in before } }
@@ -321,7 +328,7 @@ class SmokeTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         shot("33-after-export"); review("33-after-export")
         // the export dialog may still be open over the page
-        repeat(3) { if (rule.onAllNodes(hasTestTag("notebook-$nb")).fetchSemanticsNodes().isEmpty()) back() }
+        repeat(4) { if (rule.onAllNodes(hasTestTag("notebook-$nb")).fetchSemanticsNodes().isEmpty()) back() }
         rule.waitUntilAtLeastOneExists(hasTestTag("notebook-$nb"), 10_000)
         rule.activity.graph.settings.setEraser(InkSection.NOTEBOOK, EraserSettings())
     }
@@ -477,6 +484,7 @@ class SmokeTest {
         tab("Тетради")
         clickNew("+ Тетрадь", "notebooks-empty-new")
         rule.onNode(hasText("Создать")).performClick()
+        startLesson()
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         write("page-canvas", 4)
         shot("06-notebook-page")
@@ -549,6 +557,10 @@ class SmokeTest {
         rule.onNode(hasText("Отменить")).performClick()
         rule.waitUntil(10_000) { runBlocking { repo.pages(nb).map { it.id } } == listOf(p2, p1) }
         back()
+        back()
+        // the notebook's sections and its one entry
+        rule.waitUntilAtLeastOneExists(hasTestTag("entries"), 10_000)
+        shot("23d-notebook-home")
         back()
         val card = hasTestTag("notebook-$nb")
         rule.waitUntilAtLeastOneExists(card, 10_000)

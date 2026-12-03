@@ -20,6 +20,7 @@ import app.wanki.ink.InkStroke
 import app.wanki.media.MediaStore
 import app.wanki.practice.CharQuality
 import app.wanki.practice.WeakChars
+import app.wanki.search.SearchMatch
 import app.wanki.srs.CardState
 import app.wanki.srs.FsrsScheduler
 import app.wanki.srs.Rating
@@ -32,6 +33,9 @@ import java.time.ZoneId
 /** Restoring a diary day is refused: that date has been written to since. */
 class DayTakenException : IllegalStateException("day taken")
 
+/** Moving an entry is refused: its pages are endless and the target notebook's are not. */
+class EndlessPagesException : IllegalStateException("endless pages")
+
 /** All persistence used by the screens. */
 class Repository(private val db: WankiDatabase) {
     private val decks = db.decks()
@@ -39,6 +43,7 @@ class Repository(private val db: WankiDatabase) {
     private val notes = db.notes()
     private val reviews = db.reviews()
     private val notebooks = db.notebooks()
+    private val structure = db.structure()
     private val textNotes = db.textNotes()
     private val charScores = db.charScores()
     private val sourceRefs = db.sourceRefs()
@@ -487,15 +492,22 @@ class Repository(private val db: WankiDatabase) {
     fun observeDiaryDates(diaryId: String) = notebooks.observeDiaryDates(diaryId)
 
     suspend fun notebook(id: String) = notebooks.get(id)
+    fun observeNotebook(id: String) = notebooks.observe(id)
 
+    /** A notebook with the default sections; [firstEntry] also puts an entry with one page into the first of them. */
     suspend fun createNotebook(
         title: String, template: PageTemplate, language: String,
-        pageSize: PageSize = PageSize.A4, landscape: Boolean = false,
+        pageSize: PageSize = PageSize.A4, landscape: Boolean = false, look: NotebookLook = NotebookLook(), firstEntry: Boolean = true,
     ): NotebookEntity {
-        val n = NotebookEntity(title = title.trim(), template = template.name, language = language, pageSize = pageSize.name, landscape = landscape)
+        val n = NotebookEntity(
+            title = title.trim(), template = template.name, language = language, pageSize = pageSize.name, landscape = landscape,
+            color = look.color, icon = look.icon, cover = look.cover, term = look.term.trim(),
+        )
         db.withTransaction {
             notebooks.upsert(n)
-            notebooks.upsertPage(PageEntity(notebookId = n.id, pageIndex = 0, template = n.template, landscape = n.landscape))
+            val sections = LessonTitles.DEFAULT_SECTIONS.mapIndexed { i, t -> SectionEntity(notebookId = n.id, title = t, color = SubjectColor.at(i).name, position = i) }
+            structure.insertSections(sections)
+            if (firstEntry) insertEntry(n, sections[0].id, LessonTitles.plain(LocalDate.now()), null, LocalDate.now())
         }
         return n
     }
@@ -505,13 +517,172 @@ class Repository(private val db: WankiDatabase) {
     /** A page by id, trashed or not. */
     suspend fun page(id: String) = notebooks.page(id)
 
-    suspend fun addPage(notebook: NotebookEntity, template: PageTemplate? = null, id: String = newId()): PageEntity {
-        val index = (notebooks.pages(notebook.id).maxOfOrNull { it.pageIndex } ?: -1) + 1
-        val p = PageEntity(id = id, notebookId = notebook.id, pageIndex = index, template = (template?.name ?: notebook.template), landscape = notebook.landscape)
-        notebooks.upsertPage(p)
-        notebooks.touch(notebook.id)
-        return p
+    /** A page at the end of entry [entryId] (null: of the notebook's last entry). */
+    suspend fun addPage(notebook: NotebookEntity, template: PageTemplate? = null, id: String = newId(), entryId: String? = null): PageEntity =
+        db.withTransaction {
+            val entry = entryId ?: lastEntry(notebook)
+            val index = (structure.pages(entry).maxOfOrNull { it.pageIndex } ?: -1) + 1
+            val p = PageEntity(
+                id = id, notebookId = notebook.id, pageIndex = index, template = (template?.name ?: notebook.template),
+                landscape = notebook.landscape, entryId = entry,
+            )
+            notebooks.upsertPage(p)
+            touchOwners(p.id, System.currentTimeMillis())
+            p
+        }
+
+    /** The id of the entry the notebook ends with; a notebook without entries gets one. */
+    private suspend fun lastEntry(notebook: NotebookEntity): String {
+        val sections = structure.sections(notebook.id)
+        sections.asReversed().forEach { s -> structure.entries(s.id).lastOrNull()?.let { return it.id } }
+        val section = sections.firstOrNull() ?: newSection(notebook.id, LessonTitles.MIGRATED_SECTION, "")
+        val today = LocalDate.now()
+        return insertEntry(notebook, section.id, LessonTitles.plain(today), null, today, withPage = false).first.id
     }
+
+    /** An edit of page [pageId] counts for its entry and its notebook. */
+    private suspend fun touchOwners(pageId: String, now: Long) {
+        val page = notebooks.page(pageId) ?: return
+        notebooks.touch(page.notebookId, now)
+        page.entryId?.let { structure.touchEntry(it, now) }
+    }
+
+    // --- sections and entries of notebooks ---------------------------------------------------
+
+    fun observeSections(notebookId: String) = structure.observeSections(notebookId)
+    fun observeEntries(notebookId: String) = structure.observeEntries(notebookId)
+    fun observeFirstPages(notebookId: String) = structure.observeFirstPages(notebookId)
+    fun observeEntry(id: String) = structure.observeEntry(id)
+    fun observeEntryPages(entryId: String) = structure.observePages(entryId)
+
+    suspend fun sections(notebookId: String) = structure.sections(notebookId)
+    suspend fun section(id: String) = structure.section(id)
+    suspend fun entries(sectionId: String) = structure.entries(sectionId)
+    suspend fun entry(id: String) = structure.entry(id)
+    suspend fun entryPages(entryId: String) = structure.pages(entryId)
+    suspend fun sectionChoices() = structure.sectionChoices()
+
+    /**
+     * The pages an editor of [pageId] turns through: those of its entry (also when the page itself was deleted
+     * meanwhile). No such page: those of the notebook's first entry that has any.
+     */
+    suspend fun openingPages(notebookId: String, pageId: String?): List<PageEntity> {
+        val entry = pageId?.let { notebooks.page(it) }?.takeIf { it.notebookId == notebookId }?.entryId
+        entry?.let { id -> structure.pages(id).takeIf { it.isNotEmpty() }?.let { return it } }
+        val all = notebooks.pages(notebookId)
+        return all.filter { it.entryId == all.first().entryId }
+    }
+
+    suspend fun createSection(notebookId: String, title: String, color: String = ""): SectionEntity = db.withTransaction {
+        newSection(notebookId, title.trim(), color).also { notebooks.touch(notebookId) }
+    }
+
+    private suspend fun newSection(notebookId: String, title: String, color: String): SectionEntity {
+        val position = (structure.sections(notebookId).maxOfOrNull { it.position } ?: -1) + 1
+        return SectionEntity(notebookId = notebookId, title = title, color = color.ifEmpty { SubjectColor.at(position).name }, position = position).also { structure.insertSections(listOf(it)) }
+    }
+
+    suspend fun setSection(id: String, title: String, color: String) = structure.setSection(id, title.trim(), color)
+
+    /** Moves a section from position [from] to [to] among the notebook's live sections. */
+    suspend fun moveSection(notebookId: String, from: Int, to: Int) = db.withTransaction {
+        structure.sections(notebookId).movedItem(from, to)?.forEachIndexed { i, s -> structure.setSectionPosition(s.id, i) }
+        Unit
+    }
+
+    /** A new entry at the end of the section, with its first page and an automatic title. */
+    suspend fun createEntry(sectionId: String, date: LocalDate = LocalDate.now()): Pair<EntryEntity, PageEntity> = db.withTransaction {
+        val nb = notebookOfSection(sectionId)
+        val (entry, page) = insertEntry(nb, sectionId, LessonTitles.plain(date), null, date)
+        notebooks.touch(nb.id)
+        entry to page!!
+    }
+
+    /**
+     * «Начать пару»: an entry «Лекция N · date» with one page in [sectionId], or (null) in the notebook's lectures
+     * section — else its first section, else a new «Лекции».
+     */
+    suspend fun startLesson(notebookId: String, sectionId: String? = null, date: LocalDate = LocalDate.now()): Pair<EntryEntity, PageEntity> =
+        db.withTransaction {
+            val nb = requireNumbered(notebookId)
+            val sections = structure.sections(notebookId)
+            val section = sections.firstOrNull { it.id == sectionId }
+                ?: sections.firstOrNull { LessonTitles.isLectures(it.title) }
+                ?: sections.firstOrNull()
+                ?: newSection(notebookId, LessonTitles.LECTURES, "")
+            val number = LessonTitles.nextNumber(structure.entries(section.id).map { it.number })
+            val (entry, page) = insertEntry(nb, section.id, LessonTitles.lesson(section.title, number, date), number, date)
+            notebooks.touch(notebookId)
+            entry to page!!
+        }
+
+    /** Inside a transaction: an entry at the end of its section, with a first page unless [withPage] is false. */
+    private suspend fun insertEntry(
+        nb: NotebookEntity, sectionId: String, title: String, number: Int?, date: LocalDate, withPage: Boolean = true,
+    ): Pair<EntryEntity, PageEntity?> {
+        val entry = EntryEntity(
+            sectionId = sectionId, title = title, date = date.toEpochDay(), number = number, autoTitle = true,
+            position = (structure.entries(sectionId).maxOfOrNull { it.position } ?: -1) + 1,
+        )
+        structure.insertEntries(listOf(entry))
+        val page = if (withPage) firstPage(nb, entry.id) else null
+        return entry to page
+    }
+
+    private suspend fun firstPage(nb: NotebookEntity, entryId: String): PageEntity =
+        PageEntity(notebookId = nb.id, pageIndex = 0, template = nb.template, landscape = nb.landscape, entryId = entryId)
+            .also { notebooks.upsertPage(it) }
+
+    /** The page an entry opens with; an entry without pages gets one. */
+    suspend fun openEntry(id: String): PageEntity = db.withTransaction {
+        structure.pages(id).firstOrNull() ?: firstPage(notebookOfEntry(id), id)
+    }
+
+    /** The user's own title: it no longer follows the first line. */
+    suspend fun renameEntry(id: String, title: String) = structure.renameEntry(id, title.trim(), System.currentTimeMillis())
+
+    /** Moves an entry from position [from] to [to] within its section. */
+    suspend fun moveEntryWithin(sectionId: String, from: Int, to: Int) = db.withTransaction {
+        structure.entries(sectionId).movedItem(from, to)?.forEachIndexed { i, e -> structure.setEntryPlace(e.id, sectionId, i) }
+        Unit
+    }
+
+    /**
+     * Moves an entry with its pages (those in the trash too) to the end of another section, of any notebook. Endless
+     * pages only go to an endless notebook: elsewhere what is below the sheet could not be reached.
+     */
+    suspend fun moveEntry(id: String, toSectionId: String) = db.withTransaction {
+        val entry = structure.entry(id) ?: error("no entry")
+        if (entry.sectionId == toSectionId) return@withTransaction
+        val from = notebookOfSection(entry.sectionId)
+        val to = notebookOfSection(toSectionId)
+        require(!structure.section(toSectionId)!!.deleted && !to.deleted) { "the target is in the trash" }
+        if (from.pageSize == PageSize.ENDLESS.name && to.pageSize != PageSize.ENDLESS.name) throw EndlessPagesException()
+        structure.setEntryPlace(id, toSectionId, (structure.entries(toSectionId).maxOfOrNull { it.position } ?: -1) + 1)
+        structure.setPagesNotebook(id, to.id)
+        val now = System.currentTimeMillis()
+        notebooks.touch(from.id, now)
+        notebooks.touch(to.id, now)
+    }
+
+    private suspend fun notebookOfSection(sectionId: String): NotebookEntity =
+        requireNumbered((structure.section(sectionId) ?: error("no section")).notebookId)
+
+    private suspend fun notebookOfEntry(entryId: String): NotebookEntity =
+        notebookOfSection((structure.entry(entryId) ?: error("no entry")).sectionId)
+
+    /** Live entries whose title contains [query] (case and ё do not matter), last edited first. */
+    suspend fun searchEntries(query: String): List<EntryPlace> =
+        if (query.isBlank()) emptyList() else structure.entryPlaces().filter { SearchMatch.matches(it.title, query) }
+
+    /** Inside a transaction: an automatic entry title follows the first line of the entry's first page. */
+    private suspend fun followFirstLine(pageId: String, lines: List<PageLineEntity>) {
+        val entryId = notebooks.page(pageId)?.entryId ?: return
+        if (structure.entry(entryId)?.autoTitle != true || structure.pages(entryId).firstOrNull()?.id != pageId) return
+        LessonTitles.fromLines(lines.sortedBy { it.lineIndex }.map { it.shown })?.let { structure.setAutoTitle(entryId, it) }
+    }
+
+    // --- pages -------------------------------------------------------------------------------
 
     // pages are updated column by column: the editor's copy of a page may be stale
     suspend fun setPageTemplate(page: PageEntity, template: PageTemplate) = db.withTransaction {
@@ -564,6 +735,10 @@ class Repository(private val db: WankiDatabase) {
     suspend fun setNotebookSettings(id: String, title: String, language: String, template: PageTemplate, pageSize: PageSize, landscape: Boolean) =
         notebooks.setSettings(id, title.trim(), language, template.name, pageSize.name, landscape, System.currentTimeMillis())
 
+    suspend fun setNotebookLook(id: String, look: NotebookLook) = notebooks.setLook(id, look.color, look.icon, look.cover, look.term.trim())
+
+    suspend fun setArchived(id: String, archived: Boolean) = notebooks.setArchived(id, archived)
+
     suspend fun setPinned(kind: TrashKind, id: String, pinned: Boolean) = when (kind) {
         TrashKind.NOTEBOOK, TrashKind.BOARD -> notebooks.setPinned(id, pinned)
         TrashKind.NOTE -> textNotes.setPinned(id, pinned)
@@ -572,18 +747,28 @@ class Repository(private val db: WankiDatabase) {
 
     // --- duplicates --------------------------------------------------------------------------
 
-    /** A deep copy of a notebook or board: its live pages and their ink get new ids. */
+    /** A deep copy of a notebook or board: its live sections, entries, pages and their ink get new ids. */
     suspend fun duplicateNotebook(id: String): NotebookEntity = db.withTransaction {
         val src = notebooks.get(id) ?: error("no notebook")
         require(src.kind != NotebookKind.DIARY.name) { "the diary cannot be duplicated" }
         val now = System.currentTimeMillis()
         val copy = src.copy(
             id = newId(), title = src.title + COPY_SUFFIX, updatedAt = now, createdAt = now,
-            deleted = false, deletedAt = null, pinned = false,
+            deleted = false, deletedAt = null, pinned = false, archived = false,
         )
         notebooks.upsert(copy)
+        val entryIds = HashMap<String, String>()
+        for (s in structure.sections(id)) {
+            val section = s.copy(id = newId(), notebookId = copy.id)
+            structure.insertSections(listOf(section))
+            structure.insertEntries(
+                structure.entries(s.id).map { e ->
+                    e.copy(id = newId(), sectionId = section.id, createdAt = now, updatedAt = now).also { entryIds[e.id] = it.id }
+                },
+            )
+        }
         val old = notebooks.pages(id)
-        val pages = old.map { it.copy(id = newId(), notebookId = copy.id, updatedAt = now) }
+        val pages = old.map { it.copy(id = newId(), notebookId = copy.id, entryId = it.entryId?.let(entryIds::getValue), updatedAt = now) }
         notebooks.insertPages(pages)
         notebooks.upsertInks(old.indices.mapNotNull { i -> inkRow(old[i].id)?.copy(pageId = pages[i].id, updatedAt = now) })
         old.indices.forEach { i -> copyObjectsAndLines(old[i].id, pages[i].id, now) }
@@ -603,15 +788,16 @@ class Repository(private val db: WankiDatabase) {
     suspend fun duplicatePage(pageId: String): PageEntity = db.withTransaction {
         val src = notebooks.page(pageId) ?: error("no page")
         requireNumbered(src.notebookId)
+        val entryId = src.entryId ?: error("no entry")
         val now = System.currentTimeMillis()
         val copy = src.copy(id = newId(), updatedAt = now, deleted = false, deletedAt = null)
-        val live = notebooks.pages(src.notebookId).toMutableList()
+        val live = structure.pages(entryId).toMutableList()
         live.add((live.indexOfFirst { it.id == pageId } + 1).coerceAtLeast(0), copy)
         notebooks.insertPages(listOf(copy))
         inkRow(pageId)?.let { notebooks.upsertInk(it.copy(pageId = copy.id, updatedAt = now)) }
         copyObjectsAndLines(pageId, copy.id, now)
         renumber(live)
-        notebooks.touch(src.notebookId, now)
+        touchOwners(copy.id, now)
         copy.copy(pageIndex = live.indexOfFirst { it.id == copy.id })
     }
 
@@ -625,51 +811,51 @@ class Repository(private val db: WankiDatabase) {
 
     // --- pages: insert and move --------------------------------------------------------------
 
-    /** A new page at position [at] (clamped), with the notebook's paper and orientation. */
-    suspend fun insertPage(notebookId: String, at: Int): PageEntity = db.withTransaction {
-        val nb = requireNumbered(notebookId)
-        val live = notebooks.pages(notebookId).toMutableList()
+    /** A new page at position [at] of an entry (clamped), with the notebook's paper and orientation. */
+    suspend fun insertPage(entryId: String, at: Int): PageEntity = db.withTransaction {
+        val nb = notebookOfEntry(entryId)
+        val live = structure.pages(entryId).toMutableList()
         val pos = at.coerceIn(0, live.size)
-        val p = PageEntity(notebookId = notebookId, pageIndex = pos, template = nb.template, landscape = nb.landscape)
+        val p = PageEntity(notebookId = nb.id, pageIndex = pos, template = nb.template, landscape = nb.landscape, entryId = entryId)
         notebooks.insertPages(listOf(p))
         live.add(pos, p)
         renumber(live)
-        notebooks.touch(notebookId)
+        touchOwners(p.id, System.currentTimeMillis())
         p
     }
 
     /** A page to insert with [insertPages]: orientation and background picture or PDF page. */
     data class NewPage(val landscape: Boolean, val backgroundMedia: String?, val backgroundPage: Int?)
 
-    /** Inserts [pages] at position [at] (clamped) in one transaction; the paper is BLANK, indices stay dense. */
-    suspend fun insertPages(notebookId: String, at: Int, pages: List<NewPage>): List<PageEntity> = db.withTransaction {
-        requireNumbered(notebookId)
-        val live = notebooks.pages(notebookId).toMutableList()
+    /** Inserts [pages] at position [at] of an entry (clamped) in one transaction; the paper is BLANK, indices stay dense. */
+    suspend fun insertPages(entryId: String, at: Int, pages: List<NewPage>): List<PageEntity> = db.withTransaction {
+        val notebookId = notebookOfEntry(entryId).id
+        val live = structure.pages(entryId).toMutableList()
         val pos = at.coerceIn(0, live.size)
         val now = System.currentTimeMillis()
         val created = pages.mapIndexed { i, n ->
             PageEntity(
                 notebookId = notebookId, pageIndex = pos + i, template = PageTemplate.BLANK.name, updatedAt = now,
-                landscape = n.landscape, backgroundMedia = n.backgroundMedia, backgroundPage = n.backgroundPage,
+                landscape = n.landscape, backgroundMedia = n.backgroundMedia, backgroundPage = n.backgroundPage, entryId = entryId,
             )
         }
         if (created.isNotEmpty()) {
             notebooks.insertPages(created)
             live.addAll(pos, created)
             renumber(live)
-            notebooks.touch(notebookId, now)
+            touchOwners(created[0].id, now)
         }
         created
     }
 
-    /** Moves a page from position [from] to [to]; indices stay 0..n-1. */
-    suspend fun movePage(notebookId: String, from: Int, to: Int) = db.withTransaction {
-        requireNumbered(notebookId)
-        val live = notebooks.pages(notebookId).toMutableList()
+    /** Moves a page of an entry from position [from] to [to]; indices stay 0..n-1. */
+    suspend fun movePage(entryId: String, from: Int, to: Int) = db.withTransaction {
+        notebookOfEntry(entryId)
+        val live = structure.pages(entryId).toMutableList()
         require(from in live.indices && to in live.indices) { "page position out of range" }
         live.add(to, live.removeAt(from))
         renumber(live)
-        notebooks.touch(notebookId)
+        touchOwners(live[to].id, System.currentTimeMillis())
     }
 
     /** Pages are inserted, copied and moved only in notebooks; diary pages are keyed by date, a board has one page. */
@@ -686,32 +872,35 @@ class Repository(private val db: WankiDatabase) {
     // --- trash -------------------------------------------------------------------------------
 
     /**
-     * Moves an item to the trash. A notebook, board or note is only flagged (its pages stay as they are);
-     * a page or diary day is flagged on its own row. The last page of a notebook cannot be deleted.
+     * Moves an item to the trash. A notebook, section, entry, board or note is only flagged (its pages stay as they are
+     * and come back with it); a page or diary day is flagged on its own row. The last page of an entry cannot be deleted.
      */
     suspend fun delete(kind: TrashKind, id: String) = db.withTransaction {
         val now = System.currentTimeMillis()
         when (kind) {
             TrashKind.NOTEBOOK, TrashKind.BOARD -> notebooks.trash(id, now)
             TrashKind.NOTE -> textNotes.trash(id, now)
+            TrashKind.SECTION -> structure.trashSection(id, now)
+            TrashKind.ENTRY -> structure.trashEntry(id, now)
             TrashKind.PAGE, TrashKind.DIARY_DAY -> {
                 val page = notebooks.page(id) ?: return@withTransaction
                 if (page.deleted) return@withTransaction
-                val nb = notebooks.get(page.notebookId)
-                val numbered = kind == TrashKind.PAGE && nb?.kind == NotebookKind.NOTEBOOK.name
-                if (numbered && notebooks.pages(page.notebookId).size <= 1) throw IllegalStateException("last page")
+                val entryId = page.entryId.takeIf { kind == TrashKind.PAGE }
+                if (entryId != null && structure.pages(entryId).size <= 1) throw IllegalStateException("last page")
                 notebooks.trashPage(id, now)
-                if (numbered) renumber(notebooks.pages(page.notebookId))
-                notebooks.touch(page.notebookId, now)
+                if (entryId != null) renumber(structure.pages(entryId))
+                touchOwners(id, now)
             }
         }
     }
 
-    /** Brings an item back. Restoring a page or day also restores its notebook; restoring twice changes nothing. */
+    /** Brings an item back, and whatever it lies in (entry, section, notebook); restoring twice changes nothing. */
     suspend fun restore(kind: TrashKind, id: String) = db.withTransaction {
         when (kind) {
             TrashKind.NOTEBOOK, TrashKind.BOARD -> notebooks.untrash(id)
             TrashKind.NOTE -> textNotes.untrash(id)
+            TrashKind.SECTION -> restoreSection(id)
+            TrashKind.ENTRY -> restoreEntry(id)
             TrashKind.PAGE, TrashKind.DIARY_DAY -> {
                 val page = notebooks.page(id) ?: return@withTransaction
                 if (!page.deleted) return@withTransaction
@@ -726,14 +915,27 @@ class Repository(private val db: WankiDatabase) {
                 }
                 notebooks.untrashPage(id)
                 if (nb.deleted) notebooks.untrash(nb.id)
-                if (nb.kind == NotebookKind.NOTEBOOK.name) {
+                page.entryId?.let { entryId ->
                     // back to its old position, indices dense again
-                    val live = notebooks.pages(nb.id).filter { it.id != id }.toMutableList()
+                    val live = structure.pages(entryId).filter { it.id != id }.toMutableList()
                     live.add(page.pageIndex.coerceIn(0, live.size), page)
                     renumber(live)
+                    restoreEntry(entryId)
                 }
             }
         }
+    }
+
+    private suspend fun restoreSection(id: String) {
+        val section = structure.section(id) ?: return
+        if (section.deleted) structure.untrashSection(id)
+        notebooks.untrash(section.notebookId)
+    }
+
+    private suspend fun restoreEntry(id: String) {
+        val entry = structure.entry(id) ?: return
+        if (entry.deleted) structure.untrashEntry(id)
+        restoreSection(entry.sectionId)
     }
 
     /**
@@ -749,7 +951,18 @@ class Repository(private val db: WankiDatabase) {
                 notebooks.deleteObjectsOfNotebook(id)
                 notebooks.deleteLinesOfNotebook(id)
                 notebooks.deletePagesOf(id)
+                structure.deleteEntriesOf(id)
+                structure.deleteSectionsOf(id)
                 notebooks.deleteNotebookRow(id)
+            }
+            TrashKind.SECTION -> {
+                if (structure.section(id)?.deleted != true) return@withTransaction false
+                structure.allEntryIds(id).forEach { removeEntry(it) }
+                structure.deleteSectionRow(id)
+            }
+            TrashKind.ENTRY -> {
+                if (structure.entry(id)?.deleted != true) return@withTransaction false
+                removeEntry(id)
             }
             TrashKind.NOTE -> {
                 if (textNotes.get(id)?.deleted != true) return@withTransaction false
@@ -762,6 +975,11 @@ class Repository(private val db: WankiDatabase) {
             }
         }
         true
+    }
+
+    private suspend fun removeEntry(id: String) {
+        structure.allPageIds(id).forEach { removePage(it) }
+        structure.deleteEntryRow(id)
     }
 
     private suspend fun removePage(id: String) {
@@ -784,13 +1002,21 @@ class Repository(private val db: WankiDatabase) {
             items += TrashItem(kind, n.id, n.title, null, n.deletedAt ?: continue)
         }
         for (n in textNotes.trashed()) items += TrashItem(TrashKind.NOTE, n.id, n.title, null, n.deletedAt ?: continue)
+        for (s in structure.trashedSections()) {
+            items += TrashItem(TrashKind.SECTION, s.id, s.title, notebooks.get(s.notebookId)?.title, s.deletedAt ?: continue)
+        }
+        for (e in structure.trashedEntries()) {
+            val nb = structure.section(e.sectionId)?.let { notebooks.get(it.notebookId) }
+            items += TrashItem(TrashKind.ENTRY, e.id, e.title, nb?.title, e.deletedAt ?: continue)
+        }
         for (p in notebooks.trashedPages()) {
             val nb = notebooks.get(p.notebookId) ?: continue
             val at = p.deletedAt ?: continue
             items += if (p.date != null) {
                 TrashItem(TrashKind.DIARY_DAY, p.id, LocalDate.ofEpochDay(p.date).toString(), nb.title, at)
             } else {
-                TrashItem(TrashKind.PAGE, p.id, "Страница ${p.pageIndex + 1}", nb.title, at)
+                val entry = p.entryId?.let { structure.entry(it) }
+                TrashItem(TrashKind.PAGE, p.id, "Страница ${p.pageIndex + 1}", listOfNotNull(nb.title, entry?.title).distinct().joinToString(" · "), at)
             }
         }
         return items.sortedByDescending { it.deletedAt }
@@ -801,10 +1027,12 @@ class Repository(private val db: WankiDatabase) {
         val cutoff = now - TRASH_DAYS * 86_400_000L
         val nbs = notebooks.expiredNotebooks(cutoff)
         val notes = textNotes.expired(cutoff)
+        val sections = structure.expiredSections(cutoff)
+        val entries = structure.expiredEntries(cutoff)
         val pages = notebooks.expiredPages(cutoff)
-        // pages of a purged notebook are already gone: only what was really removed counts
+        // what lay in something purged is already gone: only what was really removed counts
         nbs.count { purge(TrashKind.NOTEBOOK, it.id) } + notes.count { purge(TrashKind.NOTE, it.id) } +
-            pages.count { purge(TrashKind.PAGE, it.id) }
+            sections.count { purge(TrashKind.SECTION, it.id) } + entries.count { purge(TrashKind.ENTRY, it.id) } + pages.count { purge(TrashKind.PAGE, it.id) }
     }
 
     suspend fun diary(): NotebookEntity = singlePageNotebook(NotebookKind.DIARY, "Дневник", PageTemplate.LINED).first
@@ -915,7 +1143,7 @@ class Repository(private val db: WankiDatabase) {
             )
         }
         notebooks.touchPage(page.id, now)
-        notebooks.touch(page.notebookId, now)
+        touchOwners(page.id, now)
     }
 
     /**
@@ -947,7 +1175,7 @@ class Repository(private val db: WankiDatabase) {
         }
         if (moved.isNotEmpty()) {
             notebooks.insertObjects(moved)
-            if (placed.isEmpty()) { notebooks.touchPage(target.id, now); notebooks.touch(target.notebookId, now) }
+            if (placed.isEmpty()) { notebooks.touchPage(target.id, now); touchOwners(target.id, now) }
         }
         // before the source's refs are synced: a moved mask keeps its cards on the target
         for ((old, new) in masks) sourceRefs.repoint(from.id, old, target.id, new)
@@ -993,7 +1221,7 @@ class Repository(private val db: WankiDatabase) {
         if (removed > 0 && strokesRemoved == 0) {
             val now = System.currentTimeMillis()
             notebooks.touchPage(page.id, now)
-            notebooks.touch(page.notebookId, now)
+            touchOwners(page.id, now)
         }
         removed += strokesRemoved
         removed
@@ -1015,7 +1243,7 @@ class Repository(private val db: WankiDatabase) {
             val z = (notebooks.objects(page.id).maxOfOrNull { it.z } ?: -1) + 1
             notebooks.insertObjects(objects.sortedWith(PageObject.ORDER).mapIndexed { i, o -> o.copy(id = PageObject.newId(), z = z + i).toEntity(page.id, now) })
             notebooks.touchPage(page.id, now)
-            notebooks.touch(page.notebookId, now)
+            touchOwners(page.id, now)
         }
     }
 
@@ -1049,7 +1277,7 @@ class Repository(private val db: WankiDatabase) {
         if (objects.isNotEmpty()) notebooks.insertObjects(objects.map { it.copy(pageId = page.id) })
         syncMaskRefs(page.id)
         notebooks.touchPage(page.id, now)
-        notebooks.touch(page.notebookId, now)
+        touchOwners(page.id, now)
     }
 
     suspend fun pageLines(pageId: String): List<PageLineEntity> = notebooks.lines(pageId)
@@ -1065,6 +1293,7 @@ class Repository(private val db: WankiDatabase) {
     suspend fun saveLines(pageId: String, lines: List<PageLineEntity>, searchText: String? = null): Boolean = db.withTransaction {
         notebooks.deleteLines(pageId)
         if (lines.isNotEmpty()) notebooks.insertLines(lines.map { it.copy(pageId = pageId) })
+        followFirstLine(pageId, lines)
         notebooks.setRecognizedText(pageId, searchText ?: joinedText(lines), System.currentTimeMillis()) > 0
     }
 
@@ -1075,8 +1304,9 @@ class Repository(private val db: WankiDatabase) {
         val now = System.currentTimeMillis()
         val updated = line.copy(corrected = text, updatedAt = now)
         notebooks.setLineCorrection(pageId, lineKey, text, now)
-        notebooks.setRecognizedText(pageId, searchText ?: joinedText(lines.map { if (it.lineKey == lineKey) updated else it }), now)
-        Unit
+        val next = lines.map { if (it.lineKey == lineKey) updated else it }
+        notebooks.setRecognizedText(pageId, searchText ?: joinedText(next), now)
+        followFirstLine(pageId, next)
     }
 
     private fun joinedText(lines: List<PageLineEntity>) = lines.sortedBy { it.lineIndex }.joinToString("\n") { it.shown }

@@ -1,5 +1,6 @@
 package app.wanki.search
 
+import app.wanki.data.EntryPlace
 import app.wanki.data.CardEntity
 import app.wanki.data.CardWithNote
 import app.wanki.data.DeckEntity
@@ -103,8 +104,21 @@ class GlobalSearchTest {
     }
 
     @Test
+    fun entryFoundByItsTitle() {
+        val place = EntryPlace("e1", "Теорема Коши", "Лекции", "n1", "Матан", 0, "p1")
+        val hit = SearchSources.entryHit(place)
+        assertEquals(SearchGroup.NOTEBOOKS, hit.group)
+        assertEquals("Теорема Коши", hit.title)
+        assertEquals("Матан · Лекции · 1 января 1970", hit.detail)
+        assertEquals(SearchTarget.Entry(place), hit.target)
+    }
+
+    @Test
     fun pageHitTitles() {
         assertEquals("Конспект · стр. 3", SearchSources.pageHit(page("NOTEBOOK"), "кот").title)
+        // pages of a notebook count within their entry; an entry named like its notebook is not repeated
+        assertEquals("Конспект · Лекция 2 · стр. 3", SearchSources.pageTitle(page("NOTEBOOK").copy(entryTitle = "Лекция 2")))
+        assertEquals("Конспект · стр. 3", SearchSources.pageTitle(page("NOTEBOOK").copy(entryTitle = "Конспект")))
         // diary pages are named by their day (epoch day 0 = 1 January 1970)
         assertEquals("1 января 1970", SearchSources.pageHit(page("DIARY", date = 0), "кот").title)
         assertEquals("Конспект", SearchSources.pageHit(page("BOARD"), "кот").title)

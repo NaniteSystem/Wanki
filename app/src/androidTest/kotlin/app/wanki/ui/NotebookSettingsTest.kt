@@ -38,6 +38,7 @@ class NotebookSettingsTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 1"), 10_000)
     }
 

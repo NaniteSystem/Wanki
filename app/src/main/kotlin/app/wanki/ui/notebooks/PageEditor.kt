@@ -167,7 +167,7 @@ class InkPreload(
     val writeMark: Long,
 )
 
-/** The notebook and its pages as a notebook screen opens, read with its first page's ink ([preloadInk]). */
+/** The notebook and the pages of the entry a notebook screen opens, read with its first page's ink ([preloadInk]). */
 class Opening(val notebook: NotebookEntity, val pages: List<PageEntity>)
 
 /**
@@ -194,20 +194,24 @@ class InkPreloadSlot(
 }
 
 /**
- * Starts reading the ink of the page a screen will open ([pageOf] picks it from the notebook's pages) on IO,
+ * Starts reading the ink of the page a screen will open ([pageId], else the first of the entry it opens) on IO,
  * alongside the screen's own start-up queries, so the editor's [PageEditorState.load] does not wait for them; then
  * converts its strokes for drawing on the other cores while the screen composes.
  *
  * Nothing here may fail the receiver scope (the screen's): a failed read gives null, so the editor reads again
  * and shows the error, and a stroke that does not convert is left to the tile renderer, which handles failures.
  */
-fun CoroutineScope.preloadInk(graph: AppGraph, notebookId: String, pageOf: (List<PageEntity>) -> PageEntity?): InkPreloadSlot {
+fun CoroutineScope.preloadInk(
+    graph: AppGraph, notebookId: String, pageId: String?,
+    /** The pages of the entry that opens. */
+    readPages: suspend () -> List<PageEntity> = { graph.repository.openingPages(notebookId, pageId) },
+): InkPreloadSlot {
     val scope = this
     // a child of the screen's job (cancelled with the screen) that a failing conversion cannot cancel
     val conversion = SupervisorJob(coroutineContext[Job])
     val opening = async(Dispatchers.IO) {
         try {
-            val pages = graph.repository.pages(notebookId)
+            val pages = readPages()
             OpenTrace.mark("preload: pages read")
             graph.repository.notebook(notebookId)?.let { Opening(it, pages) }
         } catch (e: CancellationException) {
@@ -219,7 +223,8 @@ fun CoroutineScope.preloadInk(graph: AppGraph, notebookId: String, pageOf: (List
     }
     val result = async(Dispatchers.IO) {
         try {
-            val page = pageOf(opening.await()?.pages ?: graph.repository.pages(notebookId)) ?: return@async null
+            val pages = opening.await()?.pages ?: readPages()
+            val page = pages.firstOrNull { it.id == pageId } ?: pages.firstOrNull() ?: return@async null
             val mark = PageWrites.mark(page.id)
             val ink = graph.repository.loadInkResult(page.id)
             OpenTrace.mark("preload: ink decoded")

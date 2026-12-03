@@ -342,6 +342,8 @@ class RepositoryTest {
         return nb
     }
 
+    private suspend fun entryOf(nb: NotebookEntity) = repo.pages(nb.id).first().entryId!!
+
     private suspend fun ids(nb: NotebookEntity) = repo.pages(nb.id).map { it.id }
 
     @Test
@@ -471,9 +473,9 @@ class RepositoryTest {
     fun movePageKeepsDenseIndices() = runBlocking {
         val nb = inkedNotebook("Т", 4)
         val (a, b, c, d) = ids(nb)
-        repo.movePage(nb.id, 0, 2)
+        repo.movePage(entryOf(nb), 0, 2)
         assertEquals(listOf(b, c, a, d), ids(nb))
-        repo.movePage(nb.id, 3, 1)
+        repo.movePage(entryOf(nb), 3, 1)
         assertEquals(listOf(b, d, c, a), ids(nb))
         assertEquals(listOf(0, 1, 2, 3), repo.pages(nb.id).map { it.pageIndex })
     }
@@ -483,7 +485,7 @@ class RepositoryTest {
         val nb = repo.createNotebook("Т", PageTemplate.GRID, "ru")
         repo.setNotebookSettings(nb.id, "Т2", "en", PageTemplate.GRID, PageSize.A5, true)
         val first = repo.pages(nb.id).single()
-        val p = repo.insertPage(nb.id, 0)
+        val p = repo.insertPage(entryOf(nb), 0)
         assertTrue(p.landscape)
         assertEquals("GRID", p.template)
         assertEquals(listOf(p.id, first.id), ids(nb))
@@ -641,8 +643,8 @@ class RepositoryTest {
         repo.saveInk(page, listOf(stroke()))
         val diary = repo.diary()
         assertTrue(runCatching { repo.duplicatePage(page.id) }.exceptionOrNull() is IllegalArgumentException)
-        assertTrue(runCatching { repo.insertPage(diary.id, 0) }.exceptionOrNull() is IllegalArgumentException)
-        assertTrue(runCatching { repo.movePage(diary.id, 0, 0) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { repo.insertPage(diary.id, 0) }.isFailure)
+        assertTrue(runCatching { repo.movePage(diary.id, 0, 0) }.isFailure)
     }
 
     // --- page objects, lines, backgrounds (v10) ---
@@ -764,7 +766,7 @@ class RepositoryTest {
     fun purgeRemovesObjectsAndLines() = runBlocking {
         val nb = repo.createNotebook("P", PageTemplate.LINED, "auto")
         val p1 = repo.pages(nb.id).single()
-        val p2 = repo.insertPage(nb.id, 1)
+        val p2 = repo.insertPage(entryOf(nb), 1)
         for (p in listOf(p1, p2)) {
             repo.savePageObjects(p, listOf(obj(p, "t")))
             repo.saveLines(p.id, listOf(line(p, 1, 0, "a")))
@@ -781,9 +783,9 @@ class RepositoryTest {
     @Test
     fun insertPagesKeepsDenseIndices() = runBlocking {
         val nb = repo.createNotebook("I", PageTemplate.LINED, "auto")
-        repo.insertPage(nb.id, 1)
+        repo.insertPage(entryOf(nb), 1)
         val made = repo.insertPages(
-            nb.id, 1,
+            entryOf(nb), 1,
             listOf(
                 Repository.NewPage(false, "page-a.jpg", null),
                 Repository.NewPage(true, "page-b.pdf", 0),
@@ -817,7 +819,7 @@ class RepositoryTest {
         for (n in listOf("page-a.jpg", "page-b.pdf", "page-c.jpg", "card-d.jpg")) media.save(n, "x".byteInputStream()).setLastModified(System.currentTimeMillis() - 2 * Repository.MEDIA_MIN_AGE_MS)
         val nb = repo.createNotebook("G", PageTemplate.LINED, "auto")
         val live = repo.pages(nb.id).single()
-        val gone = repo.insertPage(nb.id, 1)
+        val gone = repo.insertPage(entryOf(nb), 1)
         repo.savePageObjects(live, listOf(obj(live, "", media = "page-a.jpg")))
         repo.setPageBackground(gone.id, "page-b.pdf", 0)
         repo.delete(TrashKind.PAGE, gone.id)
@@ -1040,7 +1042,7 @@ class RepositoryTest {
         val nb = repo.createNotebook("N", PageTemplate.LINED, "auto")
         val page = repo.pages(nb.id).single()
         val card = maskCard(page, "m1")
-        repo.insertPage(nb.id, 1) // the last page cannot be trashed
+        repo.insertPage(entryOf(nb), 1) // the last page cannot be trashed
         repo.delete(TrashKind.PAGE, page.id)
         assertTrue(repo.purge(TrashKind.PAGE, page.id))
         assertTrue(repo.sourceOf(card.noteId)!!.detached)

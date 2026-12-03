@@ -72,6 +72,7 @@ class LassoTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText(pageText), 10_000)
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         val t = tiles(before)

@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NotebookEntity::class, PageEntity::class, PageInkEntity::class, TextNoteEntity::class, NoteBlockEntity::class,
         CharScoreEntity::class, NoteTypeEntity::class, TextEntity::class, TextPieceEntity::class, RecitationEntity::class,
         TextWordStatEntity::class, TypingDraftEntity::class, PageObjectEntity::class, PageLineEntity::class,
-        SourceRefEntity::class,
+        SourceRefEntity::class, SectionEntity::class, EntryEntity::class,
     ],
     version = WankiDatabase.VERSION,
     exportSchema = true,
@@ -26,13 +26,14 @@ abstract class WankiDatabase : RoomDatabase() {
     abstract fun charScores(): CharScoreDao
     abstract fun noteTypes(): NoteTypeDao
     abstract fun notebooks(): NotebookDao
+    abstract fun structure(): StructureDao
     abstract fun textNotes(): TextNoteDao
     abstract fun texts(): TextDao
     abstract fun sourceRefs(): SourceRefDao
 
     companion object {
         const val NAME = "wanki.db"
-        const val VERSION = 11
+        const val VERSION = 12
 
         fun create(context: Context): WankiDatabase =
             Room.databaseBuilder(context, WankiDatabase::class.java, NAME)
@@ -214,9 +215,52 @@ abstract class WankiDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v12: notebooks get sections and entries (and a look on the shelf). Every notebook, trashed ones included, gets a
+         * section «Записи» with one entry named like the notebook, which takes all its pages in their order; diary pages
+         * and boards have no entry.
+         */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                STRUCTURE_SQL.forEach(db::execSQL)
+                db.execSQL(
+                    "INSERT INTO `sections` (`id`, `notebookId`, `title`, `color`, `position`, `deleted`, `deletedAt`) " +
+                        "SELECT 'section:' || `id`, `id`, '${LessonTitles.MIGRATED_SECTION}', 'BLUE', 0, 0, NULL FROM `notebooks` WHERE `kind` = 'NOTEBOOK'",
+                )
+                // the entry's date: the day the notebook was made, in the user's time zone
+                val offset = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
+                db.execSQL(
+                    "INSERT INTO `entries` (`id`, `sectionId`, `title`, `date`, `number`, `position`, `createdAt`, `updatedAt`, `autoTitle`, `deleted`, `deletedAt`) " +
+                        "SELECT 'entry:' || `id`, 'section:' || `id`, `title`, (`createdAt` + $offset) / 86400000, " +
+                        "NULL, 0, `createdAt`, `updatedAt`, 0, 0, NULL FROM `notebooks` WHERE `kind` = 'NOTEBOOK'",
+                )
+                db.execSQL(
+                    "UPDATE `pages` SET `entryId` = 'entry:' || `notebookId` " +
+                        "WHERE `notebookId` IN (SELECT `id` FROM `notebooks` WHERE `kind` = 'NOTEBOOK')",
+                )
+            }
+        }
+
+        private val STRUCTURE_SQL = listOf(
+            "ALTER TABLE `notebooks` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE `notebooks` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE `notebooks` ADD COLUMN `cover` TEXT",
+            "ALTER TABLE `notebooks` ADD COLUMN `term` TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE `notebooks` ADD COLUMN `archived` INTEGER NOT NULL DEFAULT 0",
+            "CREATE TABLE IF NOT EXISTS `sections` (`id` TEXT NOT NULL, `notebookId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`color` TEXT NOT NULL, `position` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))",
+            "CREATE INDEX IF NOT EXISTS `index_sections_notebookId` ON `sections` (`notebookId`)",
+            "CREATE TABLE IF NOT EXISTS `entries` (`id` TEXT NOT NULL, `sectionId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`date` INTEGER NOT NULL, `number` INTEGER, `position` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, `autoTitle` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))",
+            "CREATE INDEX IF NOT EXISTS `index_entries_sectionId` ON `entries` (`sectionId`)",
+            "ALTER TABLE `pages` ADD COLUMN `entryId` TEXT",
+            "CREATE INDEX IF NOT EXISTS `index_pages_entryId` ON `pages` (`entryId`)",
+        )
+
         val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
         )
     }
 }

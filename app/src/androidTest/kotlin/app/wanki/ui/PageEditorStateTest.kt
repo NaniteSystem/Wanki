@@ -47,7 +47,7 @@ class PageEditorStateTest {
         graph.repository.saveInk(page, listOf(stroke()))
         // like the screen's rememberCoroutineScope: a plain Job, so a failed child would cancel it
         val screen = CoroutineScope(Job() + Dispatchers.Main)
-        val slot = screen.preloadInk(graph, nb.id) { throw IOException("disk gone") }
+        val slot = screen.preloadInk(graph, nb.id, null) { throw IOException("disk gone") }
         val state = PageEditorState(graph, nb, page, infinite = false, preload = slot)
         state.load()
         assertEquals(1, state.layer.strokes.size)
@@ -64,7 +64,7 @@ class PageEditorStateTest {
         graph.repository.saveInk(first, List(500) { stroke() })
         graph.repository.saveInk(second, listOf(stroke(), stroke()))
         val screen = CoroutineScope(Job() + Dispatchers.Main)
-        val slot = screen.preloadInk(graph, nb.id) { pages -> pages.first { it.id == first.id } }
+        val slot = screen.preloadInk(graph, nb.id, first.id)
         val state = PageEditorState(graph, nb, second, infinite = false, preload = slot)
         state.load()
         assertEquals("the editor's own page", 2, state.layer.strokes.size)

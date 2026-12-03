@@ -55,10 +55,12 @@ private const val DAY_MS = 86_400_000L
 internal fun daysLeft(item: TrashItem, now: Long): Int =
     ceil((item.deletedAt + TRASH_DAYS * DAY_MS - now) / DAY_MS.toDouble()).toInt().coerceAtLeast(0)
 
-/** «Тетрадь · стр. 3» for a page, «Дневник · 21 окт.» for a day, the item's own title otherwise. */
+/** «Тетрадь · Запись · стр. 3» for a page, «Дневник · 21 окт.» for a day, the item's own title otherwise. */
 internal fun trashLabel(item: TrashItem): String = when (item.kind) {
     TrashKind.PAGE -> "${item.parentTitle} · стр. ${item.title.substringAfterLast(' ')}"
     TrashKind.DIARY_DAY -> "${item.parentTitle} · ${LocalDate.parse(item.title).format(dayFormat)}"
+    TrashKind.SECTION -> "${item.parentTitle} · раздел «${item.title}»"
+    TrashKind.ENTRY -> "${item.parentTitle} · запись «${item.title}»"
     else -> item.title
 }
 
@@ -66,6 +68,8 @@ private fun icon(kind: TrashKind) = when (kind) {
     TrashKind.NOTEBOOK -> R.drawable.ic_book_2
     TrashKind.BOARD -> R.drawable.ic_dashboard
     TrashKind.NOTE -> R.drawable.ic_sticky_note_2
+    TrashKind.SECTION -> R.drawable.ic_style
+    TrashKind.ENTRY -> R.drawable.ic_event_note
     TrashKind.PAGE -> R.drawable.ic_article
     TrashKind.DIARY_DAY -> R.drawable.ic_calendar_month
 }

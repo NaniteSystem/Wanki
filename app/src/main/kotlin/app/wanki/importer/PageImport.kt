@@ -27,7 +27,7 @@ fun ImportResult.message(): String = when (this) {
 }
 
 /**
- * Adds PDFs and pictures to a notebook as new pages with them as backgrounds (Decision 12). A PDF is kept whole in the
+ * Adds PDFs and pictures to an entry of a notebook as new pages with them as backgrounds (Decision 12). A PDF is kept whole in the
  * media folder (`page-<uuid>.pdf`) and gives one page per PDF page, landscape where the PDF page is wider than tall;
  * a picture is stored by [PictureImport] and gives one page. At most [MAX_PAGES] pages are added. All pages go in one
  * transaction; on any failure the media written so far is deleted and nothing is added.
@@ -36,7 +36,7 @@ class PageImporter(private val context: Context, private val repository: Reposit
 
     private class Failure(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-    suspend fun import(uris: List<Uri>, notebookId: String, after: Int): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun import(uris: List<Uri>, entryId: String, after: Int): ImportResult = withContext(Dispatchers.IO) {
         val written = ArrayList<String>()
         try {
             val pages = ArrayList<Repository.NewPage>()
@@ -46,18 +46,18 @@ class PageImporter(private val context: Context, private val repository: Reposit
                 if (isPdf(uri)) capped = addPdf(uri, pages, written) || capped
                 else addPicture(uri, pages, written)
             }
-            repository.insertPages(notebookId, after + 1, pages)
+            repository.insertPages(entryId, after + 1, pages)
             ImportResult.Added(pages.size, capped)
         } catch (e: CancellationException) {
             discard(written)
             throw e
         } catch (e: Failure) {
-            Log.e("Wanki", "import into $notebookId failed: ${e.message}", e.cause)
+            Log.e("Wanki", "import into $entryId failed: ${e.message}", e.cause)
             discard(written)
             ImportResult.Failed(e.message!!)
         } catch (e: Throwable) {
             // OutOfMemoryError included: the caller's progress dialog must end with a message
-            Log.e("Wanki", "import into $notebookId failed", e)
+            Log.e("Wanki", "import into $entryId failed", e)
             discard(written)
             ImportResult.Failed("Не удалось добавить страницы")
         }

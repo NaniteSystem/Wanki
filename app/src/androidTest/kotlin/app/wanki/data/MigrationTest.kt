@@ -224,7 +224,60 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate11To12GivesNotebooksASectionAndAnEntry() {
+        val created = 1_764_700_000_000L
+        helper.createDatabase(DB12, 11).apply {
+            fun notebook(id: String, kind: String, deleted: Int = 0) = execSQL(
+                "INSERT INTO notebooks (id, title, kind, language, template, updatedAt, deleted, pinned, createdAt, deletedAt, pageSize, landscape) " +
+                    "VALUES ('$id', 'Матан $id', '$kind', 'ru', 'GRID', 900, $deleted, 1, $created, ${if (deleted == 1) "950" else "NULL"}, 'A5', 0)",
+            )
+            fun page(id: String, notebook: String, index: Int, deleted: Int = 0, date: String = "NULL") = execSQL(
+                "INSERT INTO pages (id, notebookId, pageIndex, template, date, updatedAt, deleted, landscape) VALUES ('$id', '$notebook', $index, 'LINED', $date, 5, $deleted, 0)",
+            )
+            notebook("nb", "NOTEBOOK")
+            notebook("gone", "NOTEBOOK", deleted = 1)
+            notebook("diary", "DIARY")
+            notebook("board", "BOARD")
+            // the ids are not in page order, so the order can only come from pageIndex
+            page("c", "nb", 0); page("a", "nb", 1); page("b", "nb", 2); page("x", "nb", 2, deleted = 1)
+            page("g", "gone", 0)
+            page("d", "diary", 20_000, date = "20000")
+            page("o", "board", 0)
+            execSQL("INSERT INTO page_ink (pageId, strokes, recognizedText, recognizedAt, updatedAt) VALUES ('a', X'010203', 'предел', 7, 8)")
+            execSQL("INSERT INTO page_objects (id, pageId, kind, x, y, w, h, rotation, z, text, color, textSize, media, updatedAt) VALUES ('m1', 'a', 'MASK', 1, 2, 3, 4, 0, 0, '', 0, 32, NULL, 9)")
+            execSQL("INSERT INTO page_lines (pageId, lineKey, lineIndex, `left`, top, `right`, bottom, recognized, corrected, updatedAt) VALUES ('a', 11, 0, 0, 0, 1, 1, 'предел', NULL, 1)")
+            execSQL("INSERT INTO source_refs (id, noteId, kind, sourceId, objectId, linked, detached, createdAt, suspendedByDetach) VALUES ('r', 'n', 'PAGE', 'a', 'm1', 1, 0, 5, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB12, 12, true, WankiDatabase.MIGRATION_11_12)
+        fun rows(sql: String): List<List<String?>> = db.query(sql).use { c ->
+            buildList { while (c.moveToNext()) add((0 until c.columnCount).map { c.getString(it) }) }
+        }
+        // one section and one entry per notebook (the trashed one too), nothing for the diary and the board
+        assertEquals(listOf(listOf("gone", "Записи"), listOf("nb", "Записи")), rows("SELECT notebookId, title FROM sections ORDER BY notebookId"))
+        assertEquals(
+            listOf(listOf("nb", "Матан nb", null, "0", "0", "$created", "900")),
+            rows("SELECT s.notebookId, e.title, e.number, e.position, e.autoTitle, e.createdAt, e.updatedAt FROM entries e JOIN sections s ON s.id = e.sectionId WHERE s.notebookId = 'nb'"),
+        )
+        assertEquals("2", rows("SELECT COUNT(*) FROM entries")[0][0])
+        val day = java.time.Instant.ofEpochMilli(created).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        assertEquals("$day", rows("SELECT e.date FROM entries e JOIN sections s ON s.id = e.sectionId WHERE s.notebookId = 'nb'")[0][0])
+        // the pages keep their order and all are in that entry
+        val order = "SELECT p.id FROM pages p JOIN entries e ON e.id = p.entryId JOIN sections s ON s.id = e.sectionId WHERE s.notebookId = 'nb' AND p.deleted = 0 ORDER BY p.pageIndex"
+        assertEquals(listOf("c", "a", "b"), rows(order).map { it[0] })
+        assertEquals("1", rows("SELECT COUNT(DISTINCT entryId) FROM pages WHERE notebookId = 'nb'")[0][0])
+        assertEquals(listOf(null, null), rows("SELECT entryId FROM pages WHERE id IN ('d', 'o')").map { it[0] })
+        // strokes, lines, masks and the cards' sources are as they were
+        assertEquals(listOf(listOf("3", "предел")), rows("SELECT length(strokes), recognizedText FROM page_ink"))
+        assertEquals(listOf(listOf("a", "предел")), rows("SELECT pageId, recognized FROM page_lines"))
+        assertEquals(listOf(listOf("a", "m1")), rows("SELECT sourceId, objectId FROM source_refs"))
+        assertEquals(listOf(listOf("a", "MASK")), rows("SELECT pageId, kind FROM page_objects"))
+        assertEquals(listOf("", "", null, "", "0", "1", "A5"), rows("SELECT color, icon, cover, term, archived, pinned, pageSize FROM notebooks WHERE id = 'nb'")[0])
+    }
+
     private companion object {
+        const val DB12 = "migration-test-12"
         const val DB11 = "migration-test-11"
         const val DB10 = "migration-test-10"
         const val DB9 = "migration-test-9"

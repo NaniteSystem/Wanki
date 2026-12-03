@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * «Перенести на страницу»: every page of the notebook but the current one («стр. N», tagged `move-page-<index>`), and
+ * «Перенести на страницу»: every page of the entry but the current one («стр. N», tagged `move-page-<index>`), and
  * «Новая страница в конце» (`move-page-new`). [onPick] gets the chosen page, or null for a new one.
  */
 @Composable
@@ -56,7 +56,7 @@ fun MoveToPageDialog(pages: List<PageEntity>, currentPageId: String, onPick: (Pa
 }
 
 /**
- * Moves the lasso selection of [state] to [target] (null: a new page at the end of [notebook]), Decision 9:
+ * Moves the lasso selection of [state] to [target] (null: a new page at the end of the entry), Decision 9:
  * - the strokes leave the canvas at once (one undo step there: canvas undo brings them back as a copy), but the
  *   editor's saves are held until the repository has written the target, then the source without them, in one
  *   transaction; then the source is saved from the canvas again. So whatever fails or ends (the editor closing
@@ -86,7 +86,7 @@ fun moveSelectionToPage(graph: AppGraph, undo: Undo, state: PageEditorState, not
         var to: PageEntity? = null
         var keys: MovedInk? = null
         try {
-            val page = target ?: graph.repository.addPage(notebook, id = toId)
+            val page = target ?: graph.repository.addPage(notebook, id = toId, entryId = from.entryId)
             val rest = withContext(Dispatchers.Default) { encodeRest() }
             keys = graph.repository.moveToPage(from, rest, page, strokes, objects, restObjects)
             to = page
