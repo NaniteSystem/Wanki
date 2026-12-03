@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +82,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.wanki.importer.ImportResult
 import app.wanki.importer.PageImporter
 import app.wanki.importer.message
+import app.wanki.ui.common.AppCard
 import kotlinx.coroutines.launch
 
 @Composable
@@ -123,7 +123,7 @@ fun NotebooksScreen(
                 LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (hits.isEmpty()) item { Text("Ничего не найдено", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(hits, key = { it.pageId }) { h ->
-                        Card(Modifier.fillMaxWidth().clickable { onOpenHit(h, query) }) {
+                        AppCard(Modifier.fillMaxWidth().clickable { onOpenHit(h, query) }) {
                             Column(Modifier.padding(12.dp)) {
                                 Text("${h.notebookTitle} · стр. ${h.pageIndex + 1}", style = MaterialTheme.typography.labelLarge)
                                 Text(SearchMatch.snippet(h.recognizedText, query), maxLines = 3)

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +45,8 @@ import app.wanki.texts.Copybook
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
+import app.wanki.ui.theme.AppTheme
 import app.wanki.writing.Cell
-import app.wanki.writing.HintColor
 import app.wanki.writing.ReviewColors
 import app.wanki.writing.StrokeOrderAnimation
 import app.wanki.writing.WritingPaper
@@ -143,7 +142,7 @@ fun PracticeScreen(glyph: String?, language: String, textId: String?, pieceId: S
                     Text(
                         if (round == 0) "Обведите по образцу" else "Напишите по памяти",
                         style = MaterialTheme.typography.titleSmall,
-                        color = if (round == 0) HintColor else MaterialTheme.colorScheme.onSurface,
+                        color = if (round == 0) AppTheme.tokens.status.info else MaterialTheme.colorScheme.onSurface,
                     )
                     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         val sideDp = minOf(maxWidth, 340.dp)
@@ -166,7 +165,7 @@ fun PracticeScreen(glyph: String?, language: String, textId: String?, pieceId: S
                                 }
                             }
                         }
-                        Surface(shape = RoundedCornerShape(12.dp), color = WritingPaper, modifier = Modifier.size(sideDp).testTag("practice-canvas")) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = WritingPaper, modifier = Modifier.size(sideDp).testTag("practice-canvas")) {
                             InkSurface(
                                 layer = layer,
                                 tool = brush,
@@ -202,7 +201,7 @@ fun PracticeScreen(glyph: String?, language: String, textId: String?, pieceId: S
                                 else -> "Засчитано"
                             },
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (g.passed == true) ReviewColors.correct else ReviewColors.wrong,
+                            color = if (g.passed == true) AppTheme.tokens.status.ok else AppTheme.tokens.status.wrong,
                         )
                         g.result?.beauty?.let { b ->
                             val tips = b.tips()

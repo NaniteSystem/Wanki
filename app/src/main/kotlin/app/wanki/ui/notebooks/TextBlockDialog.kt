@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,6 +25,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.wanki.ui.common.AppDialog
 
 /** Text block sizes in world units: «Мелкий», «Обычный», «Крупный». */
 val TextBlockSizes = listOf("Мелкий" to 24f, "Обычный" to 32f, "Крупный" to 48f)
@@ -46,7 +46,7 @@ fun TextBlockDialog(
     var size by rememberSaveable { mutableFloatStateOf(initialSize) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Текстовый блок") },
         text = {

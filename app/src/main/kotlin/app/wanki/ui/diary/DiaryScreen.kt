@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -124,9 +123,9 @@ fun DiaryScreen(onOpenDay: (Long) -> Unit) {
                                         .padding(2.dp)
                                         .background(
                                             if (hasEntry) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                            RoundedCornerShape(8.dp),
+                                            MaterialTheme.shapes.small,
                                         )
-                                        .border(if (isToday) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
+                                        .border(if (isToday) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text("$d", color = if (future) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else Color.Unspecified)

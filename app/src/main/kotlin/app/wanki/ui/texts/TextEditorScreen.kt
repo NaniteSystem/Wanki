@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
@@ -45,6 +44,7 @@ import app.wanki.texts.RecordText
 import app.wanki.texts.TextKind
 import app.wanki.texts.TextLoad
 import app.wanki.texts.TextSchedule
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ConfirmDialog
 import app.wanki.ui.common.Languages
 import app.wanki.ui.common.ScreenHeader
@@ -255,7 +255,7 @@ private fun PieceEditor(
     onEdit: (TextFieldValue) -> Unit,
     onJoin: (() -> Unit)?, onSplit: () -> Unit, onOpenNote: () -> Unit, onNote: (String) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) {
             // mirrored for RTL, so the number stands where the line starts
             Directional(language) {

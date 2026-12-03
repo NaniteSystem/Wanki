@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import app.wanki.R
 import androidx.compose.ui.text.style.TextOverflow
 import app.wanki.data.ListOrder
 import app.wanki.data.Settings.Companion.SECTION_BOARDS
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.FirstPageThumbnail
 import app.wanki.ui.common.ListActions
 import app.wanki.ui.common.ListCard
@@ -119,7 +119,7 @@ fun BoardsScreen(onOpen: (String) -> Unit) {
     }
     if (creating) {
         var title by remember { mutableStateOf("") }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { creating = false },
             title = { Text("Новая доска") },
             text = { OutlinedTextField(title, { title = it }, label = { Text("Название") }, singleLine = true) },
@@ -152,7 +152,7 @@ fun BoardScreen(boardId: String, onBack: () -> Unit) {
         ),
     )
     if (confirmDelete) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Удалить доску «${notebook.title}»?") },
             confirmButton = {

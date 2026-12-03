@@ -20,10 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -99,6 +96,10 @@ import app.wanki.texts.TypingText
 import app.wanki.texts.UnitState
 import app.wanki.texts.WordLook
 import app.wanki.texts.WordStat
+import app.wanki.ui.common.AppBar
+import app.wanki.ui.common.AppCard
+import app.wanki.ui.common.AppDialog
+import app.wanki.ui.common.AppMenu
 import app.wanki.ui.common.SaveErrorSnackbar
 import app.wanki.ui.common.SerialSaver
 import app.wanki.ui.common.rememberUiScope
@@ -470,7 +471,7 @@ private fun TypingRun(state: StudyState, targets: List<TextPieceEntity>, draftKe
     }
 
     holder.asking?.let { draft ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = {},
             title = { Text("Продолжить попытку?") },
             text = { Text("Сегодня вы уже начали печатать этот текст.") },
@@ -537,7 +538,7 @@ private fun TypingTools(s: TypingSession, settings: Settings, onRestart: () -> U
             IconButton(onClick = { menu = true }, modifier = Modifier.testTag("typing-menu")) {
                 Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Ещё")
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 SampleLevel.entries.forEach { l ->
                     DropdownMenuItem(
                         text = { Text((if (s.level == l) "✓ " else "    ") + levelLabel(l)) },
@@ -552,7 +553,7 @@ private fun TypingTools(s: TypingSession, settings: Settings, onRestart: () -> U
         }
     }
     if (confirm) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Начать заново?") },
             text = { Text("Напечатанное сотрётся.") },
@@ -561,7 +562,7 @@ private fun TypingTools(s: TypingSession, settings: Settings, onRestart: () -> U
         )
     }
     if (fontDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { fontDialog = false },
             title = { Text("Размер шрифта") },
             text = {
@@ -641,7 +642,7 @@ private fun PieceTyping(render: PieceRender, style: TextStyle, colors: TypingCol
                     WordPopupPosition(IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt()), gap)
                 }
                 Popup(popupPositionProvider = position, onDismissRequest = { popup = null }) {
-                    Surface(shape = MaterialTheme.shapes.small, tonalElevation = 6.dp, shadowElevation = 6.dp) {
+                    AppBar(shape = MaterialTheme.shapes.small) {
                         Text(w.correct, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("typing-correct"))
                     }
                 }
@@ -720,7 +721,7 @@ private fun TypingResultCard(state: StudyState, s: TypingSession, elapsed: Long)
     val correct = run.pieces.values.sumOf { it.correct }
     val errors = run.pieces.values.sumOf { it.errors }
     val hints = run.pieces.values.sumOf { it.hints }
-    Card(Modifier.fillMaxWidth().testTag("typing-result")) {
+    AppCard(Modifier.fillMaxWidth().testTag("typing-result")) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Итог", style = MaterialTheme.typography.titleMedium)
             Text("Ошибок: $errors")

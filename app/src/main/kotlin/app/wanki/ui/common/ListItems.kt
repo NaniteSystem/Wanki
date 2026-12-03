@@ -6,11 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +25,7 @@ import app.wanki.data.ListSort
 import app.wanki.data.Settings
 import app.wanki.data.TrashKind
 import app.wanki.data.Repository
+import app.wanki.ui.theme.AppTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -45,20 +42,14 @@ fun ListCard(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth()) {
-        // a paper sheet: a shade lighter than the page under it, with a soft shadow
-        Card(
-            Modifier.fillMaxWidth().testTag(tag).combinedClickable(onClick = onClick, onLongClick = { open = true }),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        ) {
+        AppCard(Modifier.fillMaxWidth().testTag(tag).combinedClickable(onClick = onClick, onLongClick = { open = true })) {
             Box { content() }
         }
         if (pinned) {
             Icon(
                 painterResource(R.drawable.ic_keep), contentDescription = "Закреплено",
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopEnd).padding(AppTheme.tokens.spacing.s).size(18.dp),
+                tint = AppTheme.tokens.accent,
             )
         }
         ItemMenu(expanded = open, onDismiss = { open = false }, items = menu)
@@ -100,7 +91,7 @@ fun CoroutineScope.listAction(undo: Undo, failure: String, block: suspend () -> 
 @Composable
 fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     var title by remember { mutableStateOf(current) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Переименовать") },
         text = { OutlinedTextField(title, { title = it }, singleLine = true, modifier = Modifier.testTag("rename-field")) },

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.wanki.data.NotebookEntity
 import app.wanki.data.PageSize
 import app.wanki.data.PageTemplate
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.NotebookLanguages
 import app.wanki.ui.common.label
 
@@ -47,7 +47,7 @@ fun NotebookSettingsDialog(
         mutableStateOf(initial?.let { runCatching { PageSize.valueOf(it.pageSize) }.getOrNull() } ?: PageSize.A4)
     }
     var landscape by rememberSaveable { mutableStateOf(initial?.landscape ?: false) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Новая тетрадь" else "Настройки тетради") },
         text = {

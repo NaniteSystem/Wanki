@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
@@ -150,7 +149,7 @@ fun CardFromSelectionDialog(
     }
 
     val canAdd = !loading && deckId != null && question.isNotBlank() && (answer.isNotBlank() || (attach && content?.picture != null))
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новая карточка") },
         text = {

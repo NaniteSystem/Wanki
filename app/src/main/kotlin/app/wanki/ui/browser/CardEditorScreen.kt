@@ -57,6 +57,7 @@ import app.wanki.data.NoteEntity
 import app.wanki.data.ReviewLogEntity
 import app.wanki.graph
 import app.wanki.ink.InkCodec
+import app.wanki.input.ToolSelection
 import app.wanki.review.WritingLayout
 import app.wanki.srs.Rating
 import app.wanki.ui.common.ConfirmDialog
@@ -64,6 +65,7 @@ import app.wanki.ui.common.DeckPickerDialog
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.ui
 import app.wanki.ui.decks.ModeChips
+import app.wanki.writing.WritingPaper
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -294,7 +296,7 @@ fun ratingLabel(value: Int) = when (Rating.entries.firstOrNull { it.value == val
 @Composable
 fun InkThumbnail(blob: ByteArray, modifier: Modifier = Modifier) {
     val strokes = remember(blob) { runCatching { InkCodec.decode(blob).strokes }.getOrDefault(emptyList()) }
-    Surface(color = Color(0xFFFAF8F2), shape = MaterialTheme.shapes.small, modifier = modifier) {
+    Surface(color = WritingPaper, shape = MaterialTheme.shapes.small, modifier = modifier) {
         Canvas(Modifier.fillMaxSize().padding(4.dp)) {
             val pts = strokes.flatMap { it.points }
             if (pts.isEmpty()) return@Canvas
@@ -309,7 +311,7 @@ fun InkThumbnail(blob: ByteArray, modifier: Modifier = Modifier) {
                     val o = Offset(ox + (p.x - minX) * k, oy + (p.y - minY) * k)
                     if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
                 }
-                drawPath(path, Color(0xFF1A1A1A), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, Color(ToolSelection.DEFAULT_INK), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }

@@ -33,7 +33,7 @@ import app.wanki.input.drawPageObject
 import app.wanki.input.toModelOrNull
 import app.wanki.media.MediaStore
 import app.wanki.ui.common.PageGeometry
-import app.wanki.ui.common.PaperColor
+import app.wanki.ui.theme.PagePaint
 import app.wanki.ui.common.drawTemplate
 import java.io.File
 import java.time.LocalDate
@@ -276,7 +276,7 @@ class PdfExporter(private val context: Context, private val repository: Reposito
     /** Paper colour and the template, through the same drawing code as the screen. */
     private fun drawPaper(c: Canvas, template: PageTemplate, w: Float, h: Float) {
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w, h)) {
-            drawRect(PaperColor, Offset.Zero, Size(w, h))
+            drawRect(PagePaint.Neutral.paper, Offset.Zero, Size(w, h))
             drawTemplate(template, InkRect(0f, 0f, w, h))
         }
     }

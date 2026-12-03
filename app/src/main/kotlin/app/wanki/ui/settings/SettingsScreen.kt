@@ -19,9 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,6 +44,7 @@ import app.wanki.data.TRASH_DAYS
 import app.wanki.graph
 import app.wanki.input.StylusTracker
 import app.wanki.reminders.Reminders
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
@@ -99,11 +98,7 @@ fun SettingsScreen(onOpenLab: () -> Unit, onOpenTrash: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Оформление", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("system" to "Как в системе", "light" to "Светлая", "dark" to "Тёмная").forEach { (v, label) ->
-                    FilterChip(s.theme == v, { s.theme = v }, { Text(label) })
-                }
-            }
+            AppearanceSettings(s)
             HorizontalDivider()
             Text("Повторение", style = MaterialTheme.typography.titleMedium)
             Setting("Желаемое удержание (FSRS): %.0f%%".format(s.desiredRetention * 100), s.desiredRetention, 0.75f..0.97f) {
@@ -197,14 +192,14 @@ fun SettingsScreen(onOpenLab: () -> Unit, onOpenTrash: () -> Unit) {
         Reminders.schedule(context)
     }
     message?.let { m ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { message = null },
             text = { Text(m) },
             confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } },
         )
     }
     autoList?.let { list ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { autoList = null },
             title = { Text("Автокопии") },
             text = {
@@ -225,7 +220,7 @@ fun SettingsScreen(onOpenLab: () -> Unit, onOpenTrash: () -> Unit) {
         )
     }
     restoring?.let { r ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { restoring = null },
             title = { Text("Восстановить копию?") },
             text = {
@@ -276,7 +271,7 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
 @Composable
 private fun ReminderTimeDialog(minutes: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val state = rememberTimePickerState(initialHour = minutes / 60, initialMinute = minutes % 60, is24Hour = true)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Время напоминания") },
         text = { TimePicker(state) },

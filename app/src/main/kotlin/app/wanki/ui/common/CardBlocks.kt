@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wanki.anki.CardBlock
 import app.wanki.graph
+import app.wanki.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -74,9 +75,10 @@ private fun MediaImage(file: String) {
 @Composable
 private fun MaskImage(block: CardBlock.Mask) {
     val graph = LocalContext.current.graph
+    val paint = AppTheme.tokens.page
     // null = loading, Result.failure = gone or broken
-    val bitmap by produceState<Result<ImageBitmap>?>(null, block) {
-        value = runCatching { renderMaskCard(graph, block.refId, block.revealed) ?: error("gone") }
+    val bitmap by produceState<Result<ImageBitmap>?>(null, block, paint) {
+        value = runCatching { renderMaskCard(graph, block.refId, block.revealed, paint) ?: error("gone") }
             .onFailure { if (it.message != "gone") android.util.Log.e("Wanki", "mask card ${block.refId} not rendered", it) }
     }
     val r = bitmap ?: return

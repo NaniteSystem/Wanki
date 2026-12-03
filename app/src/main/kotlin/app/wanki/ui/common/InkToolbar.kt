@@ -21,14 +21,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +52,7 @@ import app.wanki.input.EraserSize
 import app.wanki.input.InkLayer
 import app.wanki.input.ToolKind
 import app.wanki.input.ToolSelection
+import app.wanki.ui.theme.AppTheme
 
 private val COLOR_NAMES = listOf("чёрный", "серый", "синий", "красный", "зелёный", "жёлтый", "фиолетовый", "оранжевый")
 
@@ -92,7 +91,7 @@ fun InkToolbar(
     modifier: Modifier = Modifier,
     tools: List<ToolKind> = ToolKind.entries,
 ) {
-    Surface(tonalElevation = 2.dp, shape = MaterialTheme.shapes.large, modifier = modifier) {
+    AppBar(modifier) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -127,7 +126,8 @@ private fun ToolButton(
         IconButton(
             onClick = { if (selected && kind.hasOptions) open = true else onTool(tool.copy(kind = kind)) },
             colors = IconButtonDefaults.iconButtonColors(
-                containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current,
             ),
             modifier = Modifier.testTag("tool-${kind.name}"),
         ) {
@@ -150,7 +150,7 @@ private fun ToolButton(
 @Composable
 private fun ToolOptions(tool: ToolSelection, onTool: (ToolSelection) -> Unit, onDismiss: () -> Unit) {
     var custom by remember { mutableStateOf(false) }
-    DropdownMenu(expanded = !custom, onDismissRequest = onDismiss) {
+    AppMenu(expanded = !custom, onDismissRequest = onDismiss) {
         Column(Modifier.testTag("tool-options").padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ColorChoices(tool.color, onPick = { onTool(tool.copy(color = it)) }, onCustom = { custom = true })
             Row {
@@ -164,7 +164,7 @@ private fun ToolOptions(tool: ToolSelection, onTool: (ToolSelection) -> Unit, on
                     ) {
                         Box(
                             Modifier.size((s * 2f + 4f).dp).background(
-                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                if (selected) AppTheme.tokens.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 CircleShape,
                             ),
                         )
@@ -191,7 +191,7 @@ private fun EraserSize.label() = when (this) {
 /** Popup of the eraser: whole or partial, and three sizes. */
 @Composable
 private fun EraserOptions(eraser: EraserSettings, onEraser: (EraserSettings) -> Unit, onDismiss: () -> Unit) {
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+    AppMenu(expanded = true, onDismissRequest = onDismiss) {
         Column(Modifier.testTag("eraser-options").padding(horizontal = 8.dp)) {
             EraserMode.entries.forEach { m ->
                 EraserChoice("eraser-${m.name}", m.label(), eraser.mode == m, null) { onEraser(eraser.copy(mode = m)) }
@@ -232,8 +232,8 @@ private fun Swatch(color: Int, selected: Boolean, description: String, tag: Stri
         Box(
             Modifier.size(30.dp).background(Color(color), CircleShape)
                 .border(
-                    if (selected) 3.dp else 1.dp,
-                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    if (selected) AppTheme.tokens.lines.focus + 1.dp else 1.dp,
+                    if (selected) AppTheme.tokens.accent else MaterialTheme.colorScheme.outlineVariant,
                     CircleShape,
                 ),
         )
@@ -263,7 +263,7 @@ fun ColorChoices(selected: Int?, onPick: (Int) -> Unit, onCustom: () -> Unit) {
 @Composable
 fun ColorPickDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     var custom by remember { mutableStateOf(false) }
-    if (!custom) AlertDialog(
+    if (!custom) AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Цвет") },
         text = { ColorChoices(null, onPick = onPick, onCustom = { custom = true }) },
@@ -280,7 +280,7 @@ fun CustomColorDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit
     var sat by remember { mutableFloatStateOf(hsv[1]) }
     var value by remember { mutableFloatStateOf(hsv[2]) }
     val color = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value))
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Свой цвет") },
         text = {

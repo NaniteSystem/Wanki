@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +27,7 @@ import app.wanki.data.NotebookEntity
 import app.wanki.data.PageEntity
 import app.wanki.export.PdfExporter
 import app.wanki.graph
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
 import kotlinx.coroutines.CancellationException
@@ -89,7 +89,7 @@ fun ExportDialog(
     // one page and nothing to choose: start right away (a retry stays possible after a failure)
     if (allPages == null) androidx.compose.runtime.LaunchedEffect(Unit) { start { listOf(page) } }
     val running = job != null
-    AlertDialog(
+    AppDialog(
         onDismissRequest = { if (!running) onDismiss() },
         title = { Text("Экспорт в PDF") },
         text = {
@@ -130,7 +130,7 @@ fun ExportDialog(
 /** A dialog with a spinner and [text] while work runs that cannot be interrupted (an import). */
 @Composable
 internal fun ProgressDialog(text: String, tag: String) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = {},
         text = {
             Row(

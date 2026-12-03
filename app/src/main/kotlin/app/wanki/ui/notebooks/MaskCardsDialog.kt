@@ -4,7 +4,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.wanki.graph
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.CardSource
 import app.wanki.ui.common.DeckPickerDialog
 import app.wanki.ui.common.chooseDeck
@@ -45,7 +45,7 @@ fun MaskCardsDialog(source: CardSource, flush: suspend () -> Unit, onDismiss: ()
         }
     }
     val n = count
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Карточки из скотча") },
         text = {

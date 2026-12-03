@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -48,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -84,12 +81,13 @@ import app.wanki.scoring.FailReason
 import app.wanki.scoring.RatingPolicy
 import app.wanki.srs.FsrsScheduler
 import app.wanki.srs.Rating
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.CardBlocks
 import app.wanki.ui.common.MenuButton
 import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
+import app.wanki.ui.theme.AppTheme
 import app.wanki.writing.Cell
-import app.wanki.writing.HintColor
 import app.wanki.writing.ReviewColors
 import app.wanki.writing.StrokeOrderAnimation
 import app.wanki.writing.WritingPaper
@@ -460,7 +458,7 @@ private fun QuickEditDialog(c: CardWithNote, type: NoteType, onDismiss: () -> Un
         mutableStateListOf(*Array(maxOf(v.size, type.fields.size)) { v.getOrElse(it) { "" } })
     }
     var tags by remember(c.card.id) { mutableStateOf(c.note.tags) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Изменить карточку") },
         text = {
@@ -533,12 +531,12 @@ private fun WritingAnswer(state: ReviewState) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.intro && state.phase == Phase.QUESTION) {
                 val refs = cellsLayout?.chars?.mapNotNull { graph.references.get(it, state.language) }.orEmpty()
-                Text("Новая карточка: посмотрите порядок черт и обведите по образцу", style = MaterialTheme.typography.titleSmall, color = HintColor)
+                Text("Новая карточка: посмотрите порядок черт и обведите по образцу", style = MaterialTheme.typography.titleSmall, color = AppTheme.tokens.status.info)
                 if (refs.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { refs.forEach { StrokeOrderAnimation(it, Modifier.size(96.dp)) } }
                 }
             }
-            Surface(shape = RoundedCornerShape(12.dp), color = WritingPaper, modifier = Modifier.size(widthDp, heightDp).testTag("writing-canvas")) {
+            Surface(shape = MaterialTheme.shapes.medium, color = WritingPaper, modifier = Modifier.size(widthDp, heightDp).testTag("writing-canvas")) {
                 Box {
                     InkSurface(
                         layer = state.layer,
@@ -582,7 +580,7 @@ private fun WritingAnswer(state: ReviewState) {
                         },
                     )
                     if (state.showHint && cellsLayout == null && state.phase == Phase.QUESTION) {
-                        Text(state.answer, fontSize = 48.sp, color = Color(0x33808080), modifier = Modifier.align(Alignment.Center))
+                        Text(state.answer, fontSize = 48.sp, color = ReviewColors.reference, modifier = Modifier.align(Alignment.Center))
                     }
                 }
             }
@@ -635,9 +633,9 @@ private fun Verdict(state: ReviewState) {
         when (g?.passed) {
             true -> Text(
                 "Верно" + (g.score?.let { " · %.0f%%".format(it) } ?: "") + (g.beauty?.let { " · почерк %.0f".format(it) } ?: ""),
-                color = ReviewColors.correct, style = MaterialTheme.typography.titleMedium,
+                color = AppTheme.tokens.status.ok, style = MaterialTheme.typography.titleMedium,
             )
-            false -> Text("Неверно" + (g.score?.takeIf { it > 0 }?.let { " · %.0f%%".format(it) } ?: ""), color = ReviewColors.wrong, style = MaterialTheme.typography.titleMedium)
+            false -> Text("Неверно" + (g.score?.takeIf { it > 0 }?.let { " · %.0f%%".format(it) } ?: ""), color = AppTheme.tokens.status.wrong, style = MaterialTheme.typography.titleMedium)
             null -> Text("Не удалось проверить автоматически — оцените себя", style = MaterialTheme.typography.bodyMedium)
         }
         g?.cells?.forEach { c ->

@@ -13,12 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +42,8 @@ import app.wanki.data.CardSort
 import app.wanki.data.CardWithNote
 import app.wanki.data.DeckTree
 import app.wanki.graph
+import app.wanki.ui.common.AppBar
+import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.ConfirmDialog
 import app.wanki.ui.common.DeckPickerDialog
 import app.wanki.ui.common.MenuButton
@@ -125,7 +125,7 @@ fun CardBrowser(
                 }
             }
         } else {
-            Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+            AppBar(Modifier.fillMaxWidth(), shape = RectangleShape) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { selected.clear() }) { Text("✕") }
                     Text("Выбрано: ${selected.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -218,8 +218,8 @@ fun CardBrowser(
 
 @Composable
 private fun CardRow(c: CardWithNote, now: Long, selected: Boolean, showDeck: Boolean, deckName: String, modifier: Modifier) {
-    val colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors()
-    Card(modifier.fillMaxWidth(), colors = colors) {
+    val color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    AppCard(modifier.fillMaxWidth(), color) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(CardHtml.plain(c.note.field(0)), maxLines = 1, overflow = TextOverflow.Ellipsis)

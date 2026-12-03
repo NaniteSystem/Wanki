@@ -18,10 +18,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +47,8 @@ import app.wanki.graph
 import app.wanki.practice.copybookLanguage
 import app.wanki.refs.ReferenceRepository
 import app.wanki.texts.TextSchedule
+import app.wanki.ui.common.AppCard
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.ConfirmDialog
 import app.wanki.ui.common.HeaderAction
 import app.wanki.ui.common.ScreenHeader
@@ -141,7 +140,7 @@ fun TextDetailScreen(
 
         marking?.let { p ->
             val count = ps.count { it.learnedAt == null && it.pieceIndex <= p.pieceIndex }
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { marking = null },
                 title = { Text("Отметить выученным до этого места?") },
                 text = {
@@ -161,7 +160,7 @@ fun TextDetailScreen(
         }
         if (switching) {
             val to = if (schedule == TextSchedule.FSRS) TextSchedule.HIFZ else TextSchedule.FSRS
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { switching = false },
                 title = { Text("Сменить расписание?") },
                 text = {
@@ -252,12 +251,12 @@ private fun LazyListScope.pieceItems(
 private fun PieceRow(
     p: TextPieceEntity, language: String, status: PieceStatus, weak: Boolean, onCopybook: (() -> Unit)?, onLongPress: () -> Unit,
 ) {
-    val colors = if (weak) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer) else CardDefaults.cardColors()
-    Card(colors = colors, modifier = Modifier.fillMaxWidth()) {
+    val color = if (weak) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    AppCard(Modifier.fillMaxWidth(), color) {
         // the whole row is mirrored for RTL, so the number stands where the line starts
         Directional(language) {
             Row(
-                Modifier.clip(CardDefaults.shape)
+                Modifier.clip(MaterialTheme.shapes.medium)
                     .combinedClickable(
                         onClick = onCopybook ?: {}, onClickLabel = if (onCopybook != null) "Прописи этого куска" else null,
                         onLongClick = onLongPress, onLongClickLabel = "Отметить выученным до этого места",

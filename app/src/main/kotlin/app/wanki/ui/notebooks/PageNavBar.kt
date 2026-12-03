@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.wanki.R
+import app.wanki.ui.common.AppDialog
 
 /** «‹  3 / 12  ›» under the canvas; tapping the number asks for a page to jump to. [index] is 0-based. */
 @Composable
@@ -49,7 +49,7 @@ fun PageNavBar(index: Int, count: Int, onIndex: (Int) -> Unit, modifier: Modifie
     if (jump) {
         var text by remember { mutableStateOf("") }
         val target = text.toIntOrNull()?.takeIf { it in 1..count }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { jump = false },
             title = { Text("Перейти на страницу") },
             text = {

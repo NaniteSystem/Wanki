@@ -1,6 +1,5 @@
 package app.wanki.ui.common
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,7 +72,7 @@ fun rememberSourceOpener(noteId: String?, onOpen: (Route) -> Unit): SourceOpener
     val undo = LocalUndo.current
     val scope = rememberUiScope()
     opener.trashed?.let { t ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { opener.trashed = null },
             title = { Text("Страница в корзине") },
             text = { Text("Источник карточки удалён в корзину. Восстановить его?") },

@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,6 +34,8 @@ import app.wanki.data.TextRepository
 import app.wanki.graph
 import app.wanki.texts.PieceWords
 import app.wanki.texts.ReadingOverride
+import app.wanki.ui.common.AppCard
+import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
@@ -90,7 +90,7 @@ fun TextReadingsScreen(id: String, onBack: () -> Unit, texts: TextRepository = L
                         )
                     }
                     items(list, key = { it.surface }) { r ->
-                        Card(Modifier.fillMaxWidth().clickable { editing = r }.testTag("reading-${r.surface}")) {
+                        AppCard(Modifier.fillMaxWidth().clickable { editing = r }.testTag("reading-${r.surface}")) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(r.surface, style = MaterialTheme.typography.titleMedium)
                                 Text(
@@ -116,7 +116,7 @@ fun TextReadingsScreen(id: String, onBack: () -> Unit, texts: TextRepository = L
     editing?.let { r ->
         var reading by remember(r) { mutableStateOf(r.reading) }
         var forms by remember(r) { mutableStateOf(r.forms.joinToString(", ")) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { editing = null },
             title = { Text(r.surface, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = {

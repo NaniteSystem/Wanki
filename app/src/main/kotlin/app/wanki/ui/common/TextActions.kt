@@ -15,8 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,7 +30,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -92,7 +89,7 @@ fun SelectionBar(
     val scope = rememberUiScope()
     val count = layer.selection.size + layer.selectedObjects.size
     val texts = layer.selectedObjectList().filter { it.kind == PageObjectKind.TEXT }
-    Surface(tonalElevation = 3.dp, shape = MaterialTheme.shapes.large, modifier = modifier) {
+    AppBar(modifier) {
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 count.toString(), style = MaterialTheme.typography.labelLarge, maxLines = 1,
@@ -116,7 +113,7 @@ fun SelectionBar(
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("sel-more")) {
                     Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Ещё")
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (cardSource != null) SelectionMenuItem("Карточка", R.drawable.ic_add, "sel-card") { menu = false; carding = true }
                     if (onEditText != null && texts.size == 1) SelectionMenuItem("Изменить текст", R.drawable.ic_edit, "sel-edit-text") {
                         menu = false
@@ -210,7 +207,7 @@ fun TextActionsDialog(initialText: String?, failed: Boolean = false, onDismiss: 
     }
     LaunchedEffect(initialText) { if (!initialText.isNullOrBlank()) translate() }
 
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Текст") },
         text = {

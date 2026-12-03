@@ -6,9 +6,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.isSpecified
 import app.wanki.data.PageSize
 import app.wanki.data.PageTemplate
 import app.wanki.ink.InkRect
+import app.wanki.ui.theme.PagePaint
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -38,8 +40,7 @@ object PageGeometry {
         else size(landscape, pageSize, contentBottom).let { InkRect(0f, 0f, it.width, it.height) }
 }
 
-internal val PaperColor = Color(0xFFFFFEFA)
-private val DeskColor = Color(0xFFE6E3DC)
+// rules and guides are part of the paper, not of the interface: the same in every style
 private val RuleColor = Color(0xFFB8C7DA)
 private val MarginColor = Color(0x66D23C3C)
 private val GuideColor = Color(0x55B0503C)
@@ -48,22 +49,26 @@ private val CornellRuleColor = Color(0xFF8DA0BC)
 
 /**
  * Draws a page (paper + template) in world coordinates, at any canvas scale. [pageSize] and [contentBottom] size an
- * endless sheet ([PageGeometry.size]); [visible] (world units) lets the template skip rows that are off screen.
+ * endless sheet ([PageGeometry.size]); [visible] (world units) lets the template skip rows that are off screen;
+ * [paint] is the style's desk and paper.
  */
 fun DrawScope.drawPage(
     template: PageTemplate, landscape: Boolean = false,
     pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f, visible: InkRect? = null,
+    paint: PagePaint = PagePaint.Neutral,
 ) {
     val (w, h) = PageGeometry.size(landscape, pageSize, contentBottom).let { it.width to it.height }
-    drawRect(DeskColor, Offset(-5000f, -5000f), Size(w + 10000f, h + 10000f))
-    drawRect(Color(0x22000000), Offset(6f, 8f), Size(w, h))
-    drawRect(PaperColor, Offset.Zero, Size(w, h))
+    drawRect(paint.desk, Offset(-5000f, -5000f), Size(w + 10000f, h + 10000f))
+    // a soft shadow: each frame reaches further and they add up next to the sheet (frames, not filled sheets: less overdraw)
+    for (i in 1..3) drawRect(paint.shadow, Offset(0f, 1f * i), Size(w, h), style = Stroke(5f * i))
+    drawRect(paint.paper, Offset.Zero, Size(w, h))
     drawTemplate(template, InkRect(0f, 0f, w, h), visible)
+    if (paint.edge.isSpecified) drawRect(paint.edge, Offset.Zero, Size(w, h), style = Stroke(1.5f))
 }
 
 /** Infinite board: plain paper with a dot grid over the visible area. */
-fun DrawScope.drawBoard(visible: InkRect, scale: Float) {
-    drawRect(PaperColor, Offset(visible.left, visible.top), Size(visible.width, visible.height))
+fun DrawScope.drawBoard(visible: InkRect, scale: Float, paint: PagePaint = PagePaint.Neutral) {
+    drawRect(paint.paper, Offset(visible.left, visible.top), Size(visible.width, visible.height))
     if (scale < 0.35f) return
     val step = 50f
     val r = 1.6f / scale.coerceAtMost(1.5f)
