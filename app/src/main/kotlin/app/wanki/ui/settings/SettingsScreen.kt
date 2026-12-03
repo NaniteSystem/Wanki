@@ -45,6 +45,7 @@ import app.wanki.graph
 import app.wanki.input.StylusTracker
 import app.wanki.reminders.Reminders
 import app.wanki.ui.common.AppDialog
+import app.wanki.ui.toolbar.EditorSettingsDialog
 import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
@@ -65,6 +66,7 @@ fun SettingsScreen(onOpenLab: () -> Unit, onOpenTrash: () -> Unit) {
     val graph = context.graph
     val s = graph.settings
     val scope = rememberUiScope()
+    var editorSettings by remember { mutableStateOf(false) }
     var timePicking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var restoring by remember { mutableStateOf<Backup.Checked?>(null) }
@@ -176,16 +178,19 @@ fun SettingsScreen(onOpenLab: () -> Unit, onOpenTrash: () -> Unit) {
             Text(
                 "Стилус и пальцы определяются сами: перо рисует всегда, палец рисует, пока перо не использовалось " +
                     "последние несколько секунд, иначе двигает холст. Двумя пальцами — перемещение и масштаб. " +
-                    "Обратный конец пера и кнопка на нём стирают.",
+                    "Обратный конец пера и кнопка на нём стирают; двойное нажатие кнопки или двойной тап пером вызывает панель инструментов. " +
+                    "Тап четырьмя пальцами — режим фокуса: остаётся только бумага.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(if (StylusTracker.stylusSeen) "Стилус обнаружен" else "Стилус пока не обнаружен", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { editorSettings = true }, modifier = Modifier.testTag("settings-editor")) { Text("Панель инструментов и перо…") }
             OutlinedButton(onClick = onOpenLab) { Text("Лаборатория письма (подробный разбор оценки)") }
             HorizontalDivider()
             About()
         }
     }
 
+    if (editorSettings) EditorSettingsDialog(s, onDismiss = { editorSettings = false })
     if (timePicking) ReminderTimeDialog(s.reminderMinutes, onDismiss = { timePicking = false }) { minutes ->
         timePicking = false
         s.reminderMinutes = minutes

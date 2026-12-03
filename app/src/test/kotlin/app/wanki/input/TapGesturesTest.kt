@@ -48,6 +48,21 @@ class TapGesturesTest {
     }
 
     @Test
+    fun fourFingerTap() {
+        val g = taps()
+        for (i in 0..3) g.onDown(i, 100f * i, 100f, 1000L + 30 * i)
+        for (i in 0..2) assertNull(g.onUp(i, 1330))
+        assertEquals(Tap.FOUR_FINGER, g.onUp(3, 1360), "four fingers land and lift more slowly than two")
+    }
+
+    @Test
+    fun fiveFingersAreNoTap() {
+        val g = taps()
+        for (i in 0..4) g.onDown(i, 100f * i, 100f, 1000)
+        for (i in 0..4) assertNull(g.onUp(i, 1100))
+    }
+
+    @Test
     fun oneFingerIsNoTap() {
         val g = taps()
         g.onDown(0, 100f, 100f, 1000)

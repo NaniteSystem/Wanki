@@ -136,7 +136,7 @@ fun BoardsScreen(onOpen: (String) -> Unit) {
 
 /** One board: pinch to zoom, two fingers (or one, with a pen nearby) to move. */
 @Composable
-fun BoardScreen(boardId: String, onBack: () -> Unit) {
+fun BoardScreen(boardId: String, onBack: () -> Unit, onSearch: () -> Unit = {}) {
     val graph = LocalContext.current.graph
     val board by produceState<Pair<NotebookEntity, PageEntity>?>(null, boardId) { value = ui { graph.repository.boardPage(boardId) } }
     val (notebook, page) = board ?: return
@@ -145,7 +145,7 @@ fun BoardScreen(boardId: String, onBack: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     val undo = LocalUndo.current
     PageEditor(
-        state, notebook.title, onBack, Modifier.fillMaxSize(),
+        state, notebook.title, onBack, onSearch, Modifier.fillMaxSize(),
         menu = listOf(
             state.fitAction(), state.textAction(),
             HeaderAction(R.drawable.ic_delete, "Удалить", "menu-delete") { confirmDelete = true },

@@ -46,24 +46,26 @@ fun PageNavBar(index: Int, count: Int, onIndex: (Int) -> Unit, modifier: Modifie
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = "Следующая страница")
         }
     }
-    if (jump) {
-        var text by remember { mutableStateOf("") }
-        val target = text.toIntOrNull()?.takeIf { it in 1..count }
-        AppDialog(
-            onDismissRequest = { jump = false },
-            title = { Text("Перейти на страницу") },
-            text = {
-                OutlinedTextField(
-                    text, { text = it.filter(Char::isDigit).take(5) }, singleLine = true,
-                    label = { Text("Номер, 1–$count") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.testTag("page-jump-field"),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { jump = false; target?.let { onIndex(it - 1) } }, enabled = target != null) { Text("Перейти") }
-            },
-            dismissButton = { TextButton(onClick = { jump = false }) { Text("Отмена") } },
-        )
-    }
+    if (jump) PageJumpDialog(count, onIndex = { jump = false; onIndex(it) }, onDismiss = { jump = false })
+}
+
+/** Asks for a page to go to. */
+@Composable
+internal fun PageJumpDialog(count: Int, onIndex: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val target = text.toIntOrNull()?.takeIf { it in 1..count }
+    AppDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Перейти на страницу") },
+        text = {
+            OutlinedTextField(
+                text, { text = it.filter(Char::isDigit).take(5) }, singleLine = true,
+                label = { Text("Номер, 1–$count") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.testTag("page-jump-field"),
+            )
+        },
+        confirmButton = { TextButton(onClick = { target?.let { onIndex(it - 1) } }, enabled = target != null) { Text("Перейти") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
 }

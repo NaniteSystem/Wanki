@@ -2,15 +2,15 @@ package app.wanki.input
 
 import kotlin.math.hypot
 
-enum class Tap { TWO_FINGER, THREE_FINGER }
+enum class Tap { TWO_FINGER, THREE_FINGER, FOUR_FINGER }
 
 /**
- * Recognises quick multi-finger taps (two fingers = undo, three = redo). Fed with finger pointers
- * only; a tap is reported when the last finger lifts, if 2 or 3 fingers were down at once, none of
- * them moved more than [slopPx] and the whole contact lasted at most [maxDurationMs]. A pinch or pan
- * moves beyond the slop, so it never becomes a tap.
+ * Recognises quick multi-finger taps (two fingers = undo, three = redo, four = focus mode). Fed with finger
+ * pointers only; a tap is reported when the last finger lifts, if 2 to 4 fingers were down at once, none of
+ * them moved more than [slopPx] and the whole contact lasted at most [maxDurationMs] ([fourMs] for four, which
+ * never land together). A pinch or pan moves beyond the slop, so it never becomes a tap.
  */
-class TapGestures(private val maxDurationMs: Long = 250, private val slopPx: Float) {
+class TapGestures(private val maxDurationMs: Long = 250, private val slopPx: Float, private val fourMs: Long = 400) {
     private class Down(val x: Float, val y: Float)
 
     private val down = HashMap<Int, Down>()
@@ -26,7 +26,7 @@ class TapGestures(private val maxDurationMs: Long = 250, private val slopPx: Flo
         }
         down[pointerId] = Down(x, y)
         maxFingers = maxOf(maxFingers, down.size)
-        if (maxFingers > 3) valid = false
+        if (maxFingers > 4) valid = false
     }
 
     fun onMove(pointerId: Int, x: Float, y: Float) {
@@ -36,13 +36,14 @@ class TapGestures(private val maxDurationMs: Long = 250, private val slopPx: Flo
 
     fun onUp(pointerId: Int, t: Long): Tap? {
         if (down.remove(pointerId) == null) return null
-        if (t - startTime > maxDurationMs) valid = false
+        if (t - startTime > (if (maxFingers == 4) fourMs else maxDurationMs)) valid = false
         if (down.isNotEmpty()) return null
         if (!valid) return null
         valid = false
         return when (maxFingers) {
             2 -> Tap.TWO_FINGER
             3 -> Tap.THREE_FINGER
+            4 -> Tap.FOUR_FINGER
             else -> null
         }
     }

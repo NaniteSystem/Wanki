@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import app.wanki.MainActivity
 import app.wanki.data.AnswerMode
@@ -146,11 +147,11 @@ class MaskToolTest {
         // «Открыть всё» / «Закрыть всё»
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-masks-open"), 5_000)
-        rule.onNodeWithTag("menu-masks-open").performClick()
+        rule.onNodeWithTag("menu-masks-open").performScrollTo().performClick()
         waitPx { centreInk() > 0 }
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-masks-close"), 5_000)
-        rule.onNodeWithTag("menu-masks-close").performClick()
+        rule.onNodeWithTag("menu-masks-close").performScrollTo().performClick()
         waitPx { centreIsTape() }
     }
 

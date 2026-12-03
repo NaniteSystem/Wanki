@@ -57,6 +57,7 @@ import app.wanki.ui.decks.DeckScreen
 import app.wanki.ui.decks.DecksScreen
 import app.wanki.ui.diary.DiaryDayScreen
 import app.wanki.ui.diary.DiaryScreen
+import app.wanki.ui.common.LocalFocusMode
 import app.wanki.ui.notebooks.NotebookHomeScreen
 import app.wanki.ui.notebooks.NotebookScreen
 import app.wanki.ui.notebooks.NotebooksScreen
@@ -202,6 +203,7 @@ fun MainShell() {
     // one snackbar host for the whole app: «Удалено · Отменить» outlives the screen that deleted
     val snackbar = remember { SnackbarHostState() }
     val graph = LocalContext.current.graph
+    val focus = LocalFocusMode.current
     val uiScope = rememberUiScope()
     val undo = remember { Undo(graph.repository, snackbar, uiScope) }
 
@@ -219,7 +221,7 @@ fun MainShell() {
                 nav.current is Route.TextStudy)
         if (wide) {
             Row(Modifier.fillMaxSize()) {
-                NavigationRail {
+                if (!focus.on) NavigationRail {
                     tabs.forEach { t ->
                         NavigationRailItem(
                             modifier = Modifier.testTag("tab-${t.label}"),
@@ -336,6 +338,7 @@ internal fun Content(nav: Navigator) {
             onGrid = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.PageGrid(r.id, page)) },
             onOpenCard = { nav.open(Route.CardEditor(it)) },
             onOpenPage = { nav.replaceTop(Route.Notebook(r.id, it)) },
+            onSearch = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.Search()) },
         ) }
         is Route.PageGrid -> PageGridScreen(
             r.notebookId, r.pageId, onBack = { nav.back() },
@@ -348,11 +351,11 @@ internal fun Content(nav: Navigator) {
         )
         Route.Diary -> DiaryScreen(onOpenDay = { nav.open(Route.DiaryDay(it)) })
         is Route.DiaryDay -> DiaryDayScreen(
-            r.epochDay, onBack = { nav.back() },
+            r.epochDay, onBack = { nav.back() }, onSearch = { nav.open(Route.Search()) },
             onMemorize = { nav.open(Route.TextEditor(null, RecordRef(RecordKind.DIARY, it))) },
         )
         Route.Boards -> BoardsScreen(onOpen = { nav.open(Route.Board(it)) })
-        is Route.Board -> BoardScreen(r.id, onBack = { nav.back() })
+        is Route.Board -> BoardScreen(r.id, onBack = { nav.back() }, onSearch = { nav.open(Route.Search()) })
         Route.Settings -> SettingsScreen(onOpenLab = { nav.open(Route.WritingLab) }, onOpenTrash = { nav.open(Route.Trash) })
         Route.Trash -> TrashScreen(onBack = { nav.back() })
         Route.WritingLab -> WritingTestScreen()

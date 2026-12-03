@@ -48,6 +48,7 @@ import app.wanki.data.PageEntity
 import app.wanki.data.PageTemplate
 import app.wanki.graph
 import app.wanki.ink.InkRect
+import app.wanki.input.CanvasCalls
 import app.wanki.input.EraserCursor
 import app.wanki.input.InkInputHandler
 import app.wanki.input.OpenTrace
@@ -69,7 +70,7 @@ import kotlinx.coroutines.flow.collectLatest
  * stroke view and one touch handler ([FeedState.pick] decides which page a gesture belongs to).
  */
 @Composable
-fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<String, BookmarkEntity> = emptyMap()) {
+fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<String, BookmarkEntity> = emptyMap(), calls: CanvasCalls? = null) {
     val scope = rememberCoroutineScope()
     val media = LocalContext.current.graph.media
     val painter = remember(media) { PageObjectPainter(media, scope) }
@@ -101,7 +102,7 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
             drawPages(feed, painter, paint, touchPx)
             for (p in feed.loaded.values) {
                 val s = p.state
-                if (!s.readOnly && s.layer.hasSelection) drawHandles(s.layer, s.viewport.scale, s.viewport.offsetX, s.viewport.offsetY, touchPx, scaleIcon, rotateIcon)
+                if (!s.readOnly && !s.locked && s.layer.hasSelection) drawHandles(s.layer, s.viewport.scale, s.viewport.offsetX, s.viewport.offsetY, touchPx, scaleIcon, rotateIcon)
             }
             cursor?.let { drawCircle(cursorColor, it.radius, Offset(it.x, it.y), style = Stroke(1.dp.toPx())) }
         }
@@ -117,6 +118,7 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
                     view.addFinishedStrokesListener(handler)
                     view.setOnTouchListener(handler)
                     view.setOnHoverListener(handler)
+                    view.setOnGenericMotionListener { _, e -> handler.onGenericMotion(e) }
                 }
             },
             onRelease = { view -> (view.tag as InkInputHandler).release() },
@@ -134,6 +136,8 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
                     it.eraser = feed.tools.eraser
                     it.enabled = true
                     it.gestures = true
+                    it.reading = feed.locked
+                    calls?.let(it::setCalls)
                     it.onEraserCursor = { c -> cursor = c }
                     it.onLinePreview = { p -> feed.line = p }
                 }

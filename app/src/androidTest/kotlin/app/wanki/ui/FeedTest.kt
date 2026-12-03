@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.ink.authoring.InProgressStrokesView
@@ -220,7 +221,7 @@ class FeedTest {
         for (mode in listOf(PageMode.SINGLE, PageMode.FEED)) {
             rule.onNodeWithTag("menu").performClick()
             rule.waitUntilAtLeastOneExists(hasTestTag("menu-page-mode"), 5_000)
-            rule.onNodeWithTag("menu-page-mode").performClick()
+            rule.onNodeWithTag("menu-page-mode").performScrollTo().performClick()
             rule.waitUntil(10_000) { runBlocking { repo.notebook(nb.id)!!.pageMode == mode.name } }
             rule.waitForIdle()
             shows("стр. 2 из 3")

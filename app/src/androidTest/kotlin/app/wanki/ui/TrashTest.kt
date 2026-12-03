@@ -105,7 +105,7 @@ class TrashTest {
         openTrash()
         rule.waitUntilAtLeastOneExists(hasText("Оч1 $stamp"), 10_000)
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-empty-trash").performClick()
+        rule.onNodeWithTag("menu-empty-trash").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("confirm-ok"), 5_000)
         rule.onNodeWithTag("confirm-ok").performClick()
         rule.waitUntilAtLeastOneExists(hasText("Корзина пуста"), 10_000)
@@ -166,7 +166,7 @@ class TrashTest {
         rule.onNodeWithTag("diary-day-${day.toEpochDay()}").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu"), 10_000)
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-delete-day").performClick()
+        rule.onNodeWithTag("menu-delete-day").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasText("Удалено"), 10_000)
         assertFalse(marked())
         assertTrue(inTrash(page.id))
@@ -185,7 +185,7 @@ class TrashTest {
         rule.onNodeWithTag("tab-Дневник").performClick()
         openDay(day)
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-delete-day").performClick()
+        rule.onNodeWithTag("menu-delete-day").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasText("Удалено"), 10_000)
     }
 
@@ -201,8 +201,7 @@ class TrashTest {
         openDay(day)
         rule.onNodeWithText("Отменить").performClick()
         rule.waitUntil(10_000) { runBlocking { graph.db.notebooks().pageForDate(diary.id, day.toEpochDay())?.id == page.id } }
-        rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("show-text").performClick()
+        rule.headerMenu("show-text")
         rule.waitUntilAtLeastOneExists(hasText("запись $stamp"), 10_000)
         assertFalse(inTrash(page.id))
     }

@@ -373,7 +373,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
 
     /** Gives the selected strokes and text blocks [color]; highlighter strokes keep their translucency (alpha 0x66). */
     fun recolorSelection(color: Int) = changeSelection({ s ->
-        val c = if (s.brush.kind == BrushKind.HIGHLIGHTER) (color and 0x00FFFFFF) or 0x66000000 else color
+        val c = (color and 0x00FFFFFF) or (s.brush.color and 0xFF000000.toInt()) // the opacity stays
         if (c == s.brush.color) s else s.copy(brush = s.brush.copy(color = c))
     }) { o -> if (o.kind == app.wanki.data.PageObjectKind.TEXT) o.copy(color = color) else o }
 
@@ -745,6 +745,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
 
     /** Reverts the last edit; false when nothing was undone (no edit, or an eraser drag or transform is open). */
     fun undo(): Boolean {
+        settle()
         if (gestureOpen) return false
         val e = undoStack.removeLastOrNull() ?: return false
         when (e) {
@@ -760,8 +761,19 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         return true
     }
 
+    /** What the pen's last tap made and the input still holds back (it may be half of a double tap); run to add it. Main thread. */
+    var waiting: (() -> Unit)? = null
+
+    /** Adds what is [waiting]: before anything that needs the page complete. */
+    fun settle() {
+        val w = waiting ?: return
+        waiting = null
+        w()
+    }
+
     /** Re-applies the last undone edit; false when nothing was redone. */
     fun redo(): Boolean {
+        settle()
         if (gestureOpen) return false
         val e = redoStack.removeLastOrNull() ?: return false
         when (e) {

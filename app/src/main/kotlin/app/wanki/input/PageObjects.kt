@@ -65,6 +65,20 @@ data class PageObject(
         }
     }
 
+    /** ([px], [py]) turned back with the box: inside it when inside the unturned box. */
+    fun unturned(px: Float, py: Float): Pair<Float, Float> {
+        val r = Math.toRadians(-rotation.toDouble())
+        val dx = px - centerX
+        val dy = py - centerY
+        return (centerX + cos(r) * dx - sin(r) * dy).toFloat() to (centerY + sin(r) * dx + cos(r) * dy).toFloat()
+    }
+
+    /** Whether ([px], [py]) is inside the turned box. */
+    fun holds(px: Float, py: Float): Boolean {
+        val (ux, uy) = unturned(px, py)
+        return ux in x..x + w && uy in y..y + h
+    }
+
     /** The axis-aligned box around the turned object. */
     fun bounds(): InkRect {
         val c = corners()
@@ -129,6 +143,18 @@ fun textLayout(text: String, width: Float, textSize: Float, color: Int): StaticL
 /** The height a text block needs for [text] at [width] and [textSize] (world units). */
 fun textBlockHeight(text: String, width: Float, textSize: Float): Float =
     textLayout(text, width, textSize, 0).height.toFloat().coerceAtLeast(textSize)
+
+/** Where in the text of [o] the point ([x], [y]) is (world units): the character there, null beside the text. */
+fun textOffset(o: PageObject, x: Float, y: Float): Int? {
+    val (px, py) = o.unturned(x, y)
+    val layout = textLayout(o.text, o.w, o.textSize, o.color)
+    val line = layout.getLineForVertical((py - o.y).toInt())
+    val at = px - o.x
+    if (at < layout.getLineLeft(line) || at > layout.getLineRight(line)) return null
+    val end = layout.getOffsetForHorizontal(line, at)
+    // the offset is the nearest gap between characters: the character the point is on starts at it or just before it
+    return if (end > layout.getLineStart(line) && layout.getPrimaryHorizontal(end) > at) end - 1 else end
+}
 
 /** What is known of a picture's file while drawing. */
 sealed interface PictureState {

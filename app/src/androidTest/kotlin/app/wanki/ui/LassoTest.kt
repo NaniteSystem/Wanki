@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
@@ -88,13 +89,15 @@ class LassoTest {
     /** Lasso tool, then a loop around most of the canvas. */
     private fun lassoAll(layer: InkLayer) {
         rule.onNodeWithTag("tool-LASSO").performClick()
-        rule.onNodeWithTag("page-canvas").performTouchInput {
-            down(Offset(width * 0.05f, height * 0.05f))
-            moveTo(Offset(width * 0.95f, height * 0.05f))
-            moveTo(Offset(width * 0.95f, height * 0.95f))
-            moveTo(Offset(width * 0.05f, height * 0.95f))
-            moveTo(Offset(width * 0.05f, height * 0.06f))
-            up()
+        rule.withoutToolbar {
+            rule.onNodeWithTag("page-canvas").performTouchInput {
+                down(Offset(width * 0.05f, height * 0.05f))
+                moveTo(Offset(width * 0.95f, height * 0.05f))
+                moveTo(Offset(width * 0.95f, height * 0.95f))
+                moveTo(Offset(width * 0.05f, height * 0.95f))
+                moveTo(Offset(width * 0.05f, height * 0.06f))
+                up()
+            }
         }
         rule.waitUntil(5_000) { rule.runOnUiThread { layer.hasSelection } }
         rule.waitUntilAtLeastOneExists(hasTestTag("sel-more"), 5_000)
@@ -139,7 +142,7 @@ class LassoTest {
         val t2 = tiles(before)
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-paste"), 5_000)
-        rule.onNodeWithTag("menu-paste").performClick()
+        rule.onNodeWithTag("menu-paste").performScrollTo().performClick()
         rule.waitUntil(5_000) { strokes(t2.layer).size == 1 }
         // the paste is selected, with the lasso ready to move it
         assertEquals(1, rule.runOnUiThread { t2.layer.selection.size })
@@ -226,7 +229,7 @@ class LassoTest {
         val t = open(title, "стр. 1 из 1")
         rule.onNodeWithTag("menu").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("menu-template"), 5_000)
-        rule.onNodeWithTag("menu-template").performClick()
+        rule.onNodeWithTag("menu-template").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("paper-landscape"), 5_000)
         rule.onNodeWithTag("paper-landscape").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("select-offpage"), 5_000)

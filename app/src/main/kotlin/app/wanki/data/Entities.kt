@@ -187,6 +187,8 @@ data class NotebookEntity(
     val archived: Boolean = false,
     /** A [PageMode] name: how the pages of an entry are shown. */
     val pageMode: String = PageMode.FEED.name,
+    /** «Только чтение»: nothing can be written in the notebook. */
+    val readOnly: Boolean = false,
 )
 
 /** Pages of an entry one under another, or one at a time. */
@@ -231,6 +233,8 @@ data class EntryEntity(
     val autoTitle: Boolean = false,
     val deleted: Boolean = false,
     val deletedAt: Long? = null,
+    /** «Только чтение»: nothing can be written on the entry's pages. */
+    val readOnly: Boolean = false,
 )
 
 data class EntryWithCount(

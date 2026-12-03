@@ -52,6 +52,7 @@ import app.wanki.ui.common.label
 data class NotebookForm(
     val title: String, val language: String, val template: PageTemplate, val pageSize: PageSize, val landscape: Boolean, val look: NotebookLook,
     val pageMode: PageMode = PageMode.FEED,
+    val readOnly: Boolean = false,
 )
 
 /** Stores a form of an existing notebook. */
@@ -59,6 +60,7 @@ internal suspend fun Repository.saveNotebookForm(id: String, f: NotebookForm) {
     setNotebookSettings(id, f.title, f.language, f.template, f.pageSize, f.landscape)
     setNotebookLook(id, f.look)
     setPageMode(id, f.pageMode)
+    setNotebookReadOnly(id, f.readOnly)
 }
 
 /**
@@ -85,6 +87,7 @@ fun NotebookSettingsDialog(
     }
     var landscape by rememberSaveable { mutableStateOf(initial?.landscape ?: false) }
     var mode by rememberSaveable { mutableStateOf(PageMode.of(initial?.pageMode ?: PageMode.FEED.name)) }
+    var readOnly by rememberSaveable { mutableStateOf(initial?.readOnly ?: false) }
     var color by rememberSaveable { mutableStateOf(initial?.subjectColor ?: SubjectColor.entries.random()) }
     var icon by rememberSaveable { mutableStateOf(SubjectIcon.of(initial?.icon ?: "")) }
     var cover by rememberSaveable { mutableStateOf(initial?.cover) }
@@ -165,6 +168,10 @@ fun NotebookSettingsDialog(
                         FilterChip(mode == m, { mode = m }, { Text(m.label()) }, modifier = Modifier.testTag("settings-mode-${m.name}"))
                     }
                 }
+                if (initial != null) {
+                    Text("Правка", style = MaterialTheme.typography.labelLarge)
+                    FilterChip(readOnly, { readOnly = !readOnly }, { Text("Только чтение") }, modifier = Modifier.testTag("settings-read-only"))
+                }
                 Text("Язык записей (для распознавания)", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NotebookLanguages.forEach { (code, name) ->
@@ -179,7 +186,7 @@ fun NotebookSettingsDialog(
                     onSave(
                         NotebookForm(
                             title.trim().ifBlank { initial?.title ?: "Тетрадь" }, lang, template, size, landscape && size != PageSize.ENDLESS,
-                            NotebookLook(color.name, icon.name, cover, term.trim()), mode,
+                            NotebookLook(color.name, icon.name, cover, term.trim()), mode, readOnly,
                         ),
                     )
                 },

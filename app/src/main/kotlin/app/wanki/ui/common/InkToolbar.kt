@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,29 +54,31 @@ import app.wanki.input.InkLayer
 import app.wanki.input.ToolKind
 import app.wanki.input.ToolSelection
 import app.wanki.ui.theme.AppTheme
+import kotlin.math.roundToInt
 
-private val COLOR_NAMES = listOf("чёрный", "серый", "синий", "красный", "зелёный", "жёлтый", "фиолетовый", "оранжевый")
+internal val COLOR_NAMES = listOf("чёрный", "серый", "синий", "красный", "зелёный", "жёлтый", "фиолетовый", "оранжевый")
 
-private fun ToolKind.icon() = when (this) {
+internal fun ToolKind.icon() = when (this) {
     ToolKind.PEN -> R.drawable.ic_stylus
     ToolKind.MARKER -> R.drawable.ic_ink_marker
     ToolKind.HIGHLIGHTER -> R.drawable.ic_ink_highlighter
     ToolKind.ERASER -> R.drawable.ic_ink_eraser
     ToolKind.LASSO -> R.drawable.ic_lasso_select
     ToolKind.MASK -> R.drawable.ic_tape
+    ToolKind.TEXT -> R.drawable.ic_text_fields
 }
 
-private fun ToolKind.label() = when (this) {
+internal fun ToolKind.label() = when (this) {
     ToolKind.PEN -> "Перо"
     ToolKind.MARKER -> "Маркер"
     ToolKind.HIGHLIGHTER -> "Выделитель"
     ToolKind.ERASER -> "Ластик"
     ToolKind.LASSO -> "Лассо"
     ToolKind.MASK -> "Скотч"
+    ToolKind.TEXT -> "Текст"
 }
 
-private val ToolKind.hasColors get() = this == ToolKind.PEN || this == ToolKind.MARKER || this == ToolKind.HIGHLIGHTER
-private val ToolKind.hasOptions get() = hasColors || this == ToolKind.ERASER
+internal val ToolKind.hasOptions get() = hasColor || this == ToolKind.ERASER
 
 /** The undo and redo of a canvas of several pages. */
 interface UndoRedo {
@@ -86,8 +89,8 @@ interface UndoRedo {
 }
 
 /**
- * One row of icon buttons: tools, undo, redo. Tapping the selected pen / marker / highlighter opens
- * a popup with colours and sizes; the selected tool shows its colour as a dot.
+ * One row of icon buttons (handwriting blocks of notes; pages have the floating toolbar): tools, undo, redo. Tapping the
+ * selected pen / marker / highlighter opens a popup with colours and sizes; the selected tool shows its colour as a dot.
  */
 @Composable
 fun InkToolbar(
@@ -97,9 +100,7 @@ fun InkToolbar(
     eraser: EraserSettings,
     onEraser: (EraserSettings) -> Unit,
     modifier: Modifier = Modifier,
-    tools: List<ToolKind> = ToolKind.entries,
-    /** Null: the [layer]'s own. */
-    history: UndoRedo? = null,
+    tools: List<ToolKind>,
 ) {
     AppBar(modifier) {
         Row(
@@ -113,12 +114,12 @@ fun InkToolbar(
                 }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                IconButton(onClick = { if (history != null) history.undo() else layer.undo() }, enabled = history?.canUndo ?: layer.canUndo, modifier = Modifier.testTag("undo")) {
+                IconButton(onClick = { layer.undo() }, enabled = layer.canUndo, modifier = Modifier.testTag("undo")) {
                     Icon(painterResource(R.drawable.ic_undo), contentDescription = "Отменить")
                 }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                IconButton(onClick = { if (history != null) history.redo() else layer.redo() }, enabled = history?.canRedo ?: layer.canRedo, modifier = Modifier.testTag("redo")) {
+                IconButton(onClick = { layer.redo() }, enabled = layer.canRedo, modifier = Modifier.testTag("redo")) {
                     Icon(painterResource(R.drawable.ic_redo), contentDescription = "Повторить")
                 }
             }
@@ -142,13 +143,7 @@ private fun ToolButton(
             modifier = Modifier.testTag("tool-${kind.name}"),
         ) {
             Icon(painterResource(kind.icon()), contentDescription = kind.label())
-            if (selected && kind.hasColors) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(7.dp)
-                        .background(Color(tool.color), CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
-                )
-            }
+            if (selected && kind.hasColor) ToolColorDot(tool.color, Modifier.align(Alignment.BottomCenter))
         }
         if (open) {
             if (kind == ToolKind.ERASER) EraserOptions(eraser, onEraser) { open = false }
@@ -157,12 +152,35 @@ private fun ToolButton(
     }
 }
 
+/** The colour of the selected tool, on its button. */
+@Composable
+internal fun ToolColorDot(color: Int, modifier: Modifier) {
+    Box(
+        modifier.padding(bottom = 3.dp).size(7.dp)
+            .background(Color(color), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+    )
+}
+
 @Composable
 private fun ToolOptions(tool: ToolSelection, onTool: (ToolSelection) -> Unit, onDismiss: () -> Unit) {
     var custom by remember { mutableStateOf(false) }
     AppMenu(expanded = !custom, onDismissRequest = onDismiss) {
-        Column(Modifier.testTag("tool-options").padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ColorChoices(tool.color, onPick = { onTool(tool.copy(color = it)) }, onCustom = { custom = true })
+        ToolOptionsContent(tool, onTool, onCustom = { custom = true })
+    }
+    if (custom) CustomColorDialog(
+        initial = tool.color,
+        onPick = { onTool(tool.copy(color = it)); onDismiss() },
+        onDismiss = { custom = false; onDismiss() },
+    )
+}
+
+/** Colour, width and opacity of the selected tool; a tool that leaves no ink has only the colour. */
+@Composable
+internal fun ToolOptionsContent(tool: ToolSelection, onTool: (ToolSelection) -> Unit, onCustom: () -> Unit) {
+    Column(Modifier.testTag("tool-options").padding(horizontal = 8.dp).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ColorChoices(tool.color, onPick = { onTool(tool.copy(color = it)) }, onCustom = onCustom)
+        if (tool.kind.draws) {
             Row {
                 ToolSelection.SIZES.forEachIndexed { i, s ->
                     val selected = tool.size == s
@@ -181,13 +199,14 @@ private fun ToolOptions(tool: ToolSelection, onTool: (ToolSelection) -> Unit, on
                     }
                 }
             }
+            val percent = (tool.opacity * 100).roundToInt()
+            Text("Непрозрачность: $percent %", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp))
+            Slider(
+                tool.opacity, { onTool(tool.withOpacity((it * 20).roundToInt() / 20f)) }, valueRange = ToolSelection.MIN_OPACITY..1f,
+                modifier = Modifier.padding(horizontal = 8.dp).semantics { contentDescription = "Непрозрачность" }.testTag("tool-opacity"),
+            )
         }
     }
-    if (custom) CustomColorDialog(
-        initial = tool.color,
-        onPick = { onTool(tool.copy(color = it)); onDismiss() },
-        onDismiss = { custom = false; onDismiss() },
-    )
 }
 
 private fun EraserMode.label() = if (this == EraserMode.WHOLE) "Целиком" else "Частично"
@@ -201,15 +220,18 @@ private fun EraserSize.label() = when (this) {
 /** Popup of the eraser: whole or partial, and three sizes. */
 @Composable
 private fun EraserOptions(eraser: EraserSettings, onEraser: (EraserSettings) -> Unit, onDismiss: () -> Unit) {
-    AppMenu(expanded = true, onDismissRequest = onDismiss) {
-        Column(Modifier.testTag("eraser-options").padding(horizontal = 8.dp)) {
-            EraserMode.entries.forEach { m ->
-                EraserChoice("eraser-${m.name}", m.label(), eraser.mode == m, null) { onEraser(eraser.copy(mode = m)) }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            EraserSize.entries.forEach { sz ->
-                EraserChoice("eraser-size-${sz.name}", sz.label(), eraser.size == sz, sz.radiusDp) { onEraser(eraser.copy(size = sz)) }
-            }
+    AppMenu(expanded = true, onDismissRequest = onDismiss) { EraserOptionsContent(eraser, onEraser) }
+}
+
+@Composable
+internal fun EraserOptionsContent(eraser: EraserSettings, onEraser: (EraserSettings) -> Unit) {
+    Column(Modifier.testTag("eraser-options").padding(horizontal = 8.dp).width(IntrinsicSize.Max)) {
+        EraserMode.entries.forEach { m ->
+            EraserChoice("eraser-${m.name}", m.label(), eraser.mode == m, null) { onEraser(eraser.copy(mode = m)) }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        EraserSize.entries.forEach { sz ->
+            EraserChoice("eraser-size-${sz.name}", sz.label(), eraser.size == sz, sz.radiusDp) { onEraser(eraser.copy(size = sz)) }
         }
     }
 }

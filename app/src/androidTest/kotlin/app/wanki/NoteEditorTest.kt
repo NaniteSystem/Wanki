@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import app.wanki.data.NoteBlockEntity
@@ -89,7 +90,7 @@ class NoteEditorTest {
         rule.onNode(hasText(title)).performClick()
         rule.waitUntilAtLeastOneExists(hasText("текст") and hasSetTextAction(), 10_000)
         rule.onNode(hasTestTag("menu")).performClick()
-        rule.onNode(hasTestTag("menu-delete")).performClick()
+        rule.onNode(hasTestTag("menu-delete")).performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasText("Отменить"), 10_000)
         assertTrue(runBlocking { repo.textNote(note.id) }?.deleted == true)
         rule.onNode(hasText("Отменить")).performClick()

@@ -44,7 +44,7 @@ class NotebookSettingsTest {
 
     private fun openSettings() {
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-notebook-settings").performClick()
+        rule.onNodeWithTag("menu-notebook-settings").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("settings-save"), 5_000)
     }
 
@@ -64,7 +64,7 @@ class NotebookSettingsTest {
         val saved = runBlocking { repo.notebook(nb.id)!! }
         assertEquals(PageTemplate.GRID.name, saved.template)
         assertEquals(PageSize.A5.name, saved.pageSize)
-        rule.onNodeWithTag("add-page").performClick()
+        rule.headerMenu("add-page")
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
         val pages = runBlocking { repo.pages(nb.id) }
         assertEquals(PageTemplate.LINED.name, pages[0].template)
@@ -80,7 +80,7 @@ class NotebookSettingsTest {
         pick("settings-landscape")
         rule.onNodeWithTag("settings-save").performClick()
         rule.waitUntil(5_000) { runBlocking { repo.notebook(nb.id)!!.landscape } }
-        rule.onNodeWithTag("add-page").performClick()
+        rule.headerMenu("add-page")
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
         val pages = runBlocking { repo.pages(nb.id) }
         assertFalse(pages[0].landscape)
@@ -99,7 +99,7 @@ class NotebookSettingsTest {
         runBlocking { repo.saveInk(first, listOf(stroke)) }
         openNotebook(title)
         rule.onNodeWithTag("menu").performClick()
-        rule.onNodeWithTag("menu-template").performClick()
+        rule.onNodeWithTag("menu-template").performScrollTo().performClick()
         rule.onNodeWithTag("paper-landscape").performClick()
         rule.waitUntil(5_000) { runBlocking { repo.pages(nb.id).first().landscape } }
         assertEquals(1, runBlocking { repo.loadInk(first.id) }.size)
