@@ -63,7 +63,6 @@ import app.wanki.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-
 @Composable
 fun DecksScreen(
     onOpen: (String) -> Unit,

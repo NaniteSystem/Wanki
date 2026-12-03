@@ -47,7 +47,6 @@ import app.wanki.ui.common.rememberUiScope
 import app.wanki.ui.common.ui
 import app.wanki.ui.theme.AppTheme
 import app.wanki.writing.Cell
-import app.wanki.writing.ReviewColors
 import app.wanki.writing.StrokeOrderAnimation
 import app.wanki.writing.WritingPaper
 import app.wanki.writing.drawReference
