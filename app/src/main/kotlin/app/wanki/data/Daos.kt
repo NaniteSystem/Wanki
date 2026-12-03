@@ -697,6 +697,78 @@ interface StructureDao {
     suspend fun entryPlaces(): List<EntryPlace>
 }
 
+/** Bookmarks and tables of contents of notebooks. */
+@Dao
+interface PageMarkDao {
+    /** The bookmarks of a notebook's live pages in reading order. */
+    @Query(
+        """
+        SELECT b.*, p.pageIndex AS pageIndex, p.entryId AS entryId, e.title AS entryTitle, s.title AS sectionTitle
+        FROM bookmarks b JOIN pages p ON p.id = b.pageId JOIN entries e ON e.id = p.entryId JOIN sections s ON s.id = e.sectionId
+        WHERE p.notebookId = :notebookId AND p.deleted = 0 AND e.deleted = 0 AND s.deleted = 0 ORDER BY $PLACE_ORDER
+        """,
+    )
+    fun observeBookmarks(notebookId: String): Flow<List<BookmarkPlace>>
+
+    @Query("SELECT * FROM bookmarks WHERE pageId = :pageId")
+    suspend fun bookmark(pageId: String): BookmarkEntity?
+
+    @Upsert
+    suspend fun upsertBookmark(bookmark: BookmarkEntity)
+
+    @Query("DELETE FROM bookmarks WHERE pageId = :pageId")
+    suspend fun deleteBookmark(pageId: String)
+
+    @Query(
+        "SELECT o.*, p.pageIndex AS pageIndex FROM outline_items o JOIN pages p ON p.id = o.pageId " +
+            "WHERE p.entryId = :entryId AND p.deleted = 0 ORDER BY o.position, o.id",
+    )
+    fun observeOutline(entryId: String): Flow<List<OutlinePlace>>
+
+    @Query(
+        "SELECT o.*, p.pageIndex AS pageIndex FROM outline_items o JOIN pages p ON p.id = o.pageId " +
+            "WHERE p.entryId = :entryId AND p.deleted = 0 ORDER BY o.position, o.id",
+    )
+    suspend fun outline(entryId: String): List<OutlinePlace>
+
+    @Query("SELECT * FROM outline_items WHERE pageId = :pageId ORDER BY position, id")
+    suspend fun outlineOfPage(pageId: String): List<OutlineItemEntity>
+
+    @Query("SELECT * FROM outline_items WHERE id = :id")
+    suspend fun outlineItem(id: String): OutlineItemEntity?
+
+    @Upsert
+    suspend fun upsertOutline(items: List<OutlineItemEntity>)
+
+    @Query("UPDATE outline_items SET position = :position WHERE id = :id")
+    suspend fun setOutlinePosition(id: String, position: Int)
+
+    @Query("DELETE FROM outline_items WHERE id = :id")
+    suspend fun deleteOutlineItem(id: String)
+
+    @Query("DELETE FROM outline_items WHERE pageId = :pageId")
+    suspend fun deleteOutlineOfPage(pageId: String)
+
+    /** Where pages can go: every live entry, by notebook, section and entry. */
+    @Query(
+        "SELECT e.id AS entryId, e.title AS title, s.title AS sectionTitle, n.id AS notebookId, n.title AS notebookTitle, n.pageSize AS pageSize " +
+            "FROM entries e JOIN sections s ON s.id = e.sectionId JOIN notebooks n ON n.id = s.notebookId " +
+            "WHERE e.deleted = 0 AND s.deleted = 0 AND n.deleted = 0 AND n.kind = 'NOTEBOOK' " +
+            "ORDER BY n.archived, n.title COLLATE NOCASE, n.id, s.position, s.id, e.position, e.id",
+    )
+    suspend fun entryChoices(): List<EntryChoice>
+
+    @Query("UPDATE pages SET notebookId = :notebookId, entryId = :entryId, pageIndex = :index WHERE id = :id")
+    suspend fun setPagePlace(id: String, notebookId: String, entryId: String, index: Int)
+
+    /** A turned page: its other side up, its background turned along, its remembered view forgotten. */
+    @Query(
+        "UPDATE pages SET landscape = :landscape, backgroundTurn = :backgroundTurn, viewScale = NULL, viewX = NULL, viewY = NULL, " +
+            "updatedAt = :now WHERE id = :id",
+    )
+    suspend fun setPageTurn(id: String, landscape: Boolean, backgroundTurn: Int, now: Long)
+}
+
 @Dao
 interface TextNoteDao {
     @Query("SELECT * FROM text_notes WHERE deleted = 0 ORDER BY updatedAt DESC")
@@ -776,6 +848,9 @@ interface SourceRefDao {
 
     @Query("UPDATE source_refs SET detached = 1 WHERE kind = 'PAGE' AND sourceId = :pageId")
     suspend fun detachAllOfPage(pageId: String)
+
+    @Query("UPDATE source_refs SET x = :x, y = :y, w = :w, h = :h WHERE id = :id")
+    suspend fun setArea(id: String, x: Float, y: Float, w: Float, h: Float)
 
     @Query("SELECT id FROM pages WHERE notebookId = :notebookId")
     suspend fun pageIdsOf(notebookId: String): List<String>

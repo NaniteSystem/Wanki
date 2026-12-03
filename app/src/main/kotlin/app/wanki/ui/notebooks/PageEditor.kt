@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +46,7 @@ import app.wanki.AppGraph
 import app.wanki.R
 import app.wanki.ui.common.HeaderAction
 import app.wanki.ui.common.ScreenHeader
+import app.wanki.data.BookmarkEntity
 import app.wanki.data.NotebookEntity
 import app.wanki.data.PageEntity
 import app.wanki.data.PageLineEntity
@@ -462,7 +466,48 @@ class PageEditorState(
         }
 
     /** This page's editor is on screen and its ink loaded and writable: edits of its page go through its layer. */
-    val editable: Boolean get() = loaded && !readOnly && openEditors[page.id] === this
+    val editable: Boolean get() = loaded && !readOnly && !retired && openEditors[page.id] === this
+
+    /** The stored row [page] was last taken from. */
+    private var stored = page
+
+    /**
+     * The stored page changed outside this editor (its paper, orientation, entry…): what changed since the last [row] is
+     * taken over, what this editor changed itself meanwhile stays.
+     */
+    fun adopt(row: PageEntity) {
+        val old = stored
+        if (row == old || row.id != page.id) return
+        stored = row
+        var next = page
+        if (row.template != old.template) next = next.copy(template = row.template)
+        if (row.landscape != old.landscape) next = next.copy(landscape = row.landscape)
+        if (row.notebookId != old.notebookId || row.entryId != old.entryId) next = next.copy(notebookId = row.notebookId, entryId = row.entryId)
+        if (row.pageIndex != old.pageIndex) next = next.copy(pageIndex = row.pageIndex)
+        if (next == page) return
+        page = next
+        if (!infinite && viewport.bounds != bounds) viewport.bounds = bounds
+    }
+
+    /** The stored ink was rewritten under this editor: it takes no input and saves nothing any more. */
+    var retired by mutableStateOf(false)
+        private set
+
+    /** The host makes a new editor of the page (from the stored page given) in place of this one. */
+    var onReopen: (PageEntity) -> Unit = {}
+
+    /** Stores everything, then retires; an editor whose changes cannot be stored throws and stays. Main thread. */
+    internal suspend fun retire() {
+        while (loaded && !readOnly && (layer.strokesRev != savedRev || layer.objectsRev != savedObjectsRev)) {
+            saver.request()
+            saver.flush()
+            saver.error.value?.let { throw IllegalStateException("page ${page.id} not saved", it) }
+            if (saveHolds > 0) delay(16)
+        }
+        retired = true
+    }
+
+    internal fun unretire() { retired = false }
 
     companion object {
         /** The editor on screen for each page (main thread), so an undo from the snackbar edits the open page's layer. */
@@ -473,6 +518,15 @@ class PageEditorState(
 
         /** The editor on screen for [pageId], loaded or still loading. Main thread. */
         fun openEditorOf(pageId: String): PageEditorState? = openEditors[pageId]
+
+        /** The editor on screen for [pageId] once it has read its page (readable or not); null when there is none. Main thread. */
+        suspend fun awaitLoaded(pageId: String): PageEditorState? {
+            while (true) {
+                val e = openEditors[pageId] ?: return null
+                if (e.loaded) return e
+                delay(16)
+            }
+        }
 
         /**
          * The open editor of [pageId] once its ink is loaded, waiting (up to [timeoutMs]) while one is still loading,
@@ -630,7 +684,7 @@ class PageEditorState(
 
     /** The ink when [InkLayer.strokesRev] moved, then the objects when [InkLayer.objectsRev] moved. */
     private suspend fun saveIfDirty() {
-        if (!loaded || readOnly || saveHolds > 0) return
+        if (!loaded || readOnly || retired || saveHolds > 0) return
         if (layer.strokesRev != savedRev) {
             val rev = layer.strokesRev
             val encode = layer.snapshotEncoder() // the stroke list is taken here, the joining runs on IO
@@ -748,7 +802,7 @@ class PageEditorState(
     private fun joined(l: List<PageLineEntity>) = l.sortedBy { it.lineIndex }.joinToString("\n") { it.shown }
 
     suspend fun recognizeIfDirty() {
-        if (!loaded || readOnly || layer.version == recognizedVersion) return
+        if (!loaded || readOnly || retired || layer.version == recognizedVersion) return
         recognizeNow()
     }
 
@@ -774,6 +828,8 @@ class PageEditorState(
         } finally {
             recognizing = false
         }
+        // rewritten meanwhile: what was read is not on the page any more
+        if (retired) return
         // the recognised text lives in the ink row: the ink must be stored first
         if (strokes.isNotEmpty()) {
             saver.request()
@@ -846,7 +902,7 @@ class PageEditorState(
         highlight = emptyList()
     }
 
-    private suspend fun showArea(r: InkRect) {
+    suspend fun showArea(r: InkRect) {
         area = r
         onHighlightShown()
         var waited = 0
@@ -877,7 +933,7 @@ class PageEditorState(
 
     /** Stores the current zoom and pan if they changed (not an edit: the page's date stays). */
     suspend fun saveView() {
-        if (!loaded || !viewport.hasLayout) return
+        if (!loaded || retired || !viewport.hasLayout) return
         val v = Triple(viewport.scale, viewport.offsetX, viewport.offsetY)
         if (v == savedView) return
         graph.repository.setPageView(page.id, v.first, v.second, v.third)
@@ -922,10 +978,11 @@ class PageEditorState(
             return
         }
         val pdfPage = page.backgroundPage
+        val turn = page.backgroundTurn
         val box = PageBackgrounds.box(page.landscape, pageSize)
         val long = maxOf(box.width, box.height)
         snapshotFlow { backgroundSide(PageBackgrounds.sideFor(long, viewport.scale)) }.distinctUntilChanged().collectLatest { side ->
-            val b = PageBackgrounds.bitmap(graph.media, name, pdfPage, side)
+            val b = PageBackgrounds.bitmap(graph.media, name, pdfPage, side, turn)
             if (b != null) {
                 background = b
                 backgroundFailed = false
@@ -976,7 +1033,7 @@ internal fun PageEffects(state: PageEditorState, keepView: Boolean = true) {
     // usually started already when the screen made the state, so the page is read while this composes
     LaunchedEffect(state) { state.startLoad(this) }
     LaunchedEffect(state, state.loaded) { if (state.loaded) ui { state.showHighlight() } }
-    LaunchedEffect(state, state.page.backgroundMedia, state.page.backgroundPage, state.page.landscape, state.pageSize) { ui { state.followBackground() } }
+    LaunchedEffect(state, state.page.backgroundMedia, state.page.backgroundPage, state.page.backgroundTurn, state.page.landscape, state.pageSize) { ui { state.followBackground() } }
     // an endless sheet grows when a stroke or edit ends (and follows a changed paper size)
     LaunchedEffect(state.layer.version, state.layer.strokesRev, state.layer.objectsRev, state.pageSize, state.loaded) {
         if (state.loaded) state.refreshBounds()
@@ -1033,15 +1090,22 @@ fun PageEditor(
     onPageSwipe: ((Int) -> Unit)? = null,
     /** «На другую страницу…» for the lasso selection (notebooks only). */
     onMoveSelection: (() -> Unit)? = null,
+    /** «В оглавление» for the lasso selection (notebooks only). */
+    onOutlineSelection: (() -> Unit)? = null,
+    panel: SidePanel? = null,
+    bookmark: BookmarkEntity? = null,
 ) {
     PageEffects(state)
-    PageChrome(state, listOf(state.saver), title, onBack, modifier, subtitle, primary, menu, pageBar, onMoveSelection) {
+    PageChrome(
+        state, listOf(state.saver), title, onBack, modifier, subtitle, primary, menu, pageBar, onMoveSelection,
+        onOutlineSelection = onOutlineSelection, panel = panel, bookmark = bookmark,
+    ) {
         val paint = AppTheme.tokens.page
         InkSurface(
             layer = state.layer,
             tool = state.tool,
             viewport = state.viewport,
-            enabled = state.loaded,
+            enabled = state.loaded && !state.retired,
             readOnly = state.readOnly,
             gestures = true,
             eraser = state.eraser,
@@ -1060,6 +1124,7 @@ fun PageEditor(
                 }
             },
         )
+        PageBookmark(state, bookmark)
         HighlightBoxes(state)
         SourceAreaOutline(state)
         if (state.backgroundFailed) BackgroundFailed(Modifier.align(Alignment.TopStart))
@@ -1098,6 +1163,11 @@ internal fun PageChrome(
     pageBar: @Composable () -> Unit = {},
     onMoveSelection: (() -> Unit)? = null,
     history: UndoRedo? = null,
+    onOutlineSelection: (() -> Unit)? = null,
+    /** The notebook's side panel: over the page or beside it. */
+    panel: SidePanel? = null,
+    /** The bookmark of the page being read: shown in the header. */
+    bookmark: BookmarkEntity? = null,
     canvas: @Composable BoxScope.() -> Unit,
 ) {
     val context = LocalContext.current
@@ -1113,6 +1183,8 @@ internal fun PageChrome(
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 600.dp
         val sheetMax = maxHeight / 2
+        val canDock = maxWidth >= PANEL_DOCK_MIN
+        val panelButton = panel?.let { HeaderAction(R.drawable.ic_side_panel, "Панель тетради", "side-panel-button") { it.state.toggle(canDock) } }
         Column(Modifier.fillMaxSize()) {
             val paste = if (state.pastable() != null && state.loaded && !state.readOnly) {
                 listOf(HeaderAction(R.drawable.ic_content_paste, "Вставить", "menu-paste") { state.paste() })
@@ -1126,7 +1198,16 @@ internal fun PageChrome(
                 HeaderAction(R.drawable.ic_tape, "Закрыть всё", "menu-masks-close") { state.openAllMasks(false) },
             ) + (if (!state.readOnly) listOf(HeaderAction(R.drawable.ic_tape, "Карточки из скотча", "menu-mask-cards") { maskCards = true }) else emptyList())
             else emptyList()
-            ScreenHeader(title, onBack = back, subtitle = subtitle, subtitleMaxLines = 1, primary = primary, menu = paste + inserts + masks + menu)
+            ScreenHeader(
+                title, onBack = back, subtitle = subtitle, subtitleMaxLines = 1, primary = primary, menu = paste + inserts + masks + menu,
+                leading = panelButton.takeIf { wide }, maxPrimary = if (wide) 3 else 2,
+                subtitleEnd = {
+                    if (bookmark != null) Icon(
+                        painterResource(R.drawable.ic_bookmark_filled), contentDescription = "Закладка: ${bookmark.title.ifBlank { "без названия" }}",
+                        tint = bookmark.fill, modifier = Modifier.size(16.dp).testTag("header-bookmark"),
+                    )
+                },
+            )
             InkToolbar(
                 state.tool, state::selectTool, state.layer, state.eraser, state::selectEraser, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 tools = if (state.objectsAllowed) ToolKind.entries else ToolKind.entries - ToolKind.MASK,
@@ -1138,6 +1219,7 @@ internal fun PageChrome(
                     onMoveToPage = onMoveSelection,
                     onEditText = if (state.objectsAllowed) ({ id -> insert.editing = id }) else null,
                     cardSource = state.cardSource(),
+                    onOutline = onOutlineSelection,
                 )
             }
             if (state.readOnly) {
@@ -1150,15 +1232,26 @@ internal fun PageChrome(
                     )
                 }
             }
-            Row(Modifier.weight(1f).fillMaxWidth()) {
-                Box(Modifier.weight(1f).fillMaxSize()) { canvas() }
-                if (state.showText && wide) {
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, border = AppTheme.tokens.border, modifier = Modifier.width(280.dp).fillMaxSize()) {
-                        androidx.compose.runtime.key(state) { RecognizedLinesPanel(state, onTranslate = { translateAll = true }) }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Row(Modifier.fillMaxSize()) {
+                    if (panel != null && panel.state.docked(canDock)) PanelDocked(panel)
+                    Box(Modifier.weight(1f).fillMaxSize().panelEdgeSwipe(panel != null && !panel.state.isOpen(canDock)) { panel?.state?.open(canDock) }) { canvas() }
+                    if (state.showText && wide) {
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, border = AppTheme.tokens.border, modifier = Modifier.width(280.dp).fillMaxSize()) {
+                            androidx.compose.runtime.key(state) { RecognizedLinesPanel(state, onTranslate = { translateAll = true }) }
+                        }
                     }
                 }
+                if (panel != null) PanelOverlay(panel, canDock)
             }
-            pageBar()
+            if (panelButton == null || wide) pageBar()
+            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                // a phone's header has no room for it
+                IconButton(onClick = panelButton.onClick, modifier = Modifier.testTag(panelButton.tag!!)) {
+                    Icon(painterResource(panelButton.icon), contentDescription = panelButton.label)
+                }
+                Box(Modifier.weight(1f).padding(end = 48.dp)) { pageBar() }
+            }
         }
         SaveErrorSnackbar(savers, Modifier.align(Alignment.BottomCenter))
         ErrorSnackbar(state.viewError, "Не удалось сохранить вид страницы", onRetry = state::retryViewSave, modifier = Modifier.align(Alignment.BottomCenter))

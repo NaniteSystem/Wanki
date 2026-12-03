@@ -115,6 +115,7 @@ class FeedState(
         if (this.notebook != notebook) this.notebook = notebook
         if (this.pages != pages) this.pages = pages
         for (p in loaded.values) if (p.state.notebook != notebook) p.state.notebook = notebook
+        for (row in pages) loaded[row.id]?.state?.adopt(row)
         if (lastUsed != null && pages.none { it.id == lastUsed }) lastUsed = null
         viewport.setSheets(sheets())
     }
@@ -139,8 +140,19 @@ class FeedState(
         bottoms[id]?.let(state::expectBottom)
         state.layer.onEdit = { history.edited(id) }
         state.layer.onWritten = { onWritten(state, it) }
+        state.onReopen = { row -> reopen(state, row) }
         loaded[id] = FeedPage(state, InkTiles(state.layer, scope, pool))
         state.startLoad(scope)
+    }
+
+    /** The stored page [row] was rewritten under [old]: a new editor takes its place (its undo steps are gone). */
+    private fun reopen(old: PageEditorState, row: PageEntity) {
+        val p = loaded[row.id]?.takeIf { it.state === old } ?: return
+        loaded.remove(row.id)
+        p.tiles.dispose()
+        history.forget(row.id)
+        load(row)
+        viewport.setSheets(sheets())
     }
 
     private fun unload(id: String) {
@@ -240,7 +252,7 @@ class FeedState(
     private val beside = InkTarget(null, null, nav, writable = false)
 
     private fun target(p: FeedPage) = InkTarget(
-        p.state.page.id, p.state.layer, p.state.viewport, p.state.loaded && !p.state.readOnly, p.state::onMask, p.state.bounds,
+        p.state.page.id, p.state.layer, p.state.viewport, p.state.loaded && !p.state.readOnly && !p.state.retired, p.state::onMask, p.state.bounds,
     )
 
     /** Writing, erasing or selecting starts on a page: a selection on another one is over. */

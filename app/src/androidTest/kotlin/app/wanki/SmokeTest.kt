@@ -549,8 +549,9 @@ class SmokeTest {
         rule.waitUntil(10_000) { runBlocking { repo.pages(nb).map { it.id } } == listOf(p2, p1) }
         shot("23b-page-moved")
         rule.onNode(hasTestTag("page-thumb-0")).performTouchInput { longClick() }
-        rule.waitUntilAtLeastOneExists(hasTestTag("item-delete"), 5_000)
-        rule.onNode(hasTestTag("item-delete")).performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("pages-delete"), 5_000)
+        shot("23e-pages-chosen")
+        rule.onNode(hasTestTag("pages-delete")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("Отменить"), 10_000)
         assertEquals(listOf(p1), runBlocking { repo.pages(nb).map { it.id } })
         shot("23c-page-deleted")

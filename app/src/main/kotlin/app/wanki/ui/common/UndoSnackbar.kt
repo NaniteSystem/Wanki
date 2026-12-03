@@ -47,9 +47,9 @@ class Undo(
 
     /**
      * Something was moved (e.g. strokes to another page): [message] with «Отменить», which runs [onUndo] on the main
-     * thread; a failure of it is shown.
+     * thread; a failure of it is shown as [failure].
      */
-    fun moved(message: String, onUndo: suspend () -> Unit) {
+    fun moved(message: String, failure: String = "Не удалось отменить перенос", onUndo: suspend () -> Unit) {
         scope.launch {
             host.currentSnackbarData?.dismiss()
             val result = host.showSnackbar(message, actionLabel = "Отменить", duration = SnackbarDuration.Long)
@@ -59,8 +59,8 @@ class Undo(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("Wanki", "undo of a move failed", e)
-                say("Не удалось отменить перенос")
+                android.util.Log.e("Wanki", "undo failed", e)
+                say(failure)
             }
         }
     }

@@ -87,6 +87,15 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
   entry (`Repository.openingPages`); edits call `touchOwners`. `autoTitle` entries follow the first recognised line
   (`followFirstLine`); a user's rename clears the flag. Lesson names and numbers are in `LessonTitles`.
   Cover photos are `page-*` media; `SubjectColor` fills (`ui/theme/SubjectColors.kt`) are the same in every style.
+- Whole pages are worked on through `NotebookPages` (`repository.notebookPages`): each operation (insert, duplicate, trash, reorder, paper,
+  turn, move/copy to another entry) is one transaction and returns a `PageUndo`; the screens call it through `PageActions`, which stores
+  open editors first and shows «Отменить» through `LocalUndo`. Pages keep their ids when they move, so card sources, bookmarks and
+  outline items go along; copies get new object ids and no cards. A turn rewrites ink, objects, lines, outline and card areas exactly
+  (`PageTurn`) and `pages.backgroundTurn`; open editors retire and are made again (`PageEditorState.retire`/`onReopen`).
+- Bookmarks (`bookmarks`, one per page, for the whole notebook) and the table of contents (`outline_items`, per entry: page + optional
+  area, level 1–3, pure logic in `Outline`) are DB v14. The side panel (`SidePanel`, pinned beside the page from 720 dp) shows
+  thumbnails (`PagesPane`, the same as in the page grid), outline and bookmarks. PDF exports carry the outline as PDF bookmarks
+  (`PdfOutline`, an incremental update of the file `PdfDocument` wrote; a file it does not understand is left without them).
 - Cards remember their source in `source_refs` (П4a wires `PAGE`): one-off cards (from a selection) are free copies,
   the ref only navigates; linked cards (from tape) are owned by the page — read-only fields, mask deleted or page purged →
   card suspended + ref `detached` (undo un-suspends only what the detach suspended), masks moved/copied repoint or get

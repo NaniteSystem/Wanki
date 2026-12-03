@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -55,7 +56,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,7 +67,10 @@ import app.wanki.data.NotebookKind
 import app.wanki.data.PageEntity
 import app.wanki.data.PageSearchHit
 import app.wanki.search.SearchMatch
+import app.wanki.data.PageOrder
+import app.wanki.data.PageSize
 import app.wanki.data.PageTemplate
+import app.wanki.data.area
 import app.wanki.R
 import androidx.compose.ui.text.style.TextOverflow
 import app.wanki.data.ListOrder
@@ -88,6 +94,8 @@ import app.wanki.ui.common.ScreenHeader
 import app.wanki.ui.common.label
 import app.wanki.ui.common.languageName
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.util.Log
@@ -101,6 +109,7 @@ import app.wanki.importer.ImportResult
 import app.wanki.importer.PageImporter
 import app.wanki.importer.message
 import app.wanki.ui.common.AppCard
+import app.wanki.ui.common.readSelection
 import kotlinx.coroutines.launch
 
 /** The shelf: notebooks as covers, filtered by semester; «Начать пару» on each. */
@@ -315,6 +324,8 @@ fun NotebookScreen(
     /** A card's source area `"x,y,w,h"`, outlined on the opening page. */
     area: String? = null,
     onOpenCard: (cardId: String) -> Unit = {},
+    /** A page of another entry of the notebook (a bookmark). */
+    onOpenPage: (pageId: String) -> Unit = {},
 ) {
     val graph = LocalContext.current.graph
     app.wanki.input.OpenTrace.mark("NotebookScreen composing")
@@ -341,6 +352,8 @@ fun NotebookScreen(
     LaunchedEffect(opening) { if (opening?.pages?.isEmpty() == true) onBack() }
     val pages = flowPages ?: opening?.pages ?: emptyList()
     var index by rememberSaveable(notebookId) { mutableStateOf<Int?>(null) }
+    // the page at [index]: pages put in before it, or moved, do not turn the page being read
+    var shownId by rememberSaveable(notebookId) { mutableStateOf<String?>(null) }
     // a page that was just added: the current page stays on screen until it arrives through the flow
     val adder = remember(notebookId) { PageAdder(scope) }
     val addError by adder.error.collectAsState()
@@ -351,8 +364,9 @@ fun NotebookScreen(
     val initialIndex = if (pages.isEmpty()) null else initialPageId?.let { id -> pages.indexOfFirst { it.id == id }.takeIf { it >= 0 } } ?: 0
     androidx.compose.runtime.SideEffect { if (index == null && initialIndex != null) index = initialIndex }
     val nb = notebook ?: return
-    val i = index ?: initialIndex ?: return
+    val i = PageOrder.keep(pages.map { it.id }, shownId, index ?: initialIndex ?: return)
     val pageUi = rememberPageUi()
+    val panelState = rememberSidePanel(graph.settings)
     val density = LocalDensity.current
     val areaOf = { id: String ->
         area.takeIf { id == initialPageId }?.split(',')?.mapNotNull { it.toFloatOrNull() }
@@ -372,20 +386,28 @@ fun NotebookScreen(
         feed.sheets() // a sheet that changed its size lays the feed out again
         androidx.compose.runtime.SideEffect { feed.update(nb, pages) }
     }
-    val shownIndex = feed?.viewport?.current?.takeIf { it in pages.indices } ?: i
+    val shownIndex = feed?.viewport?.current?.takeIf { it in pages.indices } ?: i.coerceIn(pages.indices)
     val page = pages.getOrNull(shownIndex) ?: return
     // kept for recreation and for the other way of showing the pages
-    androidx.compose.runtime.SideEffect { if (feed != null && feed.viewport.hasLayout) index = shownIndex }
-    val state = feed?.active?.state ?: remember(page.id) {
+    androidx.compose.runtime.SideEffect {
+        if (feed == null || feed.viewport.hasLayout) { index = shownIndex; shownId = page.id }
+    }
+    // a page whose stored ink was rewritten under its editor gets a new one, from this row
+    var reopened by remember { mutableStateOf<PageEntity?>(null) }
+    val state = feed?.active?.state ?: remember(page.id, reopened?.takeIf { it.id == page.id }) {
         app.wanki.input.OpenTrace.mark("editor state created")
         PageEditorState(
-            graph, nb, page, infinite = false, ui = pageUi, preload = preload, highlightQuery = highlight.takeIf { page.id == initialPageId },
-            onHighlightShown = onHighlightShown, sourceArea = areaOf(page.id),
-        ).also { it.startLoad(scope) }
+            graph, nb, reopened?.takeIf { it.id == page.id && it.updatedAt > page.updatedAt } ?: page, infinite = false, ui = pageUi, preload = preload,
+            highlightQuery = highlight.takeIf { page.id == initialPageId && reopened == null },
+            onHighlightShown = onHighlightShown, sourceArea = areaOf(page.id).takeIf { reopened == null },
+        ).also { s ->
+            s.onReopen = { row -> reopened = row }
+            s.startLoad(scope)
+        }
     }
     fun goTo(target: Int) {
         val to = target.coerceIn(0, pages.lastIndex)
-        if (feed != null) feed.scrollTo(pages[to].id) else index = to
+        if (feed != null) feed.scrollTo(pages[to].id) else { index = to; shownId = pages[to].id }
     }
     LaunchedEffect(pages, adder.pendingIndex) {
         adder.arrived(pages.size)?.let(::goTo)
@@ -414,10 +436,66 @@ fun NotebookScreen(
             feed.scrub.onJump = { from -> jumpFrom(from, feed.viewport.current) }
         } else {
             state.notebook = nb
+            state.adopt(page)
             state.layer.onWritten = { onWritten(state, it) }
         }
     }
     var moving by remember { mutableStateOf(false) }
+    var bookmarking by rememberSaveable { mutableStateOf<String?>(null) }
+    var outlining by remember { mutableStateOf<OutlineDraft?>(null) }
+    val bookmarks by remember(notebookId) { graph.repository.notebookPages.observeBookmarks(notebookId) }.collectAsState(emptyList())
+    val bookmarkOf = remember(bookmarks) { bookmarks.associate { it.bookmark.pageId to it.bookmark } }
+    val outline by remember(entryId) { entryId?.let { graph.repository.notebookPages.observeOutline(it) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val pageActions = remember(undo) { PageActions(graph, undo) }
+    // an outline item's area, shown once its page is open
+    var place by remember { mutableStateOf<Pair<String, InkRect>?>(null) }
+    val editorOnScreen by rememberUpdatedState(state)
+    LaunchedEffect(place) {
+        val (id, r) = place ?: return@LaunchedEffect
+        val editor = snapshotFlow { if (feed != null) feed.loaded[id]?.state else editorOnScreen.takeIf { it.page.id == id } }.filterNotNull().first()
+        snapshotFlow { editor.loaded }.first { it }
+        ui { editor.showArea(r) }
+        if (place?.first == id && place?.second == r) place = null
+    }
+    fun addPageToOutline() {
+        // the first line of the page as recognised
+        outlining = OutlineDraft(page.id, null) { graph.repository.pageLines(page.id).minByOrNull { it.lineIndex }?.shown }
+    }
+    fun addSelectionToOutline() {
+        val area = state.layer.selectionBounds() ?: return
+        outlining = OutlineDraft(state.page.id, area) { readSelection(graph, state.layer, nb.language)?.text }
+    }
+    fun show(id: String, area: InkRect? = null) {
+        val to = pages.indexOfFirst { it.id == id }
+        if (to < 0) return
+        panelState.picked()
+        jumpFrom(page.id, to)
+        goTo(to)
+        place = area?.let { id to it }
+    }
+    val panel = SidePanel(panelState) { tab ->
+        when (tab) {
+            PanelTab.PAGES -> if (entryId != null) {
+                val grid = rememberLazyGridState(initialFirstVisibleItemIndex = shownIndex)
+                PagesPane(
+                    entryId, pages, runCatching { PageSize.valueOf(nb.pageSize) }.getOrDefault(PageSize.A4), pageActions, onOpen = { show(it) },
+                    currentId = page.id, bookmarks = bookmarkOf, onBookmark = { bookmarking = it }, cell = 104.dp, gridTag = "panel-pages",
+                    gridState = grid, settleMs = 1500,
+                )
+                LaunchedEffect(page.id) {
+                    if (grid.layoutInfo.visibleItemsInfo.none { it.key == page.id }) grid.animateScrollToItem(shownIndex)
+                }
+            }
+            PanelTab.OUTLINE -> if (entryId != null) OutlineTab(
+                entryId, outline, page.id, onOpen = { o -> show(o.item.pageId, o.item.area()) }, onAdd = ::addPageToOutline,
+            )
+            PanelTab.BOOKMARKS -> BookmarksTab(
+                bookmarks, page.id,
+                onOpen = { b -> if (b.entryId == entryId) show(b.bookmark.pageId) else { panelState.picked(); onOpenPage(b.bookmark.pageId) } },
+                onEdit = { bookmarking = it },
+            )
+        }
+    }
     var showCards by remember { mutableStateOf(false) }
     val cardsHere by remember(page.id) { graph.repository.observeCardsFrom(SourceKind.PAGE, page.id) }.collectAsState(emptyList())
     var renaming by remember { mutableStateOf(false) }
@@ -457,6 +535,11 @@ fun NotebookScreen(
         val primary = listOf(
             HeaderAction(R.drawable.ic_grid_view, "Все страницы", "pages-grid") { onGrid(page.id) },
             HeaderAction(R.drawable.ic_add, "Добавить страницу", "add-page", enabled = adder.pendingIndex == null) { addPage() },
+            bookmarkOf[page.id].let { b ->
+                HeaderAction(if (b == null) R.drawable.ic_bookmark else R.drawable.ic_bookmark_filled, if (b == null) "Добавить закладку" else "Закладка…", "bookmark") {
+                    bookmarking = page.id
+                }
+            },
             state.textAction(),
         )
         val otherMode = if (mode == PageMode.FEED) PageMode.SINGLE else PageMode.FEED
@@ -469,6 +552,8 @@ fun NotebookScreen(
                 }
             },
             HeaderAction(R.drawable.ic_settings, "Настройки тетради", "menu-notebook-settings") { showSettings = true },
+            HeaderAction(R.drawable.ic_toc, "В оглавление", "menu-outline") { addPageToOutline() },
+            HeaderAction(R.drawable.ic_rotate_right, "Повернуть страницу", "menu-turn", enabled = !state.endless) { pageActions.turn(setOf(state.page.id)) },
             state.paperAction(), state.fitAction(),
             HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт в PDF", "menu-export-pdf") { exporting = true },
         ) + listOfNotNull(cardsHere.takeIf { it.isNotEmpty() }?.let {
@@ -487,13 +572,13 @@ fun NotebookScreen(
         }
         if (feed != null) PageChrome(
             state, feed.savers, title, onBack, Modifier.fillMaxSize(), subtitle, primary, menu, pageBar,
-            onMoveSelection = { moving = true }, history = feed,
-        ) { FeedCanvas(feed, Modifier.fillMaxSize().testTag("page-canvas")) }
+            onMoveSelection = { moving = true }, history = feed, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id],
+        ) { FeedCanvas(feed, Modifier.fillMaxSize().testTag("page-canvas"), bookmarkOf) }
         else PageEditor(
             state, title, onBack, Modifier.fillMaxSize(), subtitle, primary, menu, pageBar,
             // a fling past the last (or before the first) page does nothing
             onPageSwipe = { dir -> goTo(shownIndex + dir) },
-            onMoveSelection = { moving = true },
+            onMoveSelection = { moving = true }, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id],
         )
         val back = returnTo?.let { id -> pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 && it != shownIndex }
         if (back != null) ElevatedAssistChip(
@@ -508,6 +593,8 @@ fun NotebookScreen(
             beforeExport = { if (feed != null) feed.saveAll() else { state.saver.request(); state.saver.flush() } },
             onDismiss = { exporting = false },
         )
+        bookmarking?.let { BookmarkDialog(it, onDismiss = { bookmarking = null }) }
+        outlining?.let { OutlineItemDialog(it, onDismiss = { outlining = null }) }
         if (showCards) CardsFromHereSheet(cardsHere, onOpen = { showCards = false; onOpenCard(it) }, onDismiss = { showCards = false })
         if (importing) ProgressDialog("Добавляю страницы…", "import-progress")
         if (moving) MoveToPageDialog(pages, state.page.id, onPick = { target ->

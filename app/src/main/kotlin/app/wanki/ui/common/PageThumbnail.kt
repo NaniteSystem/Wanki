@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.collectAsState
@@ -64,21 +65,32 @@ private val PagePaint.cacheKey get() = "/${hashCode()}"
 /**
  * A page as a small picture: paper, template, background, objects and strokes scaled into the box (aspect 1000:1414, landscape
  * 1414:1000). An [PageSize.ENDLESS] page shows its top 1000 × 1414. Plain paper shows while it renders; the bitmap is
- * cached by page id, paper and `updatedAt`.
+ * cached by page id, paper and `updatedAt`. A page that changed keeps its old picture until the new one is drawn;
+ * [settleMs]: not before it has stayed unchanged that long (a page being written on).
  */
 @Composable
-fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: PageSize = PageSize.A4) {
+fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: PageSize = PageSize.A4, settleMs: Long = 0) {
     val graph = LocalContext.current.graph
     val paint = AppTheme.tokens.page
     val key = page.id + (if (pageSize == PageSize.ENDLESS) "/e" else if (page.landscape) "/l" else "") + paint.cacheKey
-    var bitmap by remember(key, page.updatedAt) { mutableStateOf(cache.get(key, page.updatedAt)) }
+    var bitmap by remember(key) { mutableStateOf(cache.get(key, page.updatedAt)) }
+    // whose picture it is; an older one stays until the page is drawn again
+    var drawn by remember(key) { mutableStateOf(page.updatedAt.takeIf { bitmap != null }) }
     LaunchedEffect(key, page.updatedAt) {
-        if (bitmap != null) return@LaunchedEffect
+        if (drawn == page.updatedAt) return@LaunchedEffect
         // a broken page keeps plain paper: one card must not take the list down
         try {
+            val cached = cache.get(key, page.updatedAt)
+            if (cached != null) {
+                bitmap = cached
+                drawn = page.updatedAt
+                return@LaunchedEffect
+            }
+            if (bitmap != null && settleMs > 0) delay(settleMs)
             val rendered = renderPage(graph, page, pageSize, paint = paint)
             cache.put(key, page.updatedAt, rendered)
             bitmap = rendered
+            drawn = page.updatedAt
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -101,7 +113,7 @@ internal suspend fun renderPage(
     val repository = graph.repository
     val strokes = repository.loadInk(page.id)
     val objects = repository.pageObjects(page.id).mapNotNull { it.toModelOrNull() }.sortedWith(PageObject.ORDER)
-    val background = page.backgroundMedia?.let { PageBackgrounds.render(graph.media, it, page.backgroundPage, longSide) }
+    val background = page.backgroundMedia?.let { PageBackgrounds.render(graph.media, it, page.backgroundPage, longSide, page.backgroundTurn) }
     val pictures = objects.mapNotNull { o -> o.media?.takeIf { o.kind == PageObjectKind.IMAGE } }.distinct()
         .associateWith { runCatching { graph.media.bitmap(it, THUMB_PICTURE_SIDE) }.getOrNull() }
     try {

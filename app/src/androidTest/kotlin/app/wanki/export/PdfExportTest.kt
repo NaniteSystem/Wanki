@@ -16,6 +16,7 @@ import app.wanki.data.WankiDatabase
 import app.wanki.ink.BrushKind
 import app.wanki.ink.InkBrush
 import app.wanki.ink.InkPoint
+import app.wanki.ink.InkRect
 import app.wanki.ink.InkStroke
 import app.wanki.ink.InkTool
 import app.wanki.media.MediaStore
@@ -124,6 +125,29 @@ class PdfExportTest {
             assertEquals(2, r.pageCount)
             r.openPage(1).use { p -> assertEquals(595 to 842, p.width to p.height) }
         }
+    }
+
+    /** The tables of contents become the PDF's bookmarks, and the file still opens. */
+    @Test
+    fun outlineOfTheEntry() = runBlocking {
+        val nb = notebook()
+        val second = repo.addPage(nb)
+        val first = repo.pages(nb.id).first()
+        repo.saveInk(first, listOf(line(100f, 500f, 300f)))
+        val before = export(nb)
+        assertFalse(String(before.readBytes(), Charsets.ISO_8859_1).contains("/Outlines"))
+        repo.notebookPages.addOutlineItem(first.id, "Предел", 1, InkRect(100f, 280f, 500f, 320f))
+        repo.notebookPages.addOutlineItem(second.id, "Ряды", 2, null)
+        val file = export(nb)
+        assertEquals(2, render(file) { it.pageCount })
+        val text = String(file.readBytes(), Charsets.ISO_8859_1)
+        assertTrue(text.contains("/Type /Outlines"))
+        for (title in listOf("Предел", "Ряды")) {
+            assertTrue(title, text.contains(title.toByteArray(Charsets.UTF_16BE).joinToString("", "/Title <FEFF", ">") { "%02X".format(it) }))
+        }
+        // the items of pages that are not exported stay out
+        val only = String(exporter.export(nb, listOf(second)).also { files += it }.readBytes(), Charsets.ISO_8859_1)
+        assertTrue(Regex("/Type /Outlines[^>]*/Count 1>>").containsMatchIn(only))
     }
 
     @Test
