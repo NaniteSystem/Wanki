@@ -48,6 +48,72 @@ class FeedViewportTest {
         assertTrue(4 in off.visible)
     }
 
+    /** An endless page before its ink is read, and as it really is. */
+    private val short = listOf(FeedSheet("e", 1000f, 1414f))
+    private val tall = listOf(FeedSheet("e", 1000f, 14140f))
+
+    @Test
+    fun aViewDeepDownAnEndlessPageComesBackOnceThePageIsRead() {
+        val f = FeedViewport(16f).apply { setSheets(short); startAt("e", 1.5f, -100f, -15000f); onScreenSize(1000f, 1600f) }
+        val p = FeedPageViewport(f, "e")
+        assertTrue(p.offsetY > -15000f, "clamped to the sheet known so far")
+        // a resize and a tap meanwhile are not the reader's scroll
+        f.onScreenSize(1000f, 1500f)
+        p.transform(0f, 0f, 1f, 0f, 0f)
+        f.setSheets(tall)
+        f.settle()
+        near(1.5f, p.scale)
+        near(-100f, p.offsetX)
+        near(-15000f, p.offsetY)
+        assertFalse(f.moved, "nothing to store: it is the stored view")
+        // the same when the page is read before the screen is measured
+        val late = FeedViewport(16f).apply { setSheets(short); startAt("e", 1.5f, -100f, -15000f); setSheets(tall); settle(); onScreenSize(1000f, 1600f) }
+        near(-15000f, FeedPageViewport(late, "e").offsetY)
+        // or among other pages, the next one being on screen meanwhile
+        val next = FeedSheet("n", 1000f, 1414f)
+        val two = FeedViewport(16f).apply { setSheets(short + next); startAt("e", 1f, 0f, -9000f); onScreenSize(1000f, 1600f) }
+        assertEquals(0, two.current)
+        two.setSheets(tall + next)
+        two.settle()
+        near(-9000f, FeedPageViewport(two, "e").offsetY)
+        assertEquals(0, two.current)
+    }
+
+    @Test
+    fun theStoredViewIsBroughtBackOnlyUntilThePageIsReadOrTheReaderMoves() {
+        val open = { FeedViewport(16f).apply { setSheets(short); startAt("e", 1f, 0f, -9000f); onScreenSize(1000f, 1600f) } }
+        val read = open().apply { setSheets(tall); settle(); transform(0f, 500f, 1f, 0f, 0f) }
+        assertTrue(read.moved)
+        read.setSheets(listOf(FeedSheet("e", 1000f, 20000f)))
+        near(-8500f, FeedPageViewport(read, "e").offsetY)
+        // scrolled before it was read: the reader's place stays
+        val scrolled = open().apply { transform(0f, 200f, 1f, 0f, 0f) }
+        val y = FeedPageViewport(scrolled, "e").offsetY
+        scrolled.setSheets(tall)
+        scrolled.settle()
+        near(y, FeedPageViewport(scrolled, "e").offsetY)
+        assertTrue(scrolled.moved)
+        // read before the screen was measured: a turned screen keeps its fit
+        val turned = FeedViewport(16f).apply { setSheets(tall); startAt("e", 1f, 0f, -3000f); settle(); onScreenSize(1000f, 1600f); onScreenSize(1600f, 1000f) }
+        near(1.6f, turned.scale)
+        near(-4800f, FeedPageViewport(turned, "e").offsetY)
+    }
+
+    @Test
+    fun onlyTheReadersOwnMoveIsWorthStoring() {
+        val f = feed(at = "p4")
+        assertFalse(f.moved)
+        f.onScreenSize(1000f, 700f)
+        f.onScreenSize(1000f, 1600f)
+        assertFalse(f.moved, "a keyboard")
+        f.setSheets(sheets(12))
+        assertFalse(f.moved)
+        for (move in listOf<FeedViewport.() -> Unit>(
+            { transform(0f, -10f, 1f, 0f, 0f) }, { scrollBy(0f, -10f) }, { scrollTo("p5") }, { scrollToFraction(0.1f) }, { fitWidth("p4") },
+            { centerOn("p4", InkRect(0f, 0f, 10f, 10f)) }, { restore("p4", 1f, 0f, 0f) },
+        )) assertTrue(feed(at = "p4").apply(move).moved)
+    }
+
     @Test
     fun onePageMapsScreenToItsOwnUnits() {
         val f = feed(at = "p3")
@@ -151,6 +217,104 @@ class FeedViewportTest {
         f.onScreenSize(1600f, 500f)
         near(1.6f, f.scale)
         near(y, FeedPageViewport(f, "p4").offsetY)
+    }
+
+    @Test
+    fun aKeyboardDoesNotTurnThePage() {
+        val f = feed()
+        // page 1 takes the lower 60 %: the one being read
+        f.transform(0f, -(1430f - 640f + 16f), 1f, 0f, 0f)
+        assertEquals(1, f.current)
+        near(640f, FeedPageViewport(f, "p1").offsetY)
+        // a keyboard slides in over it, step by step
+        for (h in 1500 downTo 600 step 100) {
+            f.onScreenSize(1000f, h.toFloat())
+            assertEquals(1, f.current, "height $h")
+            assertEquals("p1", f.held)
+            assertTrue(FeedPageViewport(f, "p1").visiblePaper().height >= 600 * 0.25f - 0.01f)
+        }
+        // and out again
+        for (h in 700..1600 step 100) {
+            f.onScreenSize(1000f, h.toFloat())
+            assertEquals(1, f.current, "height $h")
+        }
+        // a page whose top is in view does not move
+        val top = feed(at = "p4")
+        top.onScreenSize(1000f, 500f)
+        near(16f, FeedPageViewport(top, "p4").offsetY)
+        // the reader's scroll decides again
+        f.transform(0f, 1500f, 1f, 0f, 0f)
+        assertEquals(0, f.current)
+        assertEquals(null, f.held)
+    }
+
+    @Test
+    fun theLastPageStaysUnderAKeyboardToo() {
+        val f = feed(n = 3, height = 500f)
+        f.scrollTo("p2")
+        for (h in listOf(900f, 450f, 300f, 450f, 1600f)) {
+            f.onScreenSize(1000f, h)
+            assertEquals(2, f.current, "height $h")
+            assertTrue(2 in f.visible)
+        }
+    }
+
+    @Test
+    fun thePageWorkedOnStaysOnScreenThroughANewSize() {
+        val f = feed()
+        // page 1 was written on and shows 200 px at the bottom, page 0 is the one being read
+        f.working = { f.held ?: "p1" }
+        f.transform(0f, -(1430f - 1400f + 16f), 1f, 0f, 0f)
+        assertEquals(0, f.current)
+        for (h in 1500 downTo 700 step 100) {
+            f.onScreenSize(1000f, h.toFloat())
+            assertEquals("p1", f.held)
+            assertTrue(1 in f.visible, "height $h")
+            assertEquals(0, f.current)
+        }
+        // turned: both still there, the place scaled
+        f.onScreenSize(1600f, 1000f)
+        assertTrue(1 in f.visible)
+        f.release()
+        assertEquals(null, f.held)
+        // one above the screen's top keeps what shows of it
+        val up = feed(at = "p4")
+        up.transform(0f, -1300f, 1f, 0f, 0f)
+        up.working = { "p4" }
+        assertEquals(5, up.current)
+        up.onScreenSize(1000f, 500f)
+        assertTrue(4 in up.visible)
+        assertEquals("p4", up.held)
+        // a page that is not on screen is not brought there
+        val away = feed(at = "p4").apply { working = { "p8" }; onScreenSize(1000f, 700f) }
+        assertEquals(4, away.current)
+        assertEquals(null, away.held)
+    }
+
+    @Test
+    fun aTouchEndsAPullOnItsWayBack() {
+        val pulled = { feed(n = 2).apply { scrollToFraction(1f); canPull = { true }; transform(0f, -300f, 1f, 0f, 0f) } }
+        val f = pulled()
+        val y = FeedPageViewport(f, "p1").offsetY + 150f
+        f.touched()
+        assertEquals(300f, f.over, "still being pulled")
+        assertTrue(f.letGo())
+        f.pullBack(180f)
+        assertEquals(180f, f.over)
+        f.touched() // a pen: nothing else would take the rest back
+        assertEquals(0f, f.over)
+        near(y, FeedPageViewport(f, "p1").offsetY)
+        f.pullBack(100f)
+        assertEquals(0f, f.over, "a late frame of the way back")
+        assertFalse(f.letGo())
+        // the way back by itself, and a spring that goes past
+        val g = pulled()
+        g.letGo()
+        for (v in listOf(200f, 50f, -3f, 2f)) g.pullBack(v)
+        assertEquals(0f, g.over)
+        // the thumb or a jump ends it too
+        assertEquals(0f, pulled().apply { letGo(); scrollToFraction(0.5f); pullBack(90f) }.over)
+        assertEquals(0f, pulled().apply { letGo(); scrollTo("p0"); pullBack(90f) }.over)
     }
 
     @Test

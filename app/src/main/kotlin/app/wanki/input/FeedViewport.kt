@@ -31,6 +31,9 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
 
     /** Finger px pulled past the end of the feed. */
     var over by mutableFloatStateOf(0f)
+        private set
+    /** The fingers let go of a pull: [over] is on its way back to 0. */
+    private var returning = false
     /** Whether pulling past the end leads to anything. */
     var canPull: () -> Boolean = { false }
 
@@ -40,6 +43,23 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
     /** Where to open, once the screen size and the sheets are known. */
     private class Start(val id: String, val scale: Float?, val x: Float, val y: Float)
     private var start: Start? = null
+
+    /**
+     * The stored view it opened with, until the page is read ([settle]) or the view is moved: an endless page is a short
+     * sheet at first, which clamps a view deep down it, so it is brought back whenever the sheets change.
+     */
+    private var kept: Start? = null
+    private var settled = false
+
+    /** The view was changed since it opened (not by [kept], nor by a new height of the screen alone): worth remembering. */
+    var moved = false
+        private set
+
+    /** The page being worked on, asked when the size changes: it stays the one, and on screen. Null: the [current] one. */
+    var working: () -> String? = { null }
+    /** The page a new size kept on screen, until the view is moved or another page is written on ([release]). */
+    var held by mutableStateOf<String?>(null)
+        private set
 
     val hasLayout: Boolean get() = screenW > 0f && layout.size > 0 && start == null
     val scale: Float get() = view.scale
@@ -73,12 +93,38 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
         start = null
         val id = if (layout.indexOf(s.id) >= 0) s.id else layout.sheets[0].id
         if (s.scale != null && id == s.id) {
-            restore(id, s.scale, s.x, s.y)
-            // a stored view from before the pages around it changed
-            if (layout.indexOf(id) !in visible) set(view.copy(y = (layout.gap - layout.top(layout.indexOf(id))) * view.scale))
-        } else fitWidth(id)
+            kept = s
+            showKept()
+            if (settled) kept = null
+        } else fit(id)
         focus = id
     }
+
+    private fun showKept() {
+        val s = kept ?: return
+        val i = layout.indexOf(s.id)
+        if (i < 0) { kept = null; return }
+        place(i, s.scale ?: return, s.x, s.y)
+        // a stored view from before the pages around it changed
+        if (i !in visible) set(view.copy(y = (layout.gap - layout.top(i)) * view.scale))
+        focus = s.id
+    }
+
+    /** The page it opened at has been read and its sheet is the real one: the view is no longer the stored one's. */
+    fun settle() {
+        settled = true
+        kept = null
+    }
+
+    /** The reader goes somewhere: what opening or a new size wanted to keep is over. */
+    private fun moved() {
+        kept = null
+        held = null
+        moved = true
+    }
+
+    /** Another page is written on. */
+    fun release() { held = null }
 
     private fun gap() = if (screenW > 0f) gapPx * PageGeometry.WIDTH / screenW else gapPx
 
@@ -87,6 +133,7 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
         val gap = gap()
         if (layout.sheets == sheets && layout.gap == gap) return
         relayout(FeedLayout(sheets, gap))
+        showKept()
         begin()
     }
 
@@ -102,22 +149,52 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
         view = FeedLimits.clamp(v, next, screenW, screenH)
     }
 
-    /** The canvas size; a new width keeps what is in view (a page that fitted it still does). */
+    /**
+     * The canvas size; a new width keeps what is in view (a page that fitted it still does). The pages being read and
+     * worked on stay so (a keyboard that covers the lower half must not turn the page under a line being corrected).
+     */
     fun onScreenSize(w: Float, h: Float) {
         if (w == screenW && h == screenH || w <= 0f || h <= 0f) return
         val oldW = screenW
+        val work = if (hasLayout) (working() ?: layout.sheets[current].id).takeIf { layout.indexOf(it) in visible } else null
         val id = if (oldW > 0f && layout.size > 0 && start == null) layout.sheets[current].id else null
         val scale = view.scale
         val pageTop = id?.let { view.pageY(layout, layout.indexOf(it)) } ?: 0f
         val middle = if (oldW > 0f) (view.x - oldW / 2) / scale else 0.0
+        val shownOfRead = id?.let(::unitsShown) ?: 0f
+        val shownOfWork = work?.let(::unitsShown) ?: 0f
         screenW = w
         screenH = h
         if (w != oldW) relayout(FeedLayout(layout.sheets, gap()))
         if (id != null) {
             val s = (scale * w / oldW).coerceIn(minScale, maxScale)
             set(FeedView(s, w / 2 + middle * s, pageTop / scale * s - layout.top(layout.indexOf(id)) * s))
+            keepShown(id, shownOfRead)
+            focus = id
+            if (work != null) {
+                if (work != id) keepShown(work, shownOfWork)
+                held = work
+            }
+            if (w != oldW && kept == null) moved = true
+            showKept()
         }
         begin()
+    }
+
+    /** How much of page [id]'s height is on screen, in feed units. */
+    private fun unitsShown(id: String): Float {
+        val i = layout.indexOf(id)
+        return (minOf(layout.bottom(i), view.feedY(screenH)) - maxOf(layout.top(i), view.feedY(0f))).toFloat().coerceAtLeast(0f)
+    }
+
+    /** Scrolls no further than needed for page [id] to show [units] of its height again (a part of the screen at most). */
+    private fun keepShown(id: String, units: Float) {
+        val i = layout.indexOf(id)
+        val top = view.y + layout.top(i) * view.scale
+        val bottom = view.y + layout.bottom(i) * view.scale
+        val need = minOf(units * view.scale, screenH * HELD)
+        val dy = if (top > screenH - need) screenH - need - top else if (bottom < need) need - bottom else 0.0
+        if (dy != 0.0) set(view.copy(y = view.y + dy))
     }
 
     private fun set(v: FeedView) { view = FeedLimits.clamp(v, layout, screenW, screenH) }
@@ -126,6 +203,8 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
     fun transform(dx: Float, dy: Float, zoom: Float, fx: Float, fy: Float) {
         if (!hasLayout) return
         focus = null
+        val before = view
+        val pulled = over
         val z = (view.scale * zoom).coerceIn(minScale, maxScale)
         val zoomed = if (z == view.scale) view else FeedLimits.clamp(view.zoomed(z, fx, fy), layout, screenW, screenH)
         if (pinching) pinchZoom += ln(zoom)
@@ -139,6 +218,29 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
             over = p.over
         }
         set(zoomed.copy(x = zoomed.x + dx, y = zoomed.y + scroll))
+        // a finger that only rests, or pushes against the end, moves nothing
+        if (view != before || over != pulled) moved()
+    }
+
+    /** The fingers let go of a pull: from now on [pullBack] takes it back. False when nothing was pulled. */
+    fun letGo(): Boolean {
+        returning = over > 0f
+        return returning
+    }
+
+    /** One step of the way back after [letGo]; nothing once something else took over. */
+    fun pullBack(to: Float) {
+        if (!returning) return
+        over = to.coerceAtLeast(0f)
+        returning = over > 0f
+    }
+
+    /** A finger or pen on the canvas: a pull on its way back is over at once (a pen's touch never ends it later). */
+    fun touched() { if (returning) endPull() }
+
+    private fun endPull() {
+        over = 0f
+        returning = false
     }
 
     fun pinchStarted() { pinching = true; pinchZoom = 0f }
@@ -150,6 +252,7 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
         val before = view
         focus = null
         set(view.copy(x = view.x + dx, y = view.y + dy))
+        if (view != before) moved()
         return view != before
     }
 
@@ -157,15 +260,18 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
     fun scrollToFraction(fraction: Float) {
         if (!hasLayout) return
         focus = null
+        endPull()
+        moved()
         set(view.copy(y = FeedLimits.yAt(fraction, layout, view.scale, screenH)))
     }
 
     /** Page [id] with its top at the top of the screen, at the current zoom. */
     fun scrollTo(id: String) {
         val i = layout.indexOf(id)
+        if (!hasLayout || i >= 0) moved()
         if (!hasLayout) { start = Start(id, null, 0f, 0f); begin(); return }
         if (i < 0) return
-        over = 0f
+        endPull()
         set(view.copy(y = (layout.gap - layout.top(i)) * view.scale))
         focus = id
     }
@@ -174,6 +280,7 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
     fun centerOn(id: String, r: InkRect) {
         val i = layout.indexOf(id)
         if (!hasLayout || i < 0) return
+        moved()
         val s = view.scale
         set(FeedView(s, screenW / 2 - (layout.left(i) + r.centerX) * s, screenH / 2 - (layout.top(i) + r.centerY) * s))
         focus = id
@@ -181,20 +288,30 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
 
     /** Page [id] as wide as the screen, with its top at the top of the screen. [width]: the sheet's, if it is about to change. */
     fun fitWidth(id: String, width: Float? = null) {
+        if (layout.indexOf(id) < 0 || screenW <= 0f) return
+        moved()
+        fit(id, width)
+    }
+
+    private fun fit(id: String, width: Float? = null) {
         val i = layout.indexOf(id)
-        if (i < 0 || screenW <= 0f) return
         val s = (screenW / (width ?: layout.sheets[i].width)).coerceIn(minScale, maxScale)
         set(FeedView(s, screenW / 2.0, (layout.gap - layout.top(i)) * s))
         focus = id
     }
 
-    /** A stored view of page [id]: its zoom and the place of its corner on screen. */
+    /** A view of page [id]: its zoom and the place of its corner on screen. */
     fun restore(id: String, scale: Float, x: Float, y: Float) {
         val i = layout.indexOf(id)
         if (i < 0 || screenW <= 0f) return
+        moved()
+        place(i, scale, x, y)
+        focus = id
+    }
+
+    private fun place(i: Int, scale: Float, x: Float, y: Float) {
         val s = scale.coerceIn(minScale, maxScale)
         set(FeedView(s, x - layout.left(i) * s, y - layout.top(i) * s))
-        focus = id
     }
 
     companion object {
@@ -202,6 +319,8 @@ class FeedViewport(private val gapPx: Float, val minScale: Float = 0.3f, val max
         const val PULL_SHARE = 0.5f
         /** A pinch that changed the zoom by more than this (logarithm) only zooms. */
         private const val ZOOMS = 0.1f
+        /** The share of a new screen's height a page kept on it needs at most: less than what is free under the end of the feed. */
+        private const val HELD = 0.25f
     }
 }
 

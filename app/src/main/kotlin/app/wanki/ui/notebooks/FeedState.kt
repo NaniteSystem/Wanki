@@ -102,6 +102,9 @@ class FeedState(
     fun open(page: PageEntity, preload: InkPreloadSlot?, highlight: String?, onHighlightShown: () -> Unit, area: InkRect?) {
         opening = page.id
         load(page, preload, highlight, onHighlightShown, area)
+        // the sheet has its real size from here on, before anything is drawn on it or the view is stored
+        loaded.getValue(page.id).state.onLoaded = { viewport.setSheets(sheets()); viewport.settle() }
+        viewport.working = { active.state.page.id }
         viewport.canPull = { AutoPage.afterPull(lastEmpty(), pageSize == PageSize.ENDLESS, adding()) }
         viewport.setSheets(sheets())
         viewport.startAt(page.id, page.viewScale, page.viewX ?: 0f, page.viewY ?: 0f)
@@ -181,10 +184,11 @@ class FeedState(
 
     private var lastActive: FeedPage? = null
 
-    /** The page with the selection, else the one written on last, as long as they are on screen; else the one being read. */
+    /** The page with the selection, else the one a new screen size kept, else the one written on last, as long as they are on screen; else the one being read. */
     val active: FeedPage
         get() {
             val p = loaded.values.firstOrNull { it.state.layer.hasSelection && onScreen(it.state.page.id) }
+                ?: viewport.held?.takeIf(::onScreen)?.let { loaded[it] }
                 ?: lastUsed?.takeIf(::onScreen)?.let { loaded[it] }
                 ?: loaded[current?.id]
                 ?: lastActive?.takeIf { loaded[it.state.page.id] === it }
@@ -243,14 +247,16 @@ class FeedState(
     internal fun onTarget(t: InkTarget) {
         val id = t.key ?: return
         lastUsed = id
+        viewport.release()
         for (p in loaded.values) if (p.state.page.id != id && p.state.layer.hasSelection) p.state.layer.clearSelection()
     }
 
     internal fun onTap(t: Tap) = if (t == Tap.TWO_FINGER) undo() else redo()
 
-    /** A finger or pen on the canvas stops a fling. */
+    /** A finger or pen on the canvas stops a fling and the way back of a pull. */
     fun onTouched() {
         motion?.cancel()
+        viewport.touched()
     }
 
     private var motion: Job? = null
@@ -282,10 +288,10 @@ class FeedState(
     /** The fingers lifted: a pull past the end adds a page when it went far enough, and the feed goes back. */
     fun onNavigationEnd() {
         viewMoved()
-        if (viewport.over <= 0f) return
+        if (!viewport.letGo()) return
         val add = pulledEnough && viewport.canPull()
         motion?.cancel()
-        motion = scope.launch { Animatable(viewport.over).animateTo(0f) { viewport.over = value } }
+        motion = scope.launch { Animatable(viewport.over).animateTo(0f) { viewport.pullBack(value) } }
         if (add) onPulled()
     }
 
@@ -318,7 +324,12 @@ class FeedState(
         }
     }
 
+    /**
+     * The view the feed opened with is stored already: one the reader never moved may only be a clamped copy of it, and
+     * so is any of a page that could not be read.
+     */
     private suspend fun saveView(s: PageEditorState) {
+        if (!viewport.moved || s.readOnly) return
         try {
             s.saveView()
         } catch (e: CancellationException) {

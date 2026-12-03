@@ -245,6 +245,23 @@ class FeedTest {
     }
 
     @Test
+    fun anEndlessPageOpensWhereItWasLeft() {
+        val nb = seed(1, PageSize.ENDLESS)
+        val p = pages(nb)[0]
+        runBlocking {
+            repo.saveInk(p, listOf(line(200f), line(9000f)))
+            repo.setPageView(p.id, 1f, 0f, -8000f)
+        }
+        open(nb)
+        fun top() = rule.runOnUiThread { InkTiles.live().firstOrNull { it.layer.strokes.size == 2 }?.viewport?.offsetY }
+        rule.waitUntil(10_000) { top()?.let { kotlin.math.abs(it + 8000f) < 1f } == true }
+        // taps only (the pen's makes fingers scroll): the stored view stays what it was
+        for (tool in listOf(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_FINGER)) touch(tool, listOf(w * 0.5f to h * 0.5f), hold = false)
+        SystemClock.sleep(1500)
+        assertEquals(-8000f, pages(nb)[0].viewY)
+    }
+
+    @Test
     fun sourceAreaIsScrolledTo() {
         val nb = seed(20)
         val p = pages(nb)

@@ -505,6 +505,9 @@ class PageEditorState(
         loadJob = scope.launch(Dispatchers.Main) { load() }
     }
 
+    /** The page has been read (or could not be). */
+    internal var onLoaded: () -> Unit = {}
+
     /** The editor left before its page was read: the read stops. */
     internal fun stopLoad() { if (!loaded) loadJob?.cancel() }
 
@@ -523,6 +526,7 @@ class PageEditorState(
             readOnly = true
         }
         loaded = true
+        onLoaded()
         OpenTrace.mark("loaded")
     }
 
@@ -602,7 +606,8 @@ class PageEditorState(
         // opening a page does not recognise it (a big page would cost the canvas): lines are checked after an edit
         recognizedVersion = layer.version
         refreshBounds()
-        // a stored view deep down an endless page was clamped to the short sheet before the ink was read
+        // a stored view deep down an endless page was clamped to the short sheet before the ink was read (a feed keeps
+        // its own: [FeedViewport.settle])
         savedView?.let { (sc, x, y) -> if (feed == null && endless && viewport.hasLayout) viewport.restore(sc, x, y) }
     }
 

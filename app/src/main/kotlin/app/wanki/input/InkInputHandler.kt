@@ -279,6 +279,7 @@ internal class InkInputHandler(
             cancelFingerErase(e)
             cancelFingerSelect(e)
             endNavigation()
+            onTouched() // a pull the palm was making goes back at once, not under the pen
             retarget(e.getX(i), e.getY(i))
             if (readOnly) return
             target?.let(onTarget)
