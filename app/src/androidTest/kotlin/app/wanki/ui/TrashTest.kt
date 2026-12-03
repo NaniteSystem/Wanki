@@ -64,7 +64,18 @@ class TrashTest {
         val page = runBlocking { repo.addPage(nb); repo.pages(nb.id)[1] }
         runBlocking { repo.delete(TrashKind.PAGE, page.id) }
         openTrash()
-        rule.waitUntilAtLeastOneExists(hasText("Стр $stamp · стр. 2"), 10_000)
+        rule.waitUntilAtLeastOneExists(hasText("Стр $stamp · ", substring = true) and hasText("стр. 2", substring = true), 10_000)
+    }
+
+    @Test
+    fun deletedEntryIsRestoredFromTheTrash() {
+        val nb = runBlocking { repo.createNotebook("Зап $stamp", PageTemplate.LINED, "auto") }
+        val page = runBlocking { repo.pages(nb.id).single() }
+        runBlocking { repo.delete(TrashKind.ENTRY, page.entryId!!) }
+        openTrash()
+        rule.waitUntilAtLeastOneExists(hasText("Зап $stamp · запись", substring = true), 10_000)
+        rule.onNodeWithTag("trash-restore-${page.entryId}").performClick()
+        rule.waitUntil(10_000) { runBlocking { repo.pages(nb.id).map { it.id } == listOf(page.id) } }
     }
 
     @Test

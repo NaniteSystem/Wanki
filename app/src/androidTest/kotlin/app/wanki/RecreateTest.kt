@@ -1,5 +1,6 @@
 package app.wanki
 
+import app.wanki.ui.openFirstEntry
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -31,6 +32,7 @@ class RecreateTest {
         rule.onNode(hasTestTag("tab-Тетради")).performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 2"), 10_000)
         rule.onNode(hasTestTag("page-next")).performClick()
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
@@ -38,7 +40,7 @@ class RecreateTest {
         rule.activityRule.scenario.recreate()
 
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
-        rule.onNodeWithText(title).assertExists()
+        rule.onNode(hasTestTag("page-canvas")).assertExists()
         rule.onNodeWithText("2 / 2").assertExists()
     }
 
@@ -51,6 +53,7 @@ class RecreateTest {
         rule.onNode(hasTestTag("tab-Тетради")).performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 1"), 10_000)
         rule.onNode(hasTestTag("add-page")).assertIsDisplayed().performClick()
         rule.waitUntilAtLeastOneExists(hasText("стр. 2 из 2"), 10_000)
@@ -70,6 +73,7 @@ class RecreateTest {
         rule.onNode(hasTestTag("tab-Тетради")).performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 2"), 10_000)
         // «Текст» lives in the notebook header's overflow menu
         rule.onNode(hasTestTag("menu")).performClick()

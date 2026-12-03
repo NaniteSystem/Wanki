@@ -79,6 +79,7 @@ class RecognizedLinesTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         // «Текст» is in the overflow menu on a phone, a header button on a wide screen
         if (rule.onAllNodes(hasTestTag("show-text")).fetchSemanticsNodes().isEmpty()) rule.onNodeWithTag("menu").performClick()
@@ -200,8 +201,8 @@ class RecognizedLinesTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction(), 10_000)
         rule.onNode(hasSetTextAction()).performTextInput(word)
-        rule.waitUntilAtLeastOneExists(hasText("$title · стр. 1"), 10_000)
-        rule.onNode(hasText("$title · стр. 1")).performClick()
+        rule.waitUntilAtLeastOneExists((hasText("$title · ", substring = true) and hasText("стр. 1", substring = true)), 10_000)
+        rule.onNode((hasText("$title · ", substring = true) and hasText("стр. 1", substring = true))).performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("page-highlight"), 20_000)
         assertEquals(3, fake.calls.size)
     }
@@ -250,8 +251,8 @@ class RecognizedLinesTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasSetTextAction(), 10_000)
         rule.onNode(hasSetTextAction()).performTextInput(word)
-        rule.waitUntilAtLeastOneExists(hasText("$title · стр. 1"), 10_000)
-        rule.onNode(hasText("$title · стр. 1")).performClick()
+        rule.waitUntilAtLeastOneExists((hasText("$title · ", substring = true) and hasText("стр. 1", substring = true)), 10_000)
+        rule.onNode((hasText("$title · ", substring = true) and hasText("стр. 1", substring = true))).performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("page-highlight"), 10_000)
         shot("lines-highlight")
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("page-highlight")).fetchSemanticsNodes().isEmpty() }

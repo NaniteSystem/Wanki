@@ -100,7 +100,7 @@ class PageImportTest {
     }
 
     private fun import(nb: NotebookEntity, vararg files: File, after: Int = 0) = runBlocking {
-        importer.import(files.map { Uri.fromFile(it) }, nb.id, after)
+        importer.import(files.map { Uri.fromFile(it) }, repo.pages(nb.id).first().entryId!!, after)
     }
 
     @Test

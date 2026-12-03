@@ -1,5 +1,7 @@
 package app.wanki.ui.notebooks
 
+import kotlinx.coroutines.flow.flowOf
+import app.wanki.ui.common.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -50,19 +52,20 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 /**
- * All pages of a notebook as thumbnails. Tap opens a page ([onOpen] gets its id); long press on a thumbnail
+ * The pages of one entry as thumbnails. Tap opens a page ([onOpen] gets its id); long press on a thumbnail
  * offers insert before/after, duplicate and delete; the handle under a thumbnail drags it to a new position.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PageGridScreen(notebookId: String, onBack: () -> Unit, onOpen: (pageId: String) -> Unit) {
+fun PageGridScreen(notebookId: String, pageId: String?, onBack: () -> Unit, onOpen: (pageId: String) -> Unit) {
     val repository = LocalContext.current.graph.repository
     val undo = LocalUndo.current
     val scope = rememberUiScope()
     val notebookRow by produceState<app.wanki.data.NotebookEntity?>(null, notebookId) { value = repository.notebook(notebookId) }
-    val notebook = notebookRow?.title
+    val entryId by produceState<String?>(null, notebookId, pageId) { value = ui { repository.openingPages(notebookId, pageId).firstOrNull()?.entryId } }
+    val entry by remember(entryId) { entryId?.let { repository.observeEntry(it) } ?: flowOf(null) }.collectAsState(null)
     val pageSize = notebookRow?.let { runCatching { app.wanki.data.PageSize.valueOf(it.pageSize) }.getOrNull() } ?: app.wanki.data.PageSize.A4
-    val pages by remember(notebookId) { repository.observePages(notebookId) }.collectAsState(null)
+    val pages by remember(entryId) { entryId?.let { repository.observeEntryPages(it) } ?: flowOf(null) }.collectAsState(null)
 
     // the order on screen while dragging; the database order replaces it once the move is stored
     val shown = remember(pages) { mutableStateListOf<PageEntity>().apply { addAll(pages.orEmpty()) } }
@@ -91,10 +94,10 @@ fun PageGridScreen(notebookId: String, onBack: () -> Unit, onOpen: (pageId: Stri
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            "Страницы", onBack = onBack, subtitle = notebook,
+            "Страницы", onBack = onBack, subtitle = entry?.title ?: notebookRow?.title,
             primary = listOf(
                 HeaderAction(R.drawable.ic_add, "Добавить страницу", "add-page") {
-                    attempt("Не удалось добавить страницу") { repository.insertPage(notebookId, Int.MAX_VALUE); scrollToEnd = true }
+                    attempt("Не удалось добавить страницу") { repository.insertPage(entryId ?: return@attempt, Int.MAX_VALUE); scrollToEnd = true }
                 },
             ),
         )
@@ -124,15 +127,15 @@ fun PageGridScreen(notebookId: String, onBack: () -> Unit, onOpen: (pageId: Stri
                                 expanded = menu, onDismiss = { menu = false },
                                 items = listOf(
                                     HeaderAction(R.drawable.ic_add, "Вставить перед", "insert-before") {
-                                        attempt("Не удалось вставить страницу") { repository.insertPage(notebookId, index) }
+                                        attempt("Не удалось вставить страницу") { repository.insertPage(page.entryId ?: return@attempt, index) }
                                     },
                                     HeaderAction(R.drawable.ic_add, "Вставить после", "insert-after") {
-                                        attempt("Не удалось вставить страницу") { repository.insertPage(notebookId, index + 1) }
+                                        attempt("Не удалось вставить страницу") { repository.insertPage(page.entryId ?: return@attempt, index + 1) }
                                     },
                                     HeaderAction(R.drawable.ic_content_copy, "Дублировать", "duplicate") {
                                         attempt("Не удалось дублировать страницу") { repository.duplicatePage(page.id) }
                                     },
-                                    // the last page of a notebook stays
+                                    // the last page of an entry stays
                                     HeaderAction(R.drawable.ic_delete, "Удалить", "delete", enabled = !only) {
                                         undo.deleted(TrashKind.PAGE, page.id)
                                     },
@@ -154,10 +157,10 @@ fun PageGridScreen(notebookId: String, onBack: () -> Unit, onOpen: (pageId: Stri
                                                 PageDragEnd.Restore -> { shown.clear(); shown.addAll(pages.orEmpty()) }
                                                 is PageDragEnd.Move -> attempt("Не удалось переместить страницу") {
                                                     try {
-                                                        repository.movePage(notebookId, end.from, end.to)
+                                                        repository.movePage(page.entryId ?: return@attempt, end.from, end.to)
                                                     } catch (e: Exception) {
                                                         // show the stored order again
-                                                        shown.clear(); shown.addAll(repository.pages(notebookId))
+                                                        shown.clear(); shown.addAll(page.entryId?.let { repository.entryPages(it) }.orEmpty())
                                                         throw e
                                                     }
                                                 }

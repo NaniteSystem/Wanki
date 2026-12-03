@@ -36,7 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * «Экспорт в PDF»: «Эта страница» or «Вся тетрадь» ([allPages] null: the page only, started at once), then
+ * «Экспорт в PDF»: «Эта страница», «Вся запись» or «Вся тетрадь» ([allPages] null: the page only, started at once), then
  * «Готовлю PDF…» while the file is written off main, then the share chooser. [beforeExport] stores unsaved ink first.
  * A failure stays in the dialog as «Не удалось сделать PDF».
  */
@@ -45,6 +45,8 @@ fun ExportDialog(
     notebook: NotebookEntity,
     page: PageEntity,
     allPages: (suspend () -> List<PageEntity>)?,
+    /** «Вся запись»: the pages of the page's entry. */
+    entryPages: (suspend () -> List<PageEntity>)? = null,
     beforeExport: suspend () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -111,6 +113,9 @@ fun ExportDialog(
                         )
                         TextButton(onClick = { start { listOf(page) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export-page")) {
                             Text("Эта страница", modifier = Modifier.fillMaxWidth())
+                        }
+                        if (entryPages != null) TextButton(onClick = { start(entryPages) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export-entry")) {
+                            Text("Вся запись", modifier = Modifier.fillMaxWidth())
                         }
                         if (allPages != null) TextButton(onClick = { start(allPages) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export-all")) {
                             Text("Вся тетрадь", modifier = Modifier.fillMaxWidth())

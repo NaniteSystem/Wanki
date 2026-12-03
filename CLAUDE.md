@@ -74,6 +74,12 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
 - Pages own `page_objects` (text blocks and pictures, drawn under the ink; `MASK` = tape, drawn over the ink, open/closed
   is view state only) and `page_lines` (recognised text per line, keyed by an order-independent `lineKey` of its stroke
   chunks; corrections stay while the key exists; `page_ink.recognizedText` stays the joined text for search). DB v11.
+- Notebooks (kind `NOTEBOOK`) hold `sections` → `entries` → pages (`pages.entryId`, `pageIndex` counts within the entry; null for
+  diary and boards). DB v12. A live page is one whose page, entry, section and notebook are all not deleted: trashing a section
+  or entry flags only its own row (queries use `PAGE_PLACE`/`PLACE_LIVE` in `Daos.kt`). The editor and page grid work within one
+  entry (`Repository.openingPages`); edits call `touchOwners`. `autoTitle` entries follow the first recognised line
+  (`followFirstLine`); a user's rename clears the flag. Lesson names and numbers are in `LessonTitles`.
+  Cover photos are `page-*` media; `SubjectColor` fills (`ui/theme/SubjectColors.kt`) are the same in every style.
 - Cards remember their source in `source_refs` (П4a wires `PAGE`): one-off cards (from a selection) are free copies,
   the ref only navigates; linked cards (from tape) are owned by the page — read-only fields, mask deleted or page purged →
   card suspended + ref `detached` (undo un-suspends only what the detach suspended), masks moved/copied repoint or get

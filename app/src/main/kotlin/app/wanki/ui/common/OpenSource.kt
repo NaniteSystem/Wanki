@@ -38,8 +38,12 @@ suspend fun Repository.sourceTarget(noteId: String): SourceTarget? {
     val diary = nb.kind == NotebookKind.DIARY.name && page.date != null
     val area = if (ref.x != null && ref.y != null && ref.w != null && ref.h != null) "${ref.x},${ref.y},${ref.w},${ref.h}" else null
     val route = if (diary) Route.DiaryDay(page.date!!) else Route.Notebook(nb.id, page.id, area = area)
+    val entry = page.entryId?.let { entry(it) }
+    val section = entry?.let { section(it.sectionId) }
     return when {
         page.deleted -> SourceTarget.Trashed(if (diary) TrashKind.DIARY_DAY else TrashKind.PAGE, page.id, route)
+        entry?.deleted == true -> SourceTarget.Trashed(TrashKind.ENTRY, entry.id, route)
+        section?.deleted == true -> SourceTarget.Trashed(TrashKind.SECTION, section.id, route)
         nb.deleted -> SourceTarget.Trashed(TrashKind.NOTEBOOK, nb.id, route)
         else -> SourceTarget.Live(route)
     }

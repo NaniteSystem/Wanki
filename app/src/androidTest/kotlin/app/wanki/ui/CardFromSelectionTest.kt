@@ -65,6 +65,7 @@ class CardFromSelectionTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntil(10_000) { rule.runOnUiThread { InkTiles.live().any { it !in before } } }
         val layer = rule.runOnUiThread { InkTiles.live().first { it !in before }.layer }
         rule.waitUntil(10_000) { rule.runOnUiThread { layer.strokes.isNotEmpty() } }

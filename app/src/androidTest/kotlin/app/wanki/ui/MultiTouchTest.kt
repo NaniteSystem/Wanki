@@ -48,6 +48,7 @@ class MultiTouchTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         rule.waitUntil(10_000) { rule.runOnUiThread { InkTiles.live().any { it !in before } } }
         return rule.runOnUiThread { InkTiles.live().first { it !in before }.layer }

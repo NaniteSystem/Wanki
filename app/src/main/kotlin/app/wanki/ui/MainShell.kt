@@ -1,6 +1,7 @@
 package app.wanki.ui
 
 import androidx.activity.compose.BackHandler
+import app.wanki.data.EntryPlace
 import app.wanki.data.NotebookKind
 import app.wanki.data.PageSearchHit
 import app.wanki.search.SearchTarget
@@ -55,6 +56,7 @@ import app.wanki.ui.decks.DeckScreen
 import app.wanki.ui.decks.DecksScreen
 import app.wanki.ui.diary.DiaryDayScreen
 import app.wanki.ui.diary.DiaryScreen
+import app.wanki.ui.notebooks.NotebookHomeScreen
 import app.wanki.ui.notebooks.NotebookScreen
 import app.wanki.ui.notebooks.NotebooksScreen
 import app.wanki.ui.notebooks.PageGridScreen
@@ -91,11 +93,15 @@ sealed interface Route {
     ) : Route
     data object Notebooks : Route
     /**
+     * The editor, within the pages of one entry: the one [pageId] belongs to (null: the notebook's first entry).
      * [highlight]: a search query; the lines of [pageId] that contain it are marked when the page opens.
      * [area]: `"x,y,w,h"` in page units, outlined for a moment when the page opens (a card's source).
      */
     data class Notebook(val id: String, val pageId: String? = null, val highlight: String? = null, val area: String? = null) : Route
-    data class PageGrid(val notebookId: String) : Route
+    /** A notebook's sections and entries; [sectionId]: the one shown (null: the first). */
+    data class NotebookHome(val id: String, val sectionId: String? = null) : Route
+    /** The pages of the entry [pageId] belongs to (null: of the notebook's first entry). */
+    data class PageGrid(val notebookId: String, val pageId: String? = null) : Route
     data object Trash : Route
     data object Notes : Route
     data class Note(val id: String?) : Route
@@ -151,6 +157,10 @@ class Navigator(initial: List<Route> = listOf(Route.Decks)) {
         )
     }
 
+    /** Opens an entry at its first page. */
+    fun openEntry(place: EntryPlace) =
+        open(if (place.pageId != null) Route.Notebook(place.notebookId, place.pageId) else Route.NotebookHome(place.notebookId))
+
     /** Opens a result of the app-wide search; pages go where the notebooks' own search sends them. */
     fun openSearchTarget(target: SearchTarget, query: String) {
         when (target) {
@@ -158,6 +168,7 @@ class Navigator(initial: List<Route> = listOf(Route.Decks)) {
             is SearchTarget.Card -> open(Route.CardEditor(target.id))
             is SearchTarget.Text -> open(Route.TextDetail(target.id))
             is SearchTarget.Page -> openSearchHit(target.hit, query)
+            is SearchTarget.Entry -> openEntry(target.place)
         }
     }
 
@@ -302,17 +313,29 @@ internal fun Content(nav: Navigator) {
         Route.Browser -> BrowserScreen(onBack = { nav.back() }, onOpenCard = { nav.open(Route.CardEditor(it)) })
         is Route.CardEditor -> CardEditorScreen(r.id, onBack = { nav.back() }, onPractice = { g, lang -> nav.open(Route.Practice(g, lang)) }, onOpenSource = nav::open)
         is Route.Practice -> PracticeScreen(r.glyph, r.language, r.textId, r.pieceId, onBack = { nav.back() })
-        Route.Notebooks -> NotebooksScreen(onOpen = { id, page -> nav.open(Route.Notebook(id, page)) }, onOpenHit = { hit, q -> nav.openSearchHit(hit, q) })
+        Route.Notebooks -> NotebooksScreen(
+            onOpen = { nav.open(Route.NotebookHome(it)) },
+            // «Начать пару»: back from the page leads to the notebook, at the entry's section
+            onOpenEntry = { e, page -> nav.open(Route.NotebookHome(page.notebookId, e.sectionId)); nav.open(Route.Notebook(page.notebookId, page.id)) },
+            onOpenHit = { hit, q -> nav.openSearchHit(hit, q) },
+            onOpenPlace = nav::openEntry,
+        )
+        is Route.NotebookHome -> NotebookHomeScreen(
+            r.id, r.sectionId, onBack = { nav.back() },
+            // the route keeps the section: back from a page (and recreation) shows it again
+            onSection = { id -> if (nav.current is Route.NotebookHome && nav.current != Route.NotebookHome(r.id, id)) nav.replaceTop(Route.NotebookHome(r.id, id)) },
+            onOpenPage = { nav.open(Route.Notebook(r.id, it)) },
+        )
         is Route.Notebook -> NotebookScreen(
             r.id, r.pageId, onBack = { nav.back() }, highlight = r.highlight, area = r.area,
             // shown once: recreation or a restored route must not mark the lines again
             onHighlightShown = { if (nav.current == r) nav.replaceTop(Route.Notebook(r.id, r.pageId)) },
             // the notebook screen is left while the grid is open: remember the page it shows
-            onGrid = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.PageGrid(r.id)) },
+            onGrid = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.PageGrid(r.id, page)) },
             onOpenCard = { nav.open(Route.CardEditor(it)) },
         )
         is Route.PageGrid -> PageGridScreen(
-            r.notebookId, onBack = { nav.back() },
+            r.notebookId, r.pageId, onBack = { nav.back() },
             onOpen = { page -> nav.back(); nav.replaceTop(Route.Notebook(r.notebookId, page)) },
         )
         Route.Notes -> NotesScreen(onOpen = { nav.open(Route.Note(it)) })

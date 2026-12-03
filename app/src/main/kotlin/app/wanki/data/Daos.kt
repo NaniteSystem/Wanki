@@ -13,6 +13,13 @@ import kotlinx.coroutines.flow.Flow
 const val CARD_WITH_NOTE_COLUMNS = "c.*, n.id AS note_id, n.noteTypeId AS note_noteTypeId, n.fields AS note_fields, " +
     "n.tags AS note_tags, n.updatedAt AS note_updatedAt, n.deleted AS note_deleted"
 
+/** Joins a page `p` with its entry and section, and keeps only pages whose entry and section are not in the trash. */
+private const val PAGE_PLACE = "LEFT JOIN entries e ON e.id = p.entryId LEFT JOIN sections s ON s.id = e.sectionId"
+private const val PLACE_LIVE = "(p.entryId IS NULL OR (e.deleted = 0 AND s.deleted = 0))"
+
+/** Reading order of a whole notebook: sections, their entries, their pages (diary and board pages just by index). */
+private const val PLACE_ORDER = "s.position, s.id, e.position, e.id, p.pageIndex"
+
 /** A card can be studied: not deleted, not suspended, not buried. */
 private const val ACTIVE = "c.deleted = 0 AND c.suspended = 0 AND c.buriedUntil <= :now"
 
@@ -319,7 +326,10 @@ interface CharScoreDao {
 interface NotebookDao {
     @Query(
         """
-        SELECT n.*, (SELECT COUNT(*) FROM pages p WHERE p.notebookId = n.id AND p.deleted = 0) AS pageCount
+        SELECT n.*,
+          (SELECT COUNT(*) FROM pages p $PAGE_PLACE WHERE p.notebookId = n.id AND p.deleted = 0 AND $PLACE_LIVE) AS pageCount,
+          (SELECT COUNT(*) FROM entries e JOIN sections s ON s.id = e.sectionId
+           WHERE s.notebookId = n.id AND e.deleted = 0 AND s.deleted = 0) AS entryCount
         FROM notebooks n WHERE n.deleted = 0 AND n.kind = :kind ORDER BY n.updatedAt DESC
         """,
     )
@@ -330,6 +340,9 @@ interface NotebookDao {
 
     @Query("SELECT * FROM notebooks WHERE id = :id")
     suspend fun get(id: String): NotebookEntity?
+
+    @Query("SELECT * FROM notebooks WHERE id = :id")
+    fun observe(id: String): Flow<NotebookEntity?>
 
     @Upsert
     suspend fun upsert(notebook: NotebookEntity)
@@ -344,6 +357,12 @@ interface NotebookDao {
         """,
     )
     suspend fun setSettings(id: String, title: String, language: String, template: String, pageSize: String, landscape: Boolean, now: Long)
+
+    @Query("UPDATE notebooks SET color = :color, icon = :icon, cover = :cover, term = :term WHERE id = :id")
+    suspend fun setLook(id: String, color: String, icon: String, cover: String?, term: String)
+
+    @Query("UPDATE notebooks SET archived = :archived WHERE id = :id")
+    suspend fun setArchived(id: String, archived: Boolean)
 
     @Query("UPDATE notebooks SET pinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: String, pinned: Boolean)
@@ -378,11 +397,11 @@ interface NotebookDao {
     @Query("SELECT * FROM notebooks WHERE deleted = 1 AND deletedAt IS NOT NULL AND deletedAt < :cutoff")
     suspend fun expiredNotebooks(cutoff: Long): List<NotebookEntity>
 
-    /** Individually deleted pages of notebooks that are not in the trash themselves. */
+    /** Individually deleted pages of notebooks (sections, entries) that are not in the trash themselves. */
     @Query(
         """
-        SELECT p.* FROM pages p JOIN notebooks n ON n.id = p.notebookId
-        WHERE p.deleted = 1 AND p.deletedAt IS NOT NULL AND n.deleted = 0 AND n.kind != 'BOARD'
+        SELECT p.* FROM pages p JOIN notebooks n ON n.id = p.notebookId $PAGE_PLACE
+        WHERE p.deleted = 1 AND p.deletedAt IS NOT NULL AND n.deleted = 0 AND n.kind != 'BOARD' AND $PLACE_LIVE
         """,
     )
     suspend fun trashedPages(): List<PageEntity>
@@ -411,10 +430,11 @@ interface NotebookDao {
     @Query("UPDATE notebooks SET updatedAt = :now WHERE id = :id")
     suspend fun touch(id: String, now: Long = System.currentTimeMillis())
 
-    @Query("SELECT * FROM pages WHERE notebookId = :notebookId AND deleted = 0 ORDER BY pageIndex")
+    /** Live pages in reading order: an entry's (section's) pages go to the trash with it. */
+    @Query("SELECT p.* FROM pages p $PAGE_PLACE WHERE p.notebookId = :notebookId AND p.deleted = 0 AND $PLACE_LIVE ORDER BY $PLACE_ORDER")
     fun observePages(notebookId: String): Flow<List<PageEntity>>
 
-    @Query("SELECT * FROM pages WHERE notebookId = :notebookId AND deleted = 0 ORDER BY pageIndex")
+    @Query("SELECT p.* FROM pages p $PAGE_PLACE WHERE p.notebookId = :notebookId AND p.deleted = 0 AND $PLACE_LIVE ORDER BY $PLACE_ORDER")
     suspend fun pages(notebookId: String): List<PageEntity>
 
     @Query("SELECT * FROM pages WHERE notebookId = :notebookId AND date = :epochDay AND deleted = 0 LIMIT 1")
@@ -442,8 +462,8 @@ interface NotebookDao {
     /** Pages with ink in notebooks of any kind. */
     @Query(
         """
-        SELECT COUNT(*) FROM page_ink i JOIN pages p ON p.id = i.pageId JOIN notebooks n ON n.id = p.notebookId
-        WHERE p.deleted = 0 AND n.deleted = 0
+        SELECT COUNT(*) FROM page_ink i JOIN pages p ON p.id = i.pageId JOIN notebooks n ON n.id = p.notebookId $PAGE_PLACE
+        WHERE p.deleted = 0 AND n.deleted = 0 AND $PLACE_LIVE
         """,
     )
     suspend fun countInkPages(): Int
@@ -494,8 +514,11 @@ interface NotebookDao {
     @Insert
     suspend fun insertLines(lines: List<PageLineEntity>)
 
-    /** Media files still used by an object or a background (pages in the trash included). */
-    @Query("SELECT media FROM page_objects WHERE media IS NOT NULL UNION SELECT backgroundMedia FROM pages WHERE backgroundMedia IS NOT NULL")
+    /** Media files still used by an object, a background or a notebook's cover (what is in the trash included). */
+    @Query(
+        "SELECT media FROM page_objects WHERE media IS NOT NULL UNION SELECT backgroundMedia FROM pages WHERE backgroundMedia IS NOT NULL " +
+            "UNION SELECT cover FROM notebooks WHERE cover IS NOT NULL",
+    )
     suspend fun referencedMedia(): List<String>
 
     @Query("UPDATE pages SET viewScale = :scale, viewX = :x, viewY = :y WHERE id = :id")
@@ -526,14 +549,149 @@ interface NotebookDao {
     @Query(
         """
         SELECT p.id AS pageId, p.notebookId AS notebookId, n.title AS notebookTitle, p.pageIndex AS pageIndex,
-               p.date AS date, i.recognizedText AS recognizedText, n.kind AS kind
-        FROM page_ink i JOIN pages p ON p.id = i.pageId JOIN notebooks n ON n.id = p.notebookId
-        WHERE p.deleted = 0 AND n.deleted = 0 AND i.recognizedText LIKE '%' || :query || '%'
+               p.date AS date, i.recognizedText AS recognizedText, n.kind AS kind, e.title AS entryTitle
+        FROM page_ink i JOIN pages p ON p.id = i.pageId JOIN notebooks n ON n.id = p.notebookId $PAGE_PLACE
+        WHERE p.deleted = 0 AND n.deleted = 0 AND $PLACE_LIVE AND i.recognizedText LIKE '%' || :query || '%'
           AND (:kind IS NULL OR n.kind = :kind)
         ORDER BY p.updatedAt DESC LIMIT 100
         """,
     )
     suspend fun search(query: String, kind: String? = null): List<PageSearchHit>
+}
+
+/** Sections and entries of notebooks. */
+@Dao
+interface StructureDao {
+    @Query("SELECT * FROM sections WHERE notebookId = :notebookId AND deleted = 0 ORDER BY position, id")
+    fun observeSections(notebookId: String): Flow<List<SectionEntity>>
+
+    @Query("SELECT * FROM sections WHERE notebookId = :notebookId AND deleted = 0 ORDER BY position, id")
+    suspend fun sections(notebookId: String): List<SectionEntity>
+
+    @Query("SELECT * FROM sections WHERE id = :id")
+    suspend fun section(id: String): SectionEntity?
+
+    @Insert
+    suspend fun insertSections(sections: List<SectionEntity>)
+
+    @Query("UPDATE sections SET title = :title, color = :color WHERE id = :id")
+    suspend fun setSection(id: String, title: String, color: String)
+
+    @Query("UPDATE sections SET position = :position WHERE id = :id")
+    suspend fun setSectionPosition(id: String, position: Int)
+
+    @Query("UPDATE sections SET deleted = 1, deletedAt = :now WHERE id = :id AND deleted = 0")
+    suspend fun trashSection(id: String, now: Long)
+
+    @Query("UPDATE sections SET deleted = 0, deletedAt = NULL WHERE id = :id")
+    suspend fun untrashSection(id: String)
+
+    @Query("DELETE FROM sections WHERE id = :id")
+    suspend fun deleteSectionRow(id: String)
+
+    @Query("DELETE FROM sections WHERE notebookId = :notebookId")
+    suspend fun deleteSectionsOf(notebookId: String)
+
+    /** Deleted sections of notebooks that are not in the trash themselves. */
+    @Query("SELECT s.* FROM sections s JOIN notebooks n ON n.id = s.notebookId WHERE s.deleted = 1 AND n.deleted = 0")
+    suspend fun trashedSections(): List<SectionEntity>
+
+    @Query("SELECT * FROM sections WHERE deleted = 1 AND deletedAt < :cutoff")
+    suspend fun expiredSections(cutoff: Long): List<SectionEntity>
+
+    @Query(
+        "SELECT s.*, n.title AS notebookTitle, n.pageSize AS pageSize FROM sections s JOIN notebooks n ON n.id = s.notebookId " +
+            "WHERE s.deleted = 0 AND n.deleted = 0 ORDER BY n.archived, n.title COLLATE NOCASE, n.id, s.position, s.id",
+    )
+    suspend fun sectionChoices(): List<SectionChoice>
+
+    @Query(
+        "SELECT e.*, (SELECT COUNT(*) FROM pages p WHERE p.entryId = e.id AND p.deleted = 0) AS pageCount " +
+            "FROM entries e JOIN sections s ON s.id = e.sectionId " +
+            "WHERE s.notebookId = :notebookId AND s.deleted = 0 AND e.deleted = 0 ORDER BY e.position, e.id",
+    )
+    fun observeEntries(notebookId: String): Flow<List<EntryWithCount>>
+
+    @Query("SELECT * FROM entries WHERE sectionId = :sectionId AND deleted = 0 ORDER BY position, id")
+    suspend fun entries(sectionId: String): List<EntryEntity>
+
+    @Query("SELECT id FROM entries WHERE sectionId = :sectionId")
+    suspend fun allEntryIds(sectionId: String): List<String>
+
+    @Query("SELECT * FROM entries WHERE id = :id")
+    suspend fun entry(id: String): EntryEntity?
+
+    @Query("SELECT * FROM entries WHERE id = :id")
+    fun observeEntry(id: String): Flow<EntryEntity?>
+
+    @Insert
+    suspend fun insertEntries(entries: List<EntryEntity>)
+
+    @Query("UPDATE entries SET title = :title, autoTitle = 0, updatedAt = :now WHERE id = :id")
+    suspend fun renameEntry(id: String, title: String, now: Long)
+
+    /** Follows the first recognised line; a title the user typed meanwhile stays. */
+    @Query("UPDATE entries SET title = :title WHERE id = :id AND autoTitle = 1 AND title != :title")
+    suspend fun setAutoTitle(id: String, title: String): Int
+
+    @Query("UPDATE entries SET sectionId = :sectionId, position = :position WHERE id = :id")
+    suspend fun setEntryPlace(id: String, sectionId: String, position: Int)
+
+    @Query("UPDATE pages SET notebookId = :notebookId WHERE entryId = :entryId")
+    suspend fun setPagesNotebook(entryId: String, notebookId: String)
+
+    @Query("UPDATE entries SET updatedAt = :now WHERE id = :id")
+    suspend fun touchEntry(id: String, now: Long)
+
+    @Query("UPDATE entries SET deleted = 1, deletedAt = :now WHERE id = :id AND deleted = 0")
+    suspend fun trashEntry(id: String, now: Long)
+
+    @Query("UPDATE entries SET deleted = 0, deletedAt = NULL WHERE id = :id")
+    suspend fun untrashEntry(id: String)
+
+    @Query("DELETE FROM entries WHERE id = :id")
+    suspend fun deleteEntryRow(id: String)
+
+    @Query("DELETE FROM entries WHERE sectionId IN (SELECT id FROM sections WHERE notebookId = :notebookId)")
+    suspend fun deleteEntriesOf(notebookId: String)
+
+    /** Deleted entries whose section and notebook are not in the trash themselves. */
+    @Query(
+        "SELECT e.* FROM entries e JOIN sections s ON s.id = e.sectionId JOIN notebooks n ON n.id = s.notebookId " +
+            "WHERE e.deleted = 1 AND s.deleted = 0 AND n.deleted = 0",
+    )
+    suspend fun trashedEntries(): List<EntryEntity>
+
+    @Query("SELECT * FROM entries WHERE deleted = 1 AND deletedAt < :cutoff")
+    suspend fun expiredEntries(cutoff: Long): List<EntryEntity>
+
+    @Query("SELECT * FROM pages WHERE entryId = :entryId AND deleted = 0 ORDER BY pageIndex, id")
+    fun observePages(entryId: String): Flow<List<PageEntity>>
+
+    @Query("SELECT * FROM pages WHERE entryId = :entryId AND deleted = 0 ORDER BY pageIndex, id")
+    suspend fun pages(entryId: String): List<PageEntity>
+
+    @Query("SELECT id FROM pages WHERE entryId = :entryId")
+    suspend fun allPageIds(entryId: String): List<String>
+
+    /** The first live page of each entry of the notebook. */
+    @Query(
+        """
+        SELECT p.* FROM pages p WHERE p.notebookId = :notebookId AND p.entryId IS NOT NULL AND p.deleted = 0
+          AND NOT EXISTS (
+            SELECT 1 FROM pages q WHERE q.entryId = p.entryId AND q.deleted = 0
+              AND (q.pageIndex < p.pageIndex OR (q.pageIndex = p.pageIndex AND q.id < p.id)))
+        """,
+    )
+    fun observeFirstPages(notebookId: String): Flow<List<PageEntity>>
+
+    @Query(
+        "SELECT e.id AS entryId, e.title AS title, s.title AS sectionTitle, n.id AS notebookId, n.title AS notebookTitle, e.date AS date, " +
+            "(SELECT p.id FROM pages p WHERE p.entryId = e.id AND p.deleted = 0 ORDER BY p.pageIndex, p.id LIMIT 1) AS pageId " +
+            "FROM entries e JOIN sections s ON s.id = e.sectionId JOIN notebooks n ON n.id = s.notebookId " +
+            "WHERE e.deleted = 0 AND s.deleted = 0 AND n.deleted = 0 ORDER BY e.updatedAt DESC",
+    )
+    suspend fun entryPlaces(): List<EntryPlace>
 }
 
 @Dao

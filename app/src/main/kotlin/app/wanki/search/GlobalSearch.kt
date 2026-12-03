@@ -1,5 +1,6 @@
 package app.wanki.search
 
+import app.wanki.data.EntryPlace
 import app.wanki.data.NotebookKind
 import app.wanki.data.PageSearchHit
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,8 @@ sealed interface SearchTarget {
     data class Card(val id: String) : SearchTarget
     data class Text(val id: String) : SearchTarget
     data class Page(val hit: PageSearchHit) : SearchTarget
+    /** An entry of a notebook, found by its title. */
+    data class Entry(val place: EntryPlace) : SearchTarget
 }
 
 /** One result: [title] and [detail] are plain text; [key] is unique within its group. */

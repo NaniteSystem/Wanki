@@ -25,7 +25,8 @@ object RouteCodec {
         is Route.Practice -> name("Practice", opt(route.glyph), str(route.language), opt(route.textId), opt(route.pieceId))
         Route.Notebooks -> name("Notebooks")
         is Route.Notebook -> name("Notebook", str(route.id), opt(route.pageId), opt(route.highlight), opt(route.area))
-        is Route.PageGrid -> name("PageGrid", str(route.notebookId))
+        is Route.NotebookHome -> name("NotebookHome", str(route.id), opt(route.sectionId))
+        is Route.PageGrid -> name("PageGrid", str(route.notebookId), opt(route.pageId))
         Route.Notes -> name("Notes")
         is Route.Note -> name("Note", opt(route.id))
         Route.Diary -> name("Diary")
@@ -61,7 +62,8 @@ object RouteCodec {
             "Practice" -> Route.Practice(unOpt(f[0]), unStr(f[1]), f.getOrNull(2)?.let(::unOpt), f.getOrNull(3)?.let(::unOpt))
             "Notebooks" -> Route.Notebooks
             "Notebook" -> Route.Notebook(unStr(f[0]), unOpt(f[1]), f.getOrNull(2)?.let(::unOpt), f.getOrNull(3)?.let(::unOpt))
-            "PageGrid" -> Route.PageGrid(unStr(f[0]))
+            "NotebookHome" -> Route.NotebookHome(unStr(f[0]), f.getOrNull(1)?.let(::unOpt))
+            "PageGrid" -> Route.PageGrid(unStr(f[0]), f.getOrNull(1)?.let(::unOpt))
             "Notes" -> Route.Notes
             "Note" -> Route.Note(unOpt(f[0]))
             "Diary" -> Route.Diary

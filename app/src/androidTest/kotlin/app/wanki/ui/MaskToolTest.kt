@@ -71,6 +71,7 @@ class MaskToolTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasText("стр. 1 из 1"), 10_000)
         rule.waitUntil(10_000) { rule.runOnUiThread { InkTiles.live().any { it !in before && it.layer.strokes.isNotEmpty() } } }
         val layer = rule.runOnUiThread { InkTiles.live().first { it !in before }.layer }

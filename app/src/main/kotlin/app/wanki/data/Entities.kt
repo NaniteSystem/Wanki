@@ -18,8 +18,8 @@ enum class NotebookKind { NOTEBOOK, DIARY, BOARD }
 /** [ENDLESS] pages have no fixed size: the canvas grows with the content. */
 enum class PageSize { A4, A5, ENDLESS }
 
-/** What the trash holds: a whole notebook, board or note, or one page of a notebook / one diary day. */
-enum class TrashKind { NOTEBOOK, BOARD, NOTE, PAGE, DIARY_DAY }
+/** What the trash holds: a whole notebook, board or note, a section or entry of a notebook, one page / one diary day. */
+enum class TrashKind { NOTEBOOK, BOARD, NOTE, SECTION, ENTRY, PAGE, DIARY_DAY }
 
 /** Deleted items stay this many days, then are removed for good. */
 const val TRASH_DAYS = 30
@@ -175,12 +175,82 @@ data class NotebookEntity(
     val pageSize: String = PageSize.A4.name,
     /** Orientation of new pages. */
     val landscape: Boolean = false,
+    /** A [SubjectColor] name; "" = one picked from the id. */
+    val color: String = "",
+    /** A [SubjectIcon] name; "" = the first letter of the title. */
+    val icon: String = "",
+    /** null = plain colour, `builtin:<`[CoverPattern]`>`, or a picture in the media store (`page-*` file). */
+    val cover: String? = null,
+    /** Semester or group, as the user wrote it; the shelf filters by it. */
+    val term: String = "",
+    /** Archived notebooks are shown only by the shelf's archive filter. */
+    val archived: Boolean = false,
 )
 
-@Entity(tableName = "pages", indices = [Index("notebookId")])
+/** How a notebook looks on the shelf, and its semester. */
+data class NotebookLook(val color: String = "", val icon: String = "", val cover: String? = null, val term: String = "")
+
+/** A section of a notebook («Лекции», «Семинары»…). Its entries stay as they are while it is in the trash. */
+@Entity(tableName = "sections", indices = [Index("notebookId")])
+data class SectionEntity(
+    @PrimaryKey val id: String = newId(),
+    val notebookId: String,
+    val title: String,
+    /** A [SubjectColor] name. */
+    val color: String,
+    val position: Int,
+    val deleted: Boolean = false,
+    val deletedAt: Long? = null,
+)
+
+/** An entry of a section: a lecture, a seminar, a piece of homework. It owns pages ([PageEntity.entryId]). */
+@Entity(tableName = "entries", indices = [Index("sectionId")])
+data class EntryEntity(
+    @PrimaryKey val id: String = newId(),
+    val sectionId: String,
+    val title: String,
+    /** Epoch day of the class. */
+    val date: Long,
+    /** Lecture number within the section; null = not numbered. */
+    val number: Int? = null,
+    val position: Int,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    /** The title was not typed by the user: it follows the first recognised line of the first page. */
+    val autoTitle: Boolean = false,
+    val deleted: Boolean = false,
+    val deletedAt: Long? = null,
+)
+
+data class EntryWithCount(
+    @Embedded val entry: EntryEntity,
+    @ColumnInfo(name = "pageCount") val pageCount: Int,
+)
+
+/** A section an entry can be moved to, with its notebook. */
+data class SectionChoice(
+    @Embedded val section: SectionEntity,
+    val notebookTitle: String,
+    val pageSize: String,
+)
+
+/** A live entry with where it is, for the search by entry titles. */
+data class EntryPlace(
+    val entryId: String,
+    val title: String,
+    val sectionTitle: String,
+    val notebookId: String,
+    val notebookTitle: String,
+    val date: Long,
+    /** Its first page. */
+    val pageId: String?,
+)
+
+@Entity(tableName = "pages", indices = [Index("notebookId"), Index("entryId")])
 data class PageEntity(
     @PrimaryKey val id: String = newId(),
     val notebookId: String,
+    /** Order within the entry (notebooks); 0 on a board. */
     val pageIndex: Int,
     val template: String,
     /** Epoch day, for diary pages. */
@@ -197,6 +267,8 @@ data class PageEntity(
     val backgroundMedia: String? = null,
     /** PDF page index of [backgroundMedia]; null = the media is a picture. */
     val backgroundPage: Int? = null,
+    /** The entry a notebook page belongs to; null for diary pages and boards. */
+    val entryId: String? = null,
 )
 
 enum class PageObjectKind { TEXT, IMAGE, MASK }
@@ -295,6 +367,7 @@ data class CardWithNote(
 data class NotebookWithCount(
     @Embedded val notebook: NotebookEntity,
     @ColumnInfo(name = "pageCount") val pageCount: Int,
+    @ColumnInfo(name = "entryCount") val entryCount: Int,
 )
 
 data class PageSearchHit(
@@ -306,6 +379,8 @@ data class PageSearchHit(
     val recognizedText: String,
     /** Kind of the notebook the page belongs to ([NotebookKind] name). */
     val kind: String,
+    /** The page's entry (notebooks only); [pageIndex] counts within it. */
+    val entryTitle: String? = null,
 )
 
 data class DayCount(val day: Long, val n: Int, val ok: Int)

@@ -75,6 +75,7 @@ class PageObjectsUiTest {
         rule.onNodeWithTag("tab-$tab").performClick()
         rule.waitUntilAtLeastOneExists(hasText(title), 10_000)
         rule.onNode(hasText(title)).performClick()
+        if (tab == "Тетради") rule.openFirstEntry()
         pageText?.let { rule.waitUntilAtLeastOneExists(hasText(it), 10_000) }
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         return layerAfter(before)

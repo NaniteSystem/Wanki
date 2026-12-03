@@ -48,6 +48,7 @@ class PageGridTest {
         rule.onNodeWithTag("tab-Тетради").performClick()
         rule.waitUntilAtLeastOneExists(hasText("$name $stamp"), 10_000)
         rule.onNode(hasText("$name $stamp")).performClick()
+        rule.openFirstEntry()
         rule.waitUntilAtLeastOneExists(hasTestTag("pages-grid"), 10_000)
         rule.onNodeWithTag("pages-grid").performClick()
         // the grid is filled from the pages flow: wait for the last cell, not just the first
