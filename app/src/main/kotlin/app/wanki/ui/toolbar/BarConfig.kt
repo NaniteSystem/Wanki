@@ -6,7 +6,7 @@ import app.wanki.input.ToolSelection
 /** What can be on the floating toolbar. */
 enum class BarItem(val tool: ToolKind? = null) {
     PEN(ToolKind.PEN), MARKER(ToolKind.MARKER), HIGHLIGHTER(ToolKind.HIGHLIGHTER), ERASER(ToolKind.ERASER),
-    LASSO(ToolKind.LASSO), TEXT(ToolKind.TEXT), MASK(ToolKind.MASK), COLORS, UNDO, REDO,
+    LASSO(ToolKind.LASSO), TEXT(ToolKind.TEXT), MASK(ToolKind.MASK), COLORS, FAVORITES, UNDO, REDO,
 }
 
 /** The toolbar as the user arranged it: every item once, in order, and which of them are not on the bar. Pure. */

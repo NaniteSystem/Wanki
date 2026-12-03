@@ -30,8 +30,8 @@ data class InkAffine(val a: Float, val b: Float, val c: Float, val d: Float, val
     fun apply(x: Float, y: Float): Pair<Float, Float> = (a * x + c * y + tx) to (b * x + d * y + ty)
 
     /**
-     * The stroke moved by this map: every point, the brush width (× √|det|), and the pen orientation turned
-     * with the map. Pressure, tilt and time stay.
+     * The stroke moved by this map: every point, the brush width (× √|det|), and the pen orientation and the
+     * direction of a flat nib turned with the map. Pressure, tilt and time stay.
      */
     fun apply(stroke: InkStroke): InkStroke {
         if (isIdentity) return stroke
@@ -41,7 +41,8 @@ data class InkAffine(val a: Float, val b: Float, val c: Float, val d: Float, val
             p.copy(x = a * p.x + c * p.y + tx, y = b * p.x + d * p.y + ty, orientationRadians = o)
         }
         val k = sqrt(abs(determinant))
-        return stroke.copy(points = points, brush = if (k == 1f) stroke.brush else stroke.brush.copy(size = stroke.brush.size * k))
+        val brush = stroke.brush.turned(turn)
+        return stroke.copy(points = points, brush = if (k == 1f) brush else brush.copy(size = brush.size * k))
     }
 
     companion object {

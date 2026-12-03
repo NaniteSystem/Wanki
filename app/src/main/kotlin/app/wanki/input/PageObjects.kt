@@ -79,6 +79,24 @@ data class PageObject(
         return ux in x..x + w && uy in y..y + h
     }
 
+    /** Whether the segment a–b comes within [radius] of the turned box. */
+    fun reachedBy(ax: Float, ay: Float, bx: Float, by: Float, radius: Float): Boolean {
+        // in the box's own axes it is the segment against the box grown by the radius (its corners a little generous)
+        val (px, py) = unturned(ax, ay)
+        val (qx, qy) = unturned(bx, by)
+        var from = 0f
+        var to = 1f
+        fun within(p: Float, d: Float, low: Float, high: Float): Boolean {
+            if (d == 0f) return p in low..high
+            val t0 = (low - p) / d
+            val t1 = (high - p) / d
+            from = maxOf(from, minOf(t0, t1))
+            to = minOf(to, maxOf(t0, t1))
+            return from <= to
+        }
+        return within(px, qx - px, x - radius, x + w + radius) && within(py, qy - py, y - radius, y + h + radius)
+    }
+
     /** The axis-aligned box around the turned object. */
     fun bounds(): InkRect {
         val c = corners()

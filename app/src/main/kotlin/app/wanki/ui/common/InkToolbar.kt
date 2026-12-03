@@ -1,6 +1,14 @@
 package app.wanki.ui.common
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +58,11 @@ import app.wanki.R
 import app.wanki.input.EraserMode
 import app.wanki.input.EraserSettings
 import app.wanki.input.EraserSize
+import app.wanki.input.EraserTarget
+import app.wanki.input.HexColor
+import app.wanki.input.ColorPalette
+import app.wanki.input.Palettes
+import app.wanki.graph
 import app.wanki.input.InkLayer
 import app.wanki.input.ToolKind
 import app.wanki.input.ToolSelection
@@ -135,14 +148,14 @@ private fun ToolButton(
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(
-            onClick = { if (selected && kind.hasOptions) open = true else onTool(tool.copy(kind = kind)) },
+            onClick = { if (selected && kind.hasOptions) open = true else onTool(tool.pick(kind)) },
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                 contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current,
             ),
             modifier = Modifier.testTag("tool-${kind.name}"),
         ) {
-            Icon(painterResource(kind.icon()), contentDescription = kind.label())
+            Icon(painterResource(kind.icon(tool)), contentDescription = kind.label())
             if (selected && kind.hasColor) ToolColorDot(tool.color, Modifier.align(Alignment.BottomCenter))
         }
         if (open) {
@@ -170,46 +183,23 @@ private fun ToolOptions(tool: ToolSelection, onTool: (ToolSelection) -> Unit, on
     }
     if (custom) CustomColorDialog(
         initial = tool.color,
-        onPick = { onTool(tool.copy(color = it)); onDismiss() },
+        onPick = { onTool(tool.withArgb(it)); onDismiss() },
         onDismiss = { custom = false; onDismiss() },
     )
 }
 
-/** Colour, width and opacity of the selected tool; a tool that leaves no ink has only the colour. */
-@Composable
-internal fun ToolOptionsContent(tool: ToolSelection, onTool: (ToolSelection) -> Unit, onCustom: () -> Unit) {
-    Column(Modifier.testTag("tool-options").padding(horizontal = 8.dp).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ColorChoices(tool.color, onPick = { onTool(tool.copy(color = it)) }, onCustom = onCustom)
-        if (tool.kind.draws) {
-            Row {
-                ToolSelection.SIZES.forEachIndexed { i, s ->
-                    val selected = tool.size == s
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape)
-                            .semantics { contentDescription = "Толщина ${i + 1} из ${ToolSelection.SIZES.size}" }
-                            .clickable { onTool(tool.copy(size = s)) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier.size((s * 2f + 4f).dp).background(
-                                if (selected) AppTheme.tokens.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                CircleShape,
-                            ),
-                        )
-                    }
-                }
-            }
-            val percent = (tool.opacity * 100).roundToInt()
-            Text("Непрозрачность: $percent %", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp))
-            Slider(
-                tool.opacity, { onTool(tool.withOpacity((it * 20).roundToInt() / 20f)) }, valueRange = ToolSelection.MIN_OPACITY..1f,
-                modifier = Modifier.padding(horizontal = 8.dp).semantics { contentDescription = "Непрозрачность" }.testTag("tool-opacity"),
-            )
-        }
-    }
+private fun EraserMode.label() = when (this) {
+    EraserMode.WHOLE -> "Целиком"
+    EraserMode.PARTIAL -> "Частично"
+    EraserMode.AREA -> "Обвести и стереть"
 }
 
-private fun EraserMode.label() = if (this == EraserMode.WHOLE) "Целиком" else "Частично"
+private fun EraserTarget.label() = when (this) {
+    EraserTarget.INK -> "Всё написанное"
+    EraserTarget.HIGHLIGHTER -> "Только выделитель"
+    EraserTarget.TAPE -> "Только скотч"
+    EraserTarget.PICTURES -> "Только картинки"
+}
 
 private fun EraserSize.label() = when (this) {
     EraserSize.S -> "Маленький"
@@ -217,21 +207,40 @@ private fun EraserSize.label() = when (this) {
     EraserSize.L -> "Большой"
 }
 
-/** Popup of the eraser: whole or partial, and three sizes. */
+/** Popup of the eraser (notes have no tape or pictures to erase). */
 @Composable
 private fun EraserOptions(eraser: EraserSettings, onEraser: (EraserSettings) -> Unit, onDismiss: () -> Unit) {
     AppMenu(expanded = true, onDismissRequest = onDismiss) { EraserOptionsContent(eraser, onEraser) }
 }
 
+/** How the eraser erases; on a page ([onClear]) also what, «Очистить страницу» and whether the tool before comes back. */
 @Composable
-internal fun EraserOptionsContent(eraser: EraserSettings, onEraser: (EraserSettings) -> Unit) {
+internal fun EraserOptionsContent(eraser: EraserSettings, onEraser: (EraserSettings) -> Unit, objects: Boolean = false, onClear: (() -> Unit)? = null) {
     Column(Modifier.testTag("eraser-options").padding(horizontal = 8.dp).width(IntrinsicSize.Max)) {
         EraserMode.entries.forEach { m ->
             EraserChoice("eraser-${m.name}", m.label(), eraser.mode == m, null) { onEraser(eraser.copy(mode = m)) }
         }
+        if (eraser.mode != EraserMode.AREA) {
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            EraserSize.entries.forEach { sz ->
+                EraserChoice("eraser-size-${sz.name}", sz.label(), eraser.size == sz, sz.radiusDp) { onEraser(eraser.copy(size = sz)) }
+            }
+        }
+        if (onClear == null) return@Column
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        EraserSize.entries.forEach { sz ->
-            EraserChoice("eraser-size-${sz.name}", sz.label(), eraser.size == sz, sz.radiusDp) { onEraser(eraser.copy(size = sz)) }
+        EraserTarget.entries.filter { objects || it.takesInk }.forEach { t ->
+            EraserChoice("eraser-target-${t.name}", t.label(), eraser.target == t, null) { onEraser(eraser.copy(target = t)) }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(eraser.back, role = Role.Switch) { onEraser(eraser.copy(back = it)) }.testTag("eraser-back"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Стёр — прежний инструмент", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp))
+            Switch(eraser.back, onCheckedChange = null)
+        }
+        TextButton(onClick = onClear, modifier = Modifier.heightIn(min = 48.dp).testTag("eraser-clear")) {
+            Text(if (eraser.target == EraserTarget.INK) "Очистить страницу" else "Стереть на всей странице")
         }
     }
 }
@@ -255,10 +264,12 @@ private fun EraserChoice(tag: String, label: String, selected: Boolean, radiusDp
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Swatch(color: Int, selected: Boolean, description: String, tag: String, onClick: () -> Unit) {
+internal fun Swatch(color: Int, selected: Boolean, description: String, tag: String, onLongClick: (() -> Unit)? = null, longLabel: String = "Убрать", onClick: () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = description }.clickable(onClick = onClick).testTag(tag),
+        Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = description; this.selected = selected }
+            .combinedClickable(onLongClickLabel = longLabel.takeIf { onLongClick != null }, onLongClick = onLongClick, onClick = onClick).testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -273,21 +284,69 @@ private fun Swatch(color: Int, selected: Boolean, description: String, tag: Stri
 }
 
 /**
- * The colour row shared by the pen popup and the lasso's «Цвет…»: the palette (swatches tagged `color-<index>`) and
- * «Свой цвет» ([onCustom]).
+ * The colours shared by the pen popup and the lasso's «Цвет…»: a palette of the user's choice (swatches tagged
+ * `color-<index>`), «Свой цвет» ([onCustom]) and, where there is a page to take it from, the pipette. A long press on a
+ * colour of an own palette takes it out.
  */
 @Composable
-fun ColorChoices(selected: Int?, onPick: (Int) -> Unit, onCustom: () -> Unit) {
+fun ColorChoices(selected: Int?, onPick: (Int) -> Unit, onCustom: () -> Unit, onPipette: (() -> Unit)? = null) {
+    val settings = LocalContext.current.graph.settings
+    val own = settings.palettes
+    val all = Palettes.BuiltIn + own
+    val shown = settings.palette.coerceIn(0, all.lastIndex)
+    val ownIndex = shown - Palettes.BuiltIn.size
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ToolSelection.PALETTE.chunked(4).forEachIndexed { row, colors ->
+        PaletteChoice(all, shown, onShow = { settings.palette = it }) {
+            settings.palettes = Palettes.added(own, selected ?: ToolSelection.DEFAULT_INK)
+            settings.palette = Palettes.BuiltIn.size + settings.palettes.lastIndex
+        }
+        val colors = all[shown].colors
+        colors.indices.chunked(PALETTE_ROW).forEach { row ->
             Row {
-                colors.forEachIndexed { i, c ->
-                    val name = COLOR_NAMES.getOrElse(row * 4 + i) { "" }
-                    Swatch(c, selected = selected == c, description = "Цвет: $name", tag = "color-${row * 4 + i}") { onPick(c) }
+                for (i in row) {
+                    val name = if (shown == 0) COLOR_NAMES.getOrElse(i) { "" } else HexColor.format(colors[i])
+                    Swatch(
+                        colors[i], selected = selected == colors[i], description = "Цвет: $name", tag = "color-$i",
+                        onLongClick = if (ownIndex < 0) null else ({ settings.palettes = Palettes.without(own, ownIndex, i) }),
+                    ) { onPick(colors[i]) }
                 }
             }
         }
-        TextButton(onClick = onCustom, modifier = Modifier.heightIn(min = 48.dp).testTag("color-custom")) { Text("Свой цвет") }
+        if (ownIndex >= 0 && selected != null && selected !in colors && colors.size < Palettes.MAX_COLORS) TextButton(
+            onClick = { settings.palettes = Palettes.with(own, ownIndex, selected) }, modifier = Modifier.heightIn(min = 48.dp).testTag("palette-add"),
+        ) { Text("Добавить текущий цвет в набор") }
+        Row {
+            TextButton(onClick = onCustom, modifier = Modifier.heightIn(min = 48.dp).testTag("color-custom")) { Text("Свой цвет") }
+            if (onPipette != null) TextButton(onClick = onPipette, modifier = Modifier.heightIn(min = 48.dp).testTag("color-pipette")) {
+                Icon(painterResource(R.drawable.ic_colorize), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+                Text("Пипетка")
+            }
+        }
+    }
+}
+
+private const val PALETTE_ROW = 4
+
+@Composable
+private fun PaletteChoice(all: List<ColorPalette>, shown: Int, onShow: (Int) -> Unit, onNew: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("palette")) {
+            Text(all[shown].name)
+            Icon(painterResource(R.drawable.ic_expand_more), contentDescription = "Выбрать набор цветов", modifier = Modifier.padding(start = 4.dp).size(20.dp))
+        }
+        AppMenu(expanded = open, onDismissRequest = { open = false }) {
+            all.forEachIndexed { i, p ->
+                DropdownMenuItem(
+                    text = { Text(p.name) }, onClick = { open = false; onShow(i) }, modifier = Modifier.testTag("palette-$i"),
+                    trailingIcon = if (i == shown) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = "Выбран") }) else null,
+                )
+            }
+            if (all.size < Palettes.BuiltIn.size + Palettes.MAX_OWN) DropdownMenuItem(
+                text = { Text("Новый набор") }, onClick = { open = false; onNew() }, modifier = Modifier.testTag("palette-new"),
+                leadingIcon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+            )
+        }
     }
 }
 
@@ -301,17 +360,22 @@ fun ColorPickDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
         text = { ColorChoices(null, onPick = onPick, onCustom = { custom = true }) },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
-    else CustomColorDialog(ToolSelection.DEFAULT_INK, onPick = onPick, onDismiss = onDismiss)
+    else CustomColorDialog(ToolSelection.DEFAULT_INK, onPick = { onPick(it or 0xFF000000.toInt()) }, onDismiss = onDismiss)
 }
 
-/** Hue, saturation and brightness, so any colour can be picked, grey and white too (saturation 0). */
+/** Hue, saturation and brightness, so any colour can be picked, grey and white too (saturation 0), or its HEX code (with alpha: its transparency). */
 @Composable
 fun CustomColorDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
     var hue by remember { mutableFloatStateOf(hsv[0]) }
     var sat by remember { mutableFloatStateOf(hsv[1]) }
     var value by remember { mutableFloatStateOf(hsv[2]) }
-    val color = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value))
+    val slid = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value))
+    // while null the sliders say; a code that cannot be read yet is kept as typed
+    var hex by remember { mutableStateOf<String?>(null) }
+    val typed = hex?.let(HexColor::parse)
+    val color = typed ?: slid
+    val slide = { change: () -> Unit -> hex = null; change() }
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Свой цвет") },
@@ -324,16 +388,29 @@ fun CustomColorDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit
                 Text("Оттенок", style = MaterialTheme.typography.labelMedium)
                 // at full saturation and brightness, so the rainbow stays readable for a grey or dark current colour
                 val hueStops = remember { (0..6).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 60f, 1f, 1f))) } }
-                GradientSlider(hue, { hue = it }, 0f..360f, hueStops, "Оттенок", "custom-hue")
+                GradientSlider(hue, { slide { hue = it } }, 0f..360f, hueStops, "Оттенок", "custom-hue")
                 Text("Насыщенность", style = MaterialTheme.typography.labelMedium)
                 val satStops = listOf(0f, 1f).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, it, value.coerceAtLeast(0.5f)))) }
-                GradientSlider(sat, { sat = it }, 0f..1f, satStops, "Насыщенность", "custom-saturation")
+                GradientSlider(sat, { slide { sat = it } }, 0f..1f, satStops, "Насыщенность", "custom-saturation")
                 Text("Яркость", style = MaterialTheme.typography.labelMedium)
                 val valueStops = listOf(0f, 1f).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, it))) }
-                GradientSlider(value, { value = it }, 0f..1f, valueStops, "Яркость", "custom-value")
+                GradientSlider(value, { slide { value = it } }, 0f..1f, valueStops, "Яркость", "custom-value")
+                OutlinedTextField(
+                    value = hex ?: HexColor.format(color),
+                    onValueChange = { text ->
+                        hex = text.take(9)
+                        HexColor.parse(text)?.let { c ->
+                            val v = FloatArray(3).also { android.graphics.Color.colorToHSV(c, it) }
+                            hue = v[0]; sat = v[1]; value = v[2]
+                        }
+                    },
+                    label = { Text("HEX") }, singleLine = true, isError = hex != null && typed == null,
+                    supportingText = { Text("#RRGGBB или #AARRGGBB с прозрачностью") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("custom-hex"),
+                )
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(color) }) { Text("Готово") } },
+        confirmButton = { TextButton(onClick = { onPick(color) }, enabled = hex == null || typed != null) { Text("Готово") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
 }

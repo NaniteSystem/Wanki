@@ -25,6 +25,7 @@ import app.wanki.data.PageTemplate
 import app.wanki.data.Repository
 import app.wanki.ink.InkRect
 import app.wanki.ink.InkStroke
+import app.wanki.ink.PaintOrder
 import app.wanki.input.PageBackgrounds
 import app.wanki.input.PageObject
 import app.wanki.input.PictureState
@@ -178,12 +179,12 @@ class PdfExporter(private val context: Context, private val repository: Reposito
         val objects = repository.pageObjects(page.id).mapNotNull { it.toModelOrNull() }.sortedWith(PageObject.ORDER)
         var bottom = 0f
         if (size == PageSize.ENDLESS) {
-            for (s in strokes) s.bounds()?.let { bottom = maxOf(bottom, it.bottom + s.brush.size / 2) }
+            for (s in strokes) s.bounds()?.let { bottom = maxOf(bottom, it.bottom + s.brush.reach) }
             for (o in objects) bottom = maxOf(bottom, o.bounds().bottom)
         }
         return Loaded(
             page, runCatching { PageTemplate.valueOf(page.template) }.getOrDefault(PageTemplate.BLANK),
-            outlines(strokes), ink is InkLoad.Unreadable, objects, bottom,
+            outlines(PaintOrder.of(strokes)), ink is InkLoad.Unreadable, objects, bottom,
         )
     }
 

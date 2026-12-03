@@ -57,6 +57,7 @@ import androidx.compose.ui.window.PopupProperties
 import app.wanki.R
 import app.wanki.data.Settings
 import app.wanki.input.EraserSettings
+import app.wanki.input.FavoritePens
 import app.wanki.input.ToolKind
 import app.wanki.input.ToolSelection
 import app.wanki.ui.common.AppBar
@@ -137,6 +138,10 @@ fun FloatingToolbar(
     compact: Boolean,
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The pipette is asked for; null: there is none. */
+    onPipette: (() -> Unit)? = null,
+    /** «Очистить страницу» (of what the eraser takes). */
+    onClear: (() -> Unit)? = null,
 ) {
     val cell = if (compact) COMPACT_CELL else CELL
     val shape = MaterialTheme.shapes.extraLarge
@@ -188,7 +193,7 @@ fun FloatingToolbar(
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides cell) {
                 Wrapped(vertical) {
                     Grip(vertical, cell)
-                    BarItems(settings, bar, cell, tool, onTool, eraser, onEraser, history, objects, side)
+                    BarItems(settings, bar, cell, tool, onTool, eraser, onEraser, history, objects, side, onPipette, onClear)
                     HideButton(cell, onHide)
                 }
             }
@@ -224,12 +229,13 @@ private fun HideButton(cell: Dp, onHide: () -> Unit) {
 @Composable
 private fun BarItems(
     settings: Settings, bar: BarState, cell: Dp, tool: ToolSelection, onTool: (ToolSelection) -> Unit, eraser: EraserSettings, onEraser: (EraserSettings) -> Unit,
-    history: UndoRedo, objects: Boolean, side: BarSide,
+    history: UndoRedo, objects: Boolean, side: BarSide, onPipette: (() -> Unit)?, onClear: (() -> Unit)?,
 ) {
     for (item in settings.barConfig.items(objects)) key(item) {
         when {
-            item.tool != null -> BarTool(item.tool, cell, tool, onTool, eraser, onEraser, bar, side)
-            item == BarItem.COLORS -> settings.quickColors.forEachIndexed { i, c ->
+            item.tool != null -> BarTool(item.tool, cell, tool, onTool, eraser, onEraser, bar, side, settings, objects, onPipette, onClear)
+            item == BarItem.FAVORITES -> Favorites(settings, cell, tool, onTool, bar, side)
+            item == BarItem.COLORS -> (tool.traits.slots ?: settings.quickColors).forEachIndexed { i, c ->
                 QuickColor(i, c, cell, tool.kind.hasColor && tool.color == c) { onTool(tool.withColor(c)) }
             }
             item == BarItem.UNDO -> BarButton(R.drawable.ic_undo, "Отменить", "undo", cell, history.canUndo, history::undo)
@@ -265,32 +271,45 @@ private fun QuickColor(i: Int, color: Int, cell: Dp, selected: Boolean, onClick:
 @Composable
 private fun BarTool(
     kind: ToolKind, cell: Dp, tool: ToolSelection, onTool: (ToolSelection) -> Unit, eraser: EraserSettings, onEraser: (EraserSettings) -> Unit, bar: BarState, side: BarSide,
+    settings: Settings, objects: Boolean, onPipette: (() -> Unit)?, onClear: (() -> Unit)?,
 ) {
     val selected = tool.kind == kind
     var open by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf(false) }
     Box {
         IconButton(
-            onClick = { if (!selected) onTool(tool.copy(kind = kind)) else if (kind.hasOptions) open = true },
+            onClick = { if (!selected) onTool(tool.pick(kind)) else if (kind.hasOptions) open = true },
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                 contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current,
             ),
             modifier = Modifier.size(cell).semantics { this.selected = selected }.testTag("tool-${kind.name}"),
         ) {
-            Icon(painterResource(kind.icon()), contentDescription = kind.label())
+            Icon(painterResource(kind.icon(tool)), contentDescription = kind.label())
             if (selected && kind.hasColor) ToolColorDot(tool.color, Modifier.align(Alignment.BottomCenter))
         }
         if (open) BarPopup(side, bar.metrics.margin, onDismiss = { open = false }) {
-            if (kind == ToolKind.ERASER) EraserOptionsContent(eraser, onEraser)
-            else ToolOptionsContent(tool, onTool, onCustom = { open = false; custom = true })
+            if (kind == ToolKind.ERASER) EraserOptionsContent(eraser, onEraser, objects, onClear?.let { clear -> { open = false; clear() } })
+            else ToolOptionsContent(
+                tool, onTool, onCustom = { open = false; custom = true }, onPipette = onPipette?.let { take -> { open = false; take() } },
+                onFavorite = if (FavoritePens.added(settings.favoritePens, tool) == settings.favoritePens) null else ({ settings.favoritePens = FavoritePens.added(settings.favoritePens, tool) }),
+            )
         }
     }
     if (custom) CustomColorDialog(
         initial = tool.color,
-        onPick = { custom = false; onTool(tool.copy(color = it)) },
+        onPick = { custom = false; onTool(tool.withArgb(it)) },
         onDismiss = { custom = false },
     )
+}
+
+@Composable
+private fun Favorites(settings: Settings, cell: Dp, tool: ToolSelection, onTool: (ToolSelection) -> Unit, bar: BarState, side: BarSide) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        BarButton(R.drawable.ic_star, "Избранные перья", "favorites-button", cell, true) { open = true }
+        if (open) BarPopup(side, bar.metrics.margin, onDismiss = { open = false }) { FavoritesPanel(settings, tool, onTool, onDone = { open = false }) }
+    }
 }
 
 /** The mini panel of a tool's properties, beside its button. */

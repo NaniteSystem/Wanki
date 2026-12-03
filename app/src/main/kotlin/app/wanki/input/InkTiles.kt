@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import app.wanki.ink.InkRect
 import app.wanki.ink.InkStroke
+import app.wanki.ink.PaintOrder
 import app.wanki.input.TileMath.TileKey
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -66,9 +67,9 @@ class InkTiles(
     }
 
     private val tiles = HashMap<TileKey, Tile>()
-    private val directRenderer by lazy { CanvasStrokeRenderer.create() }
+    private val directRenderer by lazy { CanvasStrokeRenderer.create(InkTextures) }
     /** One renderer per render thread. */
-    private val tileRenderer = ThreadLocal.withInitial { CanvasStrokeRenderer.create() }
+    private val tileRenderer = ThreadLocal.withInitial { CanvasStrokeRenderer.create(InkTextures) }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
 
@@ -166,14 +167,14 @@ class InkTiles(
         if (excluded.isEmpty()) return
         val live = layer.liveTransform?.takeIf { !it.isIdentity }
         if (live == null) {
-            for (s in layer.inLayerOrder(excluded)) drawDirect(canvas, s, matrix, drawn)
+            for (s in PaintOrder.of(layer.inLayerOrder(excluded))) drawDirect(canvas, s, matrix, drawn)
             return
         }
         val m = live.toMatrix()
         canvas.save()
         canvas.concat(m)
         val full = Matrix(matrix).apply { preConcat(m) }
-        for (s in layer.inLayerOrder(excluded)) drawDirect(canvas, s, full, drawn)
+        for (s in PaintOrder.of(layer.inLayerOrder(excluded))) drawDirect(canvas, s, full, drawn)
         canvas.restore()
     }
 
@@ -211,10 +212,10 @@ class InkTiles(
         return true
     }
 
-    /** Strokes that may paint inside [rect], in layer order, without the excluded ones. Main thread. */
+    /** Strokes that may paint inside [rect], in the order they are painted, without the excluded ones. Main thread. */
     private fun strokesFor(rect: InkRect): List<InkStroke> {
         // the grid answers a superset: keep the strokes that paint into the tile
-        return layer.strokesIn(rect).filter { s -> s !in excluded && layer.paintedArea(s)?.intersects(rect) == true }
+        return PaintOrder.of(layer.strokesIn(rect).filter { s -> s !in excluded && layer.paintedArea(s)?.intersects(rect) == true })
     }
 
     private var schedulePosted = false

@@ -2,11 +2,9 @@ package app.wanki.input
 
 import androidx.ink.brush.Brush
 import androidx.ink.brush.InputToolType
-import androidx.ink.brush.StockBrushes
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
-import app.wanki.ink.BrushKind
 import app.wanki.ink.InkBrush
 import app.wanki.ink.InkPoint
 import app.wanki.ink.InkStroke
@@ -18,19 +16,14 @@ object StrokeConversion {
 
     fun brush(b: InkBrush): Brush = synchronized(brushCache) {
         brushCache.getOrPut(b) {
-            val family = when (b.kind) {
-                BrushKind.PEN -> StockBrushes.pressurePen()
-                BrushKind.MARKER -> StockBrushes.marker()
-                BrushKind.HIGHLIGHTER -> StockBrushes.highlighter()
-            }
-            Brush.createWithColorIntArgb(family = family, colorIntArgb = b.color, size = b.size, epsilon = 0.1f)
+            Brush.createWithColorIntArgb(family = BrushFamilies.of(b), colorIntArgb = b.color, size = b.size, epsilon = 0.1f)
         }
     }
 
     /** Loads androidx.ink's native code and its first brush and renderer (a first page open need not). Any thread. */
     fun warmUp() {
         toInk(InkStroke(listOf(InkPoint(0f, 0f, 0), InkPoint(10f, 10f, 10)), InkTool.STYLUS, InkBrush()))
-        androidx.ink.rendering.android.canvas.CanvasStrokeRenderer.create()
+        androidx.ink.rendering.android.canvas.CanvasStrokeRenderer.create(InkTextures)
     }
 
     fun fromInk(stroke: Stroke, startOffsetMs: Long, brush: InkBrush): InkStroke {

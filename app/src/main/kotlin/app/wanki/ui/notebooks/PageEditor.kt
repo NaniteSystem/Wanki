@@ -64,6 +64,7 @@ import app.wanki.data.Settings
 import app.wanki.data.PageTemplate
 import androidx.compose.runtime.mutableFloatStateOf
 import app.wanki.graph
+import app.wanki.ink.BrushKind
 import app.wanki.ink.InkRect
 import app.wanki.ink.InkStroke
 import app.wanki.input.StrokeConversion
@@ -75,6 +76,7 @@ import app.wanki.input.LoadedInk
 import app.wanki.input.OpenTrace
 import app.wanki.input.InkSurface
 import app.wanki.input.EraserSettings
+import app.wanki.input.EraserTarget
 import app.wanki.input.InkSection
 import app.wanki.input.ToolSelection
 import app.wanki.input.ToolKind
@@ -167,10 +169,24 @@ class PageTools(private val settings: Settings, notebookKind: String) {
     var eraser by mutableStateOf(settings.eraser(section))
         private set
 
+    /** What was in hand before: another tool, or another pen. */
+    private var before: Pair<ToolKind, BrushKind>? by mutableStateOf(null)
+
+    /** The tool before the one in hand; a pen (the eraser, when a pen is in hand) if there was none. */
+    val previous: ToolSelection
+        get() = before?.let { (kind, pen) -> tool.pick(kind, pen) } ?: tool.pick(if (tool.kind == ToolKind.PEN) ToolKind.ERASER else ToolKind.PEN)
+
+    /** The pipette is in hand: the next touch on the page takes the colour there. */
+    var pipette by mutableStateOf(false)
+
     fun selectTool(t: ToolSelection) {
+        pipette = false
+        if (t.kind != tool.kind || t.pen != tool.pen) before = tool.kind to tool.pen
         tool = t
         settings.setTool(section, t)
     }
+
+    fun back() = selectTool(previous)
 
     fun selectEraser(e: EraserSettings) {
         eraser = e
@@ -384,6 +400,19 @@ class PageEditorState(
     val eraser: EraserSettings get() = tools.eraser
     fun selectTool(t: ToolSelection) = tools.selectTool(t)
     fun selectEraser(e: EraserSettings) = tools.selectEraser(e)
+    val previousTool: ToolSelection get() = tools.previous
+    /** The tool before the one in hand is taken again. */
+    fun toolBack() = tools.back()
+    var pipette: Boolean
+        get() = tools.pipette
+        set(v) { tools.pipette = v }
+
+    /** «Очистить страницу»: all of it, or what the eraser takes. True when there was anything. */
+    fun clearPage(target: EraserTarget?): Boolean {
+        if (!writable) return false
+        layer.settle()
+        return layer.clearPage(target)
+    }
     var loaded by mutableStateOf(false)
         private set
 
@@ -480,7 +509,7 @@ class PageEditorState(
         if (infinite) return
         var low = 0f
         if (endless) {
-            for (s in layer.strokes) layer.bounds(s)?.let { low = maxOf(low, it.bottom + s.brush.size / 2) }
+            for (s in layer.strokes) layer.bounds(s)?.let { low = maxOf(low, it.bottom + s.brush.reach) }
             for (o in layer.objects) low = maxOf(low, o.bounds().bottom)
         }
         if (low != contentBottom) contentBottom = low
@@ -743,7 +772,7 @@ class PageEditorState(
     private fun selectObject(id: String) {
         layer.clearSelection()
         layer.selectedObjects.add(id)
-        selectTool(tool.copy(kind = ToolKind.LASSO))
+        selectTool(tool.pick(ToolKind.LASSO))
     }
 
     /**
@@ -1011,7 +1040,7 @@ class PageEditorState(
         if (!writable) return
         val v = viewport.visiblePaper()
         layer.paste(clip, (v.left + v.right) / 2, (v.top + v.bottom) / 2)
-        selectTool(tool.copy(kind = ToolKind.LASSO))
+        selectTool(tool.pick(ToolKind.LASSO))
     }
 
     /** The page's background picture or PDF page as rendered for the current zoom; null while it loads or when none. */
@@ -1052,7 +1081,7 @@ class PageEditorState(
     /** Selects the strokes past the edge, with the lasso ready to move them back. */
     fun selectOffPage(): Int {
         val n = layer.selectOutside(bounds)
-        if (n > 0) selectTool(tool.copy(kind = ToolKind.LASSO))
+        if (n > 0) selectTool(tool.pick(ToolKind.LASSO))
         return n
     }
 
@@ -1172,6 +1201,8 @@ fun PageEditor(
             reading = state.locked,
             gestures = true,
             eraser = state.eraser,
+            previous = state.previousTool,
+            prefs = LocalContext.current.graph.settings.pageInput,
             onViewGestureEnd = state::onViewGestureEnd,
             onPageSwipe = onPageSwipe,
             openMasks = state.openMasks,
@@ -1263,12 +1294,25 @@ internal fun PageChrome(
         penTap = if (settings.penDoubleTap && barAllowed) callBar else null,
         penButton = if (barAllowed) ({ x, y -> if (barShown) showBar(false) else callBar(x, y) }) else null,
         focus = { focus.on = !focus.on },
+        erased = { if (state.eraser.back) state.toolBack() },
+        pipette = if (barAllowed && state.pipette) ({ c ->
+            if (c == null) scope.launch { undo.say("Не удалось взять цвет") } else state.selectTool(state.tool.withColor(c))
+            state.pipette = false
+        }) else null,
+        fingerMoved = {
+            // told once: a page that does not take a finger looks broken to who has no pen
+            if (!settings.fingerHintShown) {
+                settings.fingerHintShown = true
+                scope.launch { undo.say("Палец листает страницу. Писать пальцем — в меню ⋮") }
+            }
+        },
     )
     var editorSettings by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.SideEffect { app.wanki.input.OpenTrace.mark("PageEditor composed") }
     // leaving while saves fail asks first; leaving any other way still saves once more and reports a failure
     val back = rememberGuardedBack(savers, onBack)
     BackHandler(focus.on) { focus.on = false }
+    BackHandler(state.pipette) { state.pipette = false }
 
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 600.dp
@@ -1297,6 +1341,9 @@ internal fun PageChrome(
                 HeaderAction(R.drawable.ic_stylus, if (settings.barShown) "Скрыть панель инструментов" else "Показать панель инструментов", "menu-toolbar") {
                     settings.barShown = !settings.barShown
                 },
+            )) + (if (!state.writable) emptyList() else listOf(
+                HeaderAction(R.drawable.ic_edit, if (settings.fingerWrites) "Не писать пальцем" else "Писать пальцем", "menu-finger") { settings.fingerWrites = !settings.fingerWrites },
+                HeaderAction(R.drawable.ic_ink_eraser, "Очистить страницу", "menu-clear-page") { clearPage(graph, undo, scope, state, null) },
             )) + HeaderAction(R.drawable.ic_settings, "Панель и перо…", "menu-editor-settings") { editorSettings = true }
             if (!focus.on) EditorHeader(
                 title, subtitle, wide, onBack = back, nav = nav, leading = panelButton.takeIf { wide },
@@ -1334,7 +1381,10 @@ internal fun PageChrome(
                         if (barShown) FloatingToolbar(
                             bar, settings, state.tool, state::selectTool, state.eraser, state::selectEraser, history ?: state.history, state.objectsAllowed, compact = !wide,
                             onHide = { showBar(false) },
+                            onPipette = { state.pipette = true },
+                            onClear = { clearPage(graph, undo, scope, state, state.eraser.target.takeUnless { it == EraserTarget.INK }) },
                         )
+                        if (barAllowed && state.pipette) PipetteHint(onCancel = { state.pipette = false }, Modifier.align(Alignment.TopCenter))
                     }
                     if (state.showText && wide && !focus.on) {
                         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, border = AppTheme.tokens.border, modifier = Modifier.width(280.dp).fillMaxSize()) {
@@ -1436,6 +1486,17 @@ internal fun PageChrome(
         remember(r) { object : ActivityResultRegistryOwner { override val activityResultRegistry = r } }
     } ?: LocalActivityResultRegistryOwner.current
     if (owner != null) CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) { InsertDialogs(state, insert) }
+}
+
+/** The pipette is in hand. */
+@Composable
+private fun PipetteHint(onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.inverseSurface, shape = MaterialTheme.shapes.medium, modifier = modifier.padding(8.dp).testTag("pipette-hint")) {
+        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Коснитесь цвета на странице", color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).testTag("pipette-cancel")) { Text("Отмена", color = MaterialTheme.colorScheme.inversePrimary) }
+        }
+    }
 }
 
 @Composable

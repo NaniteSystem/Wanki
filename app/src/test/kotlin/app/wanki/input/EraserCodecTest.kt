@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 
 class EraserCodecTest {
     @Test fun roundTripsEveryCombination() {
-        for (m in EraserMode.entries) for (s in EraserSize.entries) {
-            val e = EraserSettings(m, s)
+        for (m in EraserMode.entries) for (s in EraserSize.entries) for (t in EraserTarget.entries) for (back in listOf(false, true)) {
+            val e = EraserSettings(m, s, t, back)
             assertEquals(e, EraserSettings.decode(e.encode()))
         }
     }
@@ -17,7 +17,7 @@ class EraserCodecTest {
 
     @Test fun unknownTextGivesTheDefault() {
         val d = EraserSettings()
-        for (bad in listOf(null, "", "WHOLE", "BOGUS:M", "WHOLE:XL", "WHOLE:M:1", "partial:m")) assertEquals(d, EraserSettings.decode(bad), "for $bad")
+        for (bad in listOf(null, "", "WHOLE", "BOGUS:M", "WHOLE:XL", "WHOLE:M:1", "partial:m", "WHOLE:M:NOTHING:0", "WHOLE:M:INK:0:1")) assertEquals(d, EraserSettings.decode(bad), "for $bad")
     }
 
     @Test fun sizesAreEightSixteenThirtyTwoDp() {
