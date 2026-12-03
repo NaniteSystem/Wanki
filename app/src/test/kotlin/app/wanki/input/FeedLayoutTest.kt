@@ -87,6 +87,10 @@ class FeedLayoutTest {
         assertEquals(0..2, mixed.visible(-100.0, 9000.0))
         // only the gap: the page next to it
         assertEquals(1, mixed.visible(1418.0, 1430.0).count())
+        // a sheet that only touches the screen's edge does not show: the one above a page that was jumped to
+        assertEquals(1..1, mixed.visible(1414.0, 2000.0))
+        assertEquals(1..1, mixed.visible(1500.0, 2454.0))
+        assertEquals(0..1, mixed.visible(1410.0, 2000.0))
         assertEquals(IntRange.EMPTY, FeedLayout(emptyList(), 0f).visible(0.0, 100.0))
         assertEquals(0, mixed.current(0.0, 1500.0))
         assertEquals(1, mixed.current(1200.0, 2400.0))

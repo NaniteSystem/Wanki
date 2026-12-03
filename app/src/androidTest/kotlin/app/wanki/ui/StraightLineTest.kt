@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import app.wanki.MainActivity
+import app.wanki.data.PageMode
 import app.wanki.data.PageTemplate
 import app.wanki.graph
 import app.wanki.input.InkLayer
@@ -154,8 +155,9 @@ class StraightLineTest {
         assertTrue("the wave is kept", pts.any { abs(it.y - y0) > 5f })
     }
 
+    /** Shown one page at a time (in the feed pages do not turn sideways). */
     private fun notebookWithPages(title: String, n: Int): String = runBlocking {
-        val nb = repo.createNotebook(title, PageTemplate.BLANK, "auto")
+        val nb = repo.createNotebook(title, PageTemplate.BLANK, "auto", pageMode = PageMode.SINGLE)
         repeat(n - 1) { repo.addPage(nb) }
         nb.id
     }

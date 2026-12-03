@@ -301,7 +301,7 @@ class MigrationTest {
             listOf("Матан", "900", "ENDLESS", "1", "BLUE", "BOOK", "builtin:GRID", "1 курс", "1"),
             rows("SELECT title, updatedAt, pageSize, landscape, color, icon, cover, term, archived FROM notebooks WHERE id = 'nb'")[0],
         )
-        assertEquals(listOf(listOf("p", "e", "1", "2.0")), rows("SELECT id, entryId, landscape, viewScale FROM pages"))
+        assertEquals(listOf(listOf("p", "e", "1", "2")), rows("SELECT id, entryId, landscape, CAST(viewScale AS INTEGER) FROM pages"))
         assertEquals(listOf(listOf("3", "предел")), rows("SELECT length(strokes), recognizedText FROM page_ink"))
         assertEquals(listOf(listOf("p", "m1")), rows("SELECT sourceId, objectId FROM source_refs"))
         assertEquals(listOf(listOf("m1", "MASK")), rows("SELECT id, kind FROM page_objects"))

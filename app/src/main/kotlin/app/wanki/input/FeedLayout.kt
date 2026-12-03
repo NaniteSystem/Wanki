@@ -64,11 +64,11 @@ class FeedLayout(val sheets: List<FeedSheet>, val gap: Float) {
         return i.takeIf { abs(x) <= sheets[i].width / 2 + slack }
     }
 
-    /** The pages whose sheets touch [top]..[bottom]; the nearest one when only a gap (or nothing) is in it. */
+    /** The pages whose sheets show in [top]..[bottom] (one that only touches it does not); the nearest one when only a gap (or nothing) is in it. */
     fun visible(top: Double, bottom: Double): IntRange {
         if (sheets.isEmpty()) return IntRange.EMPTY
-        val first = nearest(top).let { if (bottom(it) < top && it < sheets.lastIndex) it + 1 else it }
-        val last = nearest(bottom).let { if (top(it) > bottom && it > 0) it - 1 else it }
+        val first = nearest(top).let { if (bottom(it) < top + TOUCH && it < sheets.lastIndex) it + 1 else it }
+        val last = nearest(bottom).let { if (top(it) > bottom - TOUCH && it > 0) it - 1 else it }
         return if (last < first) nearest((top + bottom) / 2).let { it..it } else first..last
     }
 
@@ -86,6 +86,11 @@ class FeedLayout(val sheets: List<FeedSheet>, val gap: Float) {
             }
         }
         return best
+    }
+
+    private companion object {
+        /** A sheet showing less than this (units) is not on screen: the page above one that was jumped to ends exactly at the screen's top. */
+        const val TOUCH = 0.5
     }
 }
 
