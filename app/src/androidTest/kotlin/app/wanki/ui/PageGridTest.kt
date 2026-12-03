@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import app.wanki.MainActivity
 import app.wanki.data.PageTemplate
@@ -55,8 +58,15 @@ class PageGridTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("page-thumb-${pages - 1}"), 10_000)
     }
 
+    /** Chooses a page by a long press and opens the menu of what to do with the chosen ones. */
     private fun menuOn(index: Int, item: String) {
         rule.onNodeWithTag("page-thumb-$index").performTouchInput { longClick() }
+        openMenu(item)
+    }
+
+    private fun openMenu(item: String) {
+        rule.waitUntilAtLeastOneExists(hasTestTag("pages-more"), 5_000)
+        rule.onNodeWithTag("pages-more").performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("item-$item"), 5_000)
     }
 
@@ -76,12 +86,12 @@ class PageGridTest {
         val (a, b) = ids(nb)
         openGrid("Ins", 2)
         menuOn(0, "insert-before")
-        rule.onNodeWithTag("item-insert-before").performClick()
+        rule.onNodeWithTag("item-insert-before").performScrollTo().performClick()
         rule.waitUntil(10_000) { ids(nb).size == 3 }
         val afterBefore = ids(nb)
         assertEquals(listOf(a, b), afterBefore.drop(1))
         menuOn(1, "insert-after")
-        rule.onNodeWithTag("item-insert-after").performClick()
+        rule.onNodeWithTag("item-insert-after").performScrollTo().performClick()
         rule.waitUntil(10_000) { ids(nb).size == 4 }
         val now = ids(nb)
         assertEquals(afterBefore[0], now[0])
@@ -96,7 +106,7 @@ class PageGridTest {
         val (a, _) = ids(nb)
         openGrid("Dup", 2)
         menuOn(0, "duplicate")
-        rule.onNodeWithTag("item-duplicate").performClick()
+        rule.onNodeWithTag("item-duplicate").performScrollTo().performClick()
         rule.waitUntil(10_000) { ids(nb).size == 3 }
         val copy = ids(nb)[1]
         assertNotEquals(a, copy)
@@ -109,7 +119,7 @@ class PageGridTest {
         val (a, b) = ids(nb)
         openGrid("Del", 2)
         menuOn(0, "delete")
-        rule.onNodeWithTag("item-delete").performClick()
+        rule.onNodeWithTag("item-delete").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasText("Удалено"), 10_000)
         assertEquals(listOf(b), ids(nb))
         rule.onNodeWithText("Отменить").performClick()
@@ -124,6 +134,69 @@ class PageGridTest {
         menuOn(0, "delete")
         rule.onNodeWithTag("item-delete").assertIsNotEnabled()
         assertEquals(1, ids(nb).size)
+    }
+
+    private fun undo() {
+        rule.waitUntilAtLeastOneExists(hasText("Отменить"), 10_000)
+        rule.onNodeWithText("Отменить").performClick()
+    }
+
+    @Test
+    fun severalPagesAreDeletedTogetherAndComeBack() {
+        val nb = notebook("Several", 4)
+        val all = ids(nb)
+        openGrid("Several", 4)
+        rule.onNodeWithTag("page-thumb-1").performTouchInput { longClick() }
+        rule.waitUntilAtLeastOneExists(hasTestTag("page-selection"), 5_000)
+        // while choosing, a tap chooses
+        rule.onNodeWithTag("page-thumb-3").performClick()
+        rule.onNodeWithTag("pages-count").assertTextEquals("2")
+        rule.onNodeWithTag("pages-delete").performClick()
+        rule.waitUntil(10_000) { ids(nb) == listOf(all[0], all[2]) }
+        rule.waitUntilDoesNotExist(hasTestTag("page-selection"), 5_000)
+        undo()
+        rule.waitUntil(10_000) { ids(nb) == all }
+    }
+
+    @Test
+    fun turnPaperAndTheirUndo() {
+        val nb = notebook("Turn", 2)
+        val (a, _) = ids(nb)
+        fun page() = runBlocking { repo.page(a)!! }
+        openGrid("Turn", 2)
+        menuOn(0, "turn")
+        rule.onNodeWithTag("item-turn").performScrollTo().performClick()
+        rule.waitUntil(10_000) { page().landscape }
+        undo()
+        rule.waitUntil(10_000) { !page().landscape }
+        assertEquals(1, runBlocking { repo.loadInk(a) }.size)
+        menuOn(0, "paper")
+        rule.onNodeWithTag("item-paper").performScrollTo().performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("paper-DOTS"), 5_000)
+        rule.onNodeWithTag("paper-DOTS").performClick()
+        rule.waitUntil(10_000) { page().template == PageTemplate.DOTS.name }
+        undo()
+        rule.waitUntil(10_000) { page().template == PageTemplate.LINED.name }
+    }
+
+    @Test
+    fun pagesMoveToAnotherNotebook() {
+        val other = notebook("Target", 1)
+        val nb = notebook("Source", 3)
+        val (a, b, c) = ids(nb)
+        val to = runBlocking { repo.openingPages(other, null).first().entryId!! }
+        openGrid("Source", 3)
+        menuOn(1, "move")
+        rule.onNodeWithTag("item-move").performScrollTo().performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("entry-query"), 5_000)
+        rule.onNodeWithTag("entry-query").performTextInput("Target $stamp")
+        rule.waitUntilAtLeastOneExists(hasTestTag("entry-target-$to"), 5_000)
+        rule.onNodeWithTag("entry-target-$to").performClick()
+        rule.waitUntil(10_000) { ids(nb) == listOf(a, c) }
+        assertEquals(b, ids(other).last())
+        undo()
+        rule.waitUntil(10_000) { ids(nb) == listOf(a, b, c) }
+        assertEquals(1, ids(other).size)
     }
 
     @Test

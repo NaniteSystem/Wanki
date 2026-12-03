@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -121,6 +123,9 @@ internal fun OutlineItemDialog(draft: OutlineDraft, onDismiss: () -> Unit) {
     )
 }
 
+private val LEVEL_INDENT = 14.dp
+private val FOLD_WIDTH = 36.dp
+
 /** The entry's table of contents: tap shows the place; the arrow folds; the handle drags an item with what is under it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -154,18 +159,18 @@ internal fun OutlineTab(entryId: String, outline: List<OutlinePlace>, currentId:
                 val parent = at >= 0 && Outline.hasChildren(items, at)
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onOpen(o) }.testTag("outline-item-$index")
-                        .padding(start = 16.dp * (Outline.level(o.item.level) - 1)),
+                        .padding(start = LEVEL_INDENT * (Outline.level(o.item.level) - 1)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (parent) IconButton(
                         onClick = { act("Не удалось свернуть") { pages.setOutlineCollapsed(o.item.id, !o.item.collapsed) } },
-                        modifier = Modifier.size(40.dp).testTag("outline-fold-$index"),
+                        modifier = Modifier.size(width = FOLD_WIDTH, height = 48.dp).testTag("outline-fold-$index"),
                     ) {
                         Icon(
                             painterResource(R.drawable.ic_expand_more), contentDescription = if (o.item.collapsed) "Развернуть" else "Свернуть",
                             modifier = Modifier.rotate(if (o.item.collapsed) -90f else 0f),
                         )
-                    } else Box(Modifier.size(width = 12.dp, height = 40.dp))
+                    } else Spacer(Modifier.width(FOLD_WIDTH)) // a leaf stays right of its parent
                     Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                         Text(
                             o.item.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
