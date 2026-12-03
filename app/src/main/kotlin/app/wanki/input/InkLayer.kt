@@ -373,7 +373,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
 
     /** Gives the selected strokes and text blocks [color]; highlighter strokes keep their translucency (alpha 0x66). */
     fun recolorSelection(color: Int) = changeSelection({ s ->
-        val c = if (s.brush.kind == BrushKind.HIGHLIGHTER) (color and 0x00FFFFFF) or 0x66000000 else color
+        val c = (color and 0x00FFFFFF) or (s.brush.color and 0xFF000000.toInt()) // the opacity stays
         if (c == s.brush.color) s else s.copy(brush = s.brush.copy(color = c))
     }) { o -> if (o.kind == app.wanki.data.PageObjectKind.TEXT) o.copy(color = color) else o }
 
