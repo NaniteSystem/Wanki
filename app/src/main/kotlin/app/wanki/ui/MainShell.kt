@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -326,14 +327,16 @@ internal fun Content(nav: Navigator) {
             onSection = { id -> if (nav.current is Route.NotebookHome && nav.current != Route.NotebookHome(r.id, id)) nav.replaceTop(Route.NotebookHome(r.id, id)) },
             onOpenPage = { nav.open(Route.Notebook(r.id, it)) },
         )
-        is Route.Notebook -> NotebookScreen(
+        // another page opened from the screen itself (a bookmark of another entry) is another screen
+        is Route.Notebook -> key(r.id, r.pageId) { NotebookScreen(
             r.id, r.pageId, onBack = { nav.back() }, highlight = r.highlight, area = r.area,
             // shown once: recreation or a restored route must not mark the lines again
             onHighlightShown = { if (nav.current == r) nav.replaceTop(Route.Notebook(r.id, r.pageId)) },
             // the notebook screen is left while the grid is open: remember the page it shows
             onGrid = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.PageGrid(r.id, page)) },
             onOpenCard = { nav.open(Route.CardEditor(it)) },
-        )
+            onOpenPage = { nav.replaceTop(Route.Notebook(r.id, it)) },
+        ) }
         is Route.PageGrid -> PageGridScreen(
             r.notebookId, r.pageId, onBack = { nav.back() },
             onOpen = { page -> nav.back(); nav.replaceTop(Route.Notebook(r.notebookId, page)) },

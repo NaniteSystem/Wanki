@@ -99,14 +99,18 @@ class PdfExporter(private val context: Context, private val repository: Reposito
         val doc = PdfDocument()
         try {
             var number = 1
+            val sheets = HashMap<String, PdfOutline.Sheets>()
             for (p in loaded) {
                 ensureActive()
+                val first = number
                 number = drawPage(doc, p, size, pxPerPt, number)
+                sheets[p.page.id] = sheetsOf(p, size, first, number - first)
             }
             val target = uniqueFile(dir, fileName(notebook, pages) + " " + LocalDateTime.now().format(STAMP))
             val part = File(dir, target.name + ".part")
             try {
                 part.outputStream().use { doc.writeTo(it) }
+                addOutline(part, outline(pages, sheets))
                 if (!part.renameTo(target)) throw java.io.IOException("PDF not stored")
             } finally {
                 part.delete()
@@ -114,6 +118,33 @@ class PdfExporter(private val context: Context, private val repository: Reposito
             target
         } finally {
             doc.close()
+        }
+    }
+
+    private fun sheetsOf(p: Loaded, size: PageSize, firstNumber: Int, count: Int): PdfOutline.Sheets {
+        val world = PageGeometry.size(p.page.landscape, size, p.contentBottom)
+        val (ptW, ptH) = PdfGeometry.pagePoints(size, p.page.landscape)
+        return PdfOutline.Sheets(firstNumber - 1, count, if (size == PageSize.ENDLESS) PageGeometry.HEIGHT else world.height, ptW / world.width, ptH)
+    }
+
+    /** The tables of contents of the exported pages; of several entries, each under its entry's title. */
+    private suspend fun outline(pages: List<PageEntity>, sheets: Map<String, PdfOutline.Sheets>): List<PdfOutline.Entry> {
+        val ids = pages.mapTo(HashSet()) { it.id }
+        val entries = pages.mapNotNull { it.entryId }.distinct()
+        return entries.flatMap { entryId ->
+            val items = repository.notebookPages.outline(entryId).filter { it.item.pageId in ids }
+            val several = entries.size > 1
+            val title = if (several) repository.entry(entryId)?.let { e -> sheets.getValue(pages.first { it.entryId == entryId }.id).entry(e.title, 1, null) } else null
+            listOfNotNull(title) + items.map { (o, _) -> sheets.getValue(o.pageId).entry(o.title, o.level + if (several) 1 else 0, o.y) }
+        }
+    }
+
+    /** A PDF without its outline is still a PDF. */
+    private fun addOutline(file: File, entries: List<PdfOutline.Entry>) {
+        try {
+            if (entries.isNotEmpty() && !PdfOutline.append(file, entries)) Log.w("Wanki", "PDF outline not written: unknown structure")
+        } catch (e: java.io.IOException) {
+            Log.e("Wanki", "PDF outline not written", e)
         }
     }
 
@@ -205,7 +236,7 @@ class PdfExporter(private val context: Context, private val repository: Reposito
         val box = PageBackgrounds.box(page.landscape, size)
         val background = page.backgroundMedia?.let { name ->
             val side = (maxOf(box.width, box.height) * k * pxPerPt).roundToInt()
-            PageBackgrounds.render(media, name, page.backgroundPage, side)
+            PageBackgrounds.render(media, name, page.backgroundPage, side, page.backgroundTurn)
         }
         val backgroundFailed = page.backgroundMedia != null && background == null
         val pictures = HashMap<String, Bitmap?>()

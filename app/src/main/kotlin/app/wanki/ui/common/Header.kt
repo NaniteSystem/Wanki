@@ -52,9 +52,15 @@ fun ScreenHeader(
     subtitleMaxLines: Int = Int.MAX_VALUE,
     primary: List<HeaderAction> = emptyList(),
     menu: List<HeaderAction> = emptyList(),
+    /** A button between «Назад» and the title. */
+    leading: HeaderAction? = null,
+    /** How many of [primary] stay visible. */
+    maxPrimary: Int = 2,
+    /** Right after the subtitle. */
+    subtitleEnd: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {}, // kept for screens not converted yet
 ) {
-    val (visible, overflow) = splitActions(primary, menu)
+    val (visible, overflow) = splitActions(primary, menu, maxPrimary)
     val space = AppTheme.tokens.spacing
     Row(
         Modifier.fillMaxWidth().padding(horizontal = space.s, vertical = space.s),
@@ -66,13 +72,21 @@ fun ScreenHeader(
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Назад")
             }
         }
+        if (leading != null) {
+            IconButton(onClick = leading.onClick, modifier = leading.tag?.let { Modifier.testTag(it) } ?: Modifier) {
+                Icon(painterResource(leading.icon), contentDescription = leading.label)
+            }
+        }
         Column(Modifier.weight(1f).padding(horizontal = space.s)) {
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
-                Text(
-                    subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.xs)) {
+                    Text(
+                        subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    subtitleEnd()
+                }
             }
         }
         visible.forEach { a ->

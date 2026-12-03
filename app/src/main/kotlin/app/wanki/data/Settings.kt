@@ -34,6 +34,10 @@ class Settings(context: Context) {
     var theme by pref("theme", "")
     /** Name of the interface style (`AppStyle`); "" = the default one. */
     var style by pref("style", "")
+    /** The notebook's side panel goes beside the page (wide screens), is open there, and the tab it shows. */
+    var panelPinned by pref("panelPinned", false)
+    var panelOpen by pref("panelOpen", false)
+    var panelTab by pref("panelTab", "")
     var reminderEnabled by pref("reminderEnabled", false)
     /** Daily reminder time, minutes after midnight. */
     var reminderMinutes by pref("reminderMinutes", 19 * 60)

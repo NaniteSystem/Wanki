@@ -2,6 +2,7 @@ package app.wanki.input
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Color
@@ -41,7 +42,7 @@ object PageBackgrounds {
     const val CACHE_BYTES = 48 shl 20
     private const val IDLE_CLOSE_MS = 5_000L
 
-    private data class Key(val name: String, val pdfPage: Int?, val side: Int)
+    private data class Key(val name: String, val pdfPage: Int?, val side: Int, val turn: Int)
 
     /** PdfRenderer is not to be used from two threads: every use of it, and of [open], holds this lock. */
     private val lock = Mutex()
@@ -129,27 +130,27 @@ object PageBackgrounds {
 
     /**
      * The background [name] ([pdfPage] of a PDF, or a picture when null) with a long side of about [longSidePx]
-     * (clamped to [MIN_SIDE]..[MAX_SIDE]), from the cache or rendered now on IO. A missing or unreadable file, or no
-     * memory for it, gives null. The bitmap is shared: never recycle it.
+     * (clamped to [MIN_SIDE]..[MAX_SIDE]), from the cache or rendered now on IO, turned clockwise by [turn] quarter turns. A
+     * missing or unreadable file, or no memory for it, gives null. The bitmap is shared: never recycle it.
      */
-    suspend fun bitmap(media: MediaStore, name: String, pdfPage: Int?, longSidePx: Int): Bitmap? {
-        val key = Key(name, pdfPage, longSidePx.coerceIn(MIN_SIDE, MAX_SIDE))
+    suspend fun bitmap(media: MediaStore, name: String, pdfPage: Int?, longSidePx: Int, turn: Int = 0): Bitmap? {
+        val key = Key(name, pdfPage, longSidePx.coerceIn(MIN_SIDE, MAX_SIDE), turn)
         return lock.withLock {
-            cache.get(key) ?: renderLocked(media, name, pdfPage, key.side)?.also { b ->
+            cache.get(key) ?: renderLocked(media, name, pdfPage, key.side, turn)?.also { b ->
                 // one size per page: the others go
-                cache.snapshot().keys.filter { it.name == name && it.pdfPage == pdfPage && it != key }.forEach { cache.remove(it) }
+                cache.snapshot().keys.filter { it.name == name && it.pdfPage == pdfPage && it.turn == turn && it != key }.forEach { cache.remove(it) }
                 cache.put(key, b)
             }
         }
     }
 
     /** Like [bitmap] at any size and not cached: the caller owns the bitmap (PDF export, thumbnails). */
-    suspend fun render(media: MediaStore, name: String, pdfPage: Int?, longSidePx: Int): Bitmap? =
-        lock.withLock { renderLocked(media, name, pdfPage, longSidePx.coerceAtLeast(16)) }
+    suspend fun render(media: MediaStore, name: String, pdfPage: Int?, longSidePx: Int, turn: Int = 0): Bitmap? =
+        lock.withLock { renderLocked(media, name, pdfPage, longSidePx.coerceAtLeast(16), turn) }
 
-    private suspend fun renderLocked(media: MediaStore, name: String, pdfPage: Int?, side: Int): Bitmap? = withContext(Dispatchers.IO) {
+    private suspend fun renderLocked(media: MediaStore, name: String, pdfPage: Int?, side: Int, turn: Int): Bitmap? = withContext(Dispatchers.IO) {
         try {
-            if (pdfPage == null) media.bitmap(name, side) else renderPdf(media, name, pdfPage, side)
+            (if (pdfPage == null) media.bitmap(name, side) else renderPdf(media, name, pdfPage, side))?.let { turned(it, turn) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -157,6 +158,13 @@ object PageBackgrounds {
             Log.e("Wanki", "background $name ($pdfPage) not rendered", e)
             null
         }
+    }
+
+    /** [b] turned clockwise by [turn] quarter turns; [b] itself is recycled unless it is returned. */
+    private fun turned(b: Bitmap, turn: Int): Bitmap {
+        if (turn % 4 == 0) return b
+        val m = Matrix().apply { postRotate(90f * turn) }
+        return Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true).also { if (it !== b) b.recycle() }
     }
 
     private fun renderPdf(media: MediaStore, name: String, index: Int, side: Int): Bitmap? {

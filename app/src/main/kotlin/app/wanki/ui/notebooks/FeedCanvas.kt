@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.ink.authoring.InProgressStrokesView
 import app.wanki.R
+import app.wanki.data.BookmarkEntity
 import app.wanki.data.PageEntity
 import app.wanki.data.PageTemplate
 import app.wanki.graph
@@ -68,7 +69,7 @@ import kotlinx.coroutines.flow.collectLatest
  * stroke view and one touch handler ([FeedState.pick] decides which page a gesture belongs to).
  */
 @Composable
-fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier) {
+fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<String, BookmarkEntity> = emptyMap()) {
     val scope = rememberCoroutineScope()
     val media = LocalContext.current.graph.media
     val painter = remember(media) { PageObjectPainter(media, scope) }
@@ -139,6 +140,7 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier) {
             },
         )
         for (p in feed.loaded.values.toList()) key(p) {
+            PageBookmark(p.state, bookmarks[p.state.page.id])
             HighlightBoxes(p.state)
             SourceAreaOutline(p.state)
         }

@@ -280,6 +280,63 @@ data class PageEntity(
     val backgroundPage: Int? = null,
     /** The entry a notebook page belongs to; null for diary pages and boards. */
     val entryId: String? = null,
+    /** Clockwise quarter turns of [backgroundMedia] (a turned page takes its background along). */
+    val backgroundTurn: Int = 0,
+)
+
+/** A bookmark on a notebook page: at most one per page. It stays while its page is in the trash. */
+@Entity(tableName = "bookmarks")
+data class BookmarkEntity(
+    @PrimaryKey val pageId: String,
+    /** Blank: shown as the page's number. */
+    val title: String,
+    /** A [SubjectColor] name. */
+    val color: String,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+/** A bookmark with where its page is; [pageIndex] counts within the entry. */
+data class BookmarkPlace(
+    @Embedded val bookmark: BookmarkEntity,
+    val pageIndex: Int,
+    val entryId: String,
+    val entryTitle: String,
+    val sectionTitle: String,
+)
+
+/**
+ * An item of an entry's table of contents: a page and, with a rect (world units), an area on it. The entry is the page's,
+ * so an item goes where its page goes; [position] orders the items of one entry, [level] (1–3) nests them (`Outline`).
+ */
+@Entity(tableName = "outline_items", indices = [Index("pageId")])
+data class OutlineItemEntity(
+    @PrimaryKey val id: String = newId(),
+    val pageId: String,
+    val title: String,
+    val level: Int,
+    val x: Float? = null,
+    val y: Float? = null,
+    val w: Float? = null,
+    val h: Float? = null,
+    val position: Int,
+    val collapsed: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+/** An outline item with its page's place within the entry. */
+data class OutlinePlace(
+    @Embedded val item: OutlineItemEntity,
+    val pageIndex: Int,
+)
+
+/** An entry pages can be moved or copied to, with where it is. */
+data class EntryChoice(
+    val entryId: String,
+    val title: String,
+    val sectionTitle: String,
+    val notebookId: String,
+    val notebookTitle: String,
+    val pageSize: String,
 )
 
 enum class PageObjectKind { TEXT, IMAGE, MASK }

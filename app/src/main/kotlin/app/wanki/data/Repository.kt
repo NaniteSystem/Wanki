@@ -36,6 +36,9 @@ class DayTakenException : IllegalStateException("day taken")
 /** Moving an entry is refused: its pages are endless and the target notebook's are not. */
 class EndlessPagesException : IllegalStateException("endless pages")
 
+/** Moving or copying pages is refused: a wide page's right side could not be reached on endless paper. */
+class WidePagesException : IllegalStateException("wide pages")
+
 /** All persistence used by the screens. */
 class Repository(private val db: WankiDatabase) {
     private val decks = db.decks()
@@ -47,6 +50,10 @@ class Repository(private val db: WankiDatabase) {
     private val textNotes = db.textNotes()
     private val charScores = db.charScores()
     private val sourceRefs = db.sourceRefs()
+    private val marks = db.pageMarks()
+
+    /** Work with whole pages of notebooks, bookmarks and tables of contents. */
+    val notebookPages = NotebookPages(db, this)
 
     // --- decks & cards ---------------------------------------------------------------------
 
@@ -548,7 +555,7 @@ class Repository(private val db: WankiDatabase) {
     }
 
     /** An edit of page [pageId] counts for its entry and its notebook. */
-    private suspend fun touchOwners(pageId: String, now: Long) {
+    internal suspend fun touchOwners(pageId: String, now: Long) {
         val page = notebooks.page(pageId) ?: return
         notebooks.touch(page.notebookId, now)
         page.entryId?.let { structure.touchEntry(it, now) }
@@ -636,7 +643,7 @@ class Repository(private val db: WankiDatabase) {
         return entry to page
     }
 
-    private suspend fun firstPage(nb: NotebookEntity, entryId: String): PageEntity =
+    internal suspend fun firstPage(nb: NotebookEntity, entryId: String): PageEntity =
         PageEntity(notebookId = nb.id, pageIndex = 0, template = nb.template, landscape = nb.landscape, entryId = entryId)
             .also { notebooks.upsertPage(it) }
 
@@ -675,7 +682,7 @@ class Repository(private val db: WankiDatabase) {
     private suspend fun notebookOfSection(sectionId: String): NotebookEntity =
         requireNumbered((structure.section(sectionId) ?: error("no section")).notebookId)
 
-    private suspend fun notebookOfEntry(entryId: String): NotebookEntity =
+    internal suspend fun notebookOfEntry(entryId: String): NotebookEntity =
         notebookOfSection((structure.entry(entryId) ?: error("no entry")).sectionId)
 
     /** Live entries whose title contains [query] (case and ё do not matter), last edited first. */
@@ -781,7 +788,11 @@ class Repository(private val db: WankiDatabase) {
         val pages = old.map { it.copy(id = newId(), notebookId = copy.id, entryId = it.entryId?.let(entryIds::getValue), updatedAt = now) }
         notebooks.insertPages(pages)
         notebooks.upsertInks(old.indices.mapNotNull { i -> inkRow(old[i].id)?.copy(pageId = pages[i].id, updatedAt = now) })
-        old.indices.forEach { i -> copyObjectsAndLines(old[i].id, pages[i].id, now) }
+        old.indices.forEach { i ->
+            copyObjectsAndLines(old[i].id, pages[i].id, now)
+            marks.bookmark(old[i].id)?.let { marks.upsertBookmark(it.copy(pageId = pages[i].id)) }
+            marks.upsertOutline(marks.outlineOfPage(old[i].id).map { it.copy(id = newId(), pageId = pages[i].id) })
+        }
         copy
     }
 
@@ -812,7 +823,7 @@ class Repository(private val db: WankiDatabase) {
     }
 
     /** Objects get new ids and keep their media; lines keep their keys. */
-    private suspend fun copyObjectsAndLines(fromPage: String, toPage: String, now: Long) {
+    internal suspend fun copyObjectsAndLines(fromPage: String, toPage: String, now: Long) {
         val objs = notebooks.objects(fromPage)
         if (objs.isNotEmpty()) notebooks.insertObjects(objs.map { it.copy(id = newId(), pageId = toPage, updatedAt = now) })
         val lines = notebooks.lines(fromPage)
@@ -869,14 +880,14 @@ class Repository(private val db: WankiDatabase) {
     }
 
     /** Pages are inserted, copied and moved only in notebooks; diary pages are keyed by date, a board has one page. */
-    private suspend fun requireNumbered(notebookId: String): NotebookEntity {
+    internal suspend fun requireNumbered(notebookId: String): NotebookEntity {
         val nb = notebooks.get(notebookId) ?: error("no notebook")
         require(nb.kind == NotebookKind.NOTEBOOK.name) { "pages of a ${nb.kind} are not ordered" }
         return nb
     }
 
     /** Rewrites pageIndex to the list order. */
-    private suspend fun renumber(pages: List<PageEntity>) =
+    internal suspend fun renumber(pages: List<PageEntity>) =
         pages.forEachIndexed { i, p -> notebooks.setPageIndex(p.id, i) }
 
     // --- trash -------------------------------------------------------------------------------
@@ -956,7 +967,11 @@ class Repository(private val db: WankiDatabase) {
         when (kind) {
             TrashKind.NOTEBOOK, TrashKind.BOARD -> {
                 if (notebooks.get(id)?.deleted != true) return@withTransaction false
-                sourceRefs.pageIdsOf(id).forEach { detachPageRefs(it) }
+                sourceRefs.pageIdsOf(id).forEach {
+                    detachPageRefs(it)
+                    marks.deleteBookmark(it)
+                    marks.deleteOutlineOfPage(it)
+                }
                 notebooks.deleteInkOfNotebook(id)
                 notebooks.deleteObjectsOfNotebook(id)
                 notebooks.deleteLinesOfNotebook(id)
@@ -992,11 +1007,13 @@ class Repository(private val db: WankiDatabase) {
         structure.deleteEntryRow(id)
     }
 
-    private suspend fun removePage(id: String) {
+    internal suspend fun removePage(id: String) {
         detachPageRefs(id)
         notebooks.deleteInk(id)
         notebooks.deleteObjects(id)
         notebooks.deleteLines(id)
+        marks.deleteBookmark(id)
+        marks.deleteOutlineOfPage(id)
         notebooks.deletePageRow(id)
     }
 
@@ -1074,7 +1091,7 @@ class Repository(private val db: WankiDatabase) {
      * [pageId]'s ink row. A row over the 2 MB a cursor window holds (a dense board) cannot be read in one go: its blob
      * is then read in parts, in one transaction.
      */
-    private suspend fun inkRow(pageId: String): PageInkEntity? = try {
+    internal suspend fun inkRow(pageId: String): PageInkEntity? = try {
         notebooks.ink(pageId)
     } catch (e: SQLiteBlobTooBigException) {
         db.withTransaction {

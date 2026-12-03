@@ -77,6 +77,8 @@ fun SelectionBar(
     onMoveToPage: (() -> Unit)? = null,
     onEditText: ((String) -> Unit)? = null,
     cardSource: CardSource? = null,
+    /** «В оглавление» with what is selected. */
+    onOutline: (() -> Unit)? = null,
 ) {
     val graph = LocalContext.current.graph
     var dialog by remember { mutableStateOf(false) }
@@ -115,6 +117,7 @@ fun SelectionBar(
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (cardSource != null) SelectionMenuItem("Карточка", R.drawable.ic_add, "sel-card") { menu = false; carding = true }
+                    if (onOutline != null) SelectionMenuItem("В оглавление", R.drawable.ic_toc, "sel-outline") { menu = false; onOutline() }
                     if (onEditText != null && texts.size == 1) SelectionMenuItem("Изменить текст", R.drawable.ic_edit, "sel-edit-text") {
                         menu = false
                         onEditText(texts.single().id)

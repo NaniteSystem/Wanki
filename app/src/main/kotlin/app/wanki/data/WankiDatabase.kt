@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NotebookEntity::class, PageEntity::class, PageInkEntity::class, TextNoteEntity::class, NoteBlockEntity::class,
         CharScoreEntity::class, NoteTypeEntity::class, TextEntity::class, TextPieceEntity::class, RecitationEntity::class,
         TextWordStatEntity::class, TypingDraftEntity::class, PageObjectEntity::class, PageLineEntity::class,
-        SourceRefEntity::class, SectionEntity::class, EntryEntity::class,
+        SourceRefEntity::class, SectionEntity::class, EntryEntity::class, BookmarkEntity::class, OutlineItemEntity::class,
     ],
     version = WankiDatabase.VERSION,
     exportSchema = true,
@@ -27,13 +27,14 @@ abstract class WankiDatabase : RoomDatabase() {
     abstract fun noteTypes(): NoteTypeDao
     abstract fun notebooks(): NotebookDao
     abstract fun structure(): StructureDao
+    abstract fun pageMarks(): PageMarkDao
     abstract fun textNotes(): TextNoteDao
     abstract fun texts(): TextDao
     abstract fun sourceRefs(): SourceRefDao
 
     companion object {
         const val NAME = "wanki.db"
-        const val VERSION = 13
+        const val VERSION = 14
 
         fun create(context: Context): WankiDatabase =
             Room.databaseBuilder(context, WankiDatabase::class.java, NAME)
@@ -248,6 +249,23 @@ abstract class WankiDatabase : RoomDatabase() {
             }
         }
 
+        /** v14: bookmarks and tables of contents; a page's background can be turned. */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `pages` ADD COLUMN `backgroundTurn` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bookmarks` (`pageId` TEXT NOT NULL, `title` TEXT NOT NULL, `color` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`pageId`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `outline_items` (`id` TEXT NOT NULL, `pageId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`level` INTEGER NOT NULL, `x` REAL, `y` REAL, `w` REAL, `h` REAL, `position` INTEGER NOT NULL, " +
+                        "`collapsed` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_outline_items_pageId` ON `outline_items` (`pageId`)")
+            }
+        }
+
         private val STRUCTURE_SQL = listOf(
             "ALTER TABLE `notebooks` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE `notebooks` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''",
@@ -268,6 +286,7 @@ abstract class WankiDatabase : RoomDatabase() {
         val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
             MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            MIGRATION_13_14,
         )
     }
 }
