@@ -57,17 +57,20 @@ object TileMath {
     }
 }
 
-/** Least-recently-used byte budget for tiles. [put] returns the keys to drop to stay within [maxBytes]. */
-class TileBudget(val maxBytes: Long) {
-    private val entries = LinkedHashMap<TileMath.TileKey, Long>(64, 0.75f, true)
+/** Byte budget for the tiles of one canvas. */
+typealias TileBudget = ByteBudget<TileMath.TileKey>
+
+/** Least-recently-used byte budget. [put] returns the keys to drop to stay within [maxBytes]. */
+class ByteBudget<K>(val maxBytes: Long) {
+    private val entries = LinkedHashMap<K, Long>(64, 0.75f, true)
 
     var bytes = 0L
         private set
 
-    fun put(key: TileMath.TileKey, size: Long): List<TileMath.TileKey> {
+    fun put(key: K, size: Long): List<K> {
         entries.put(key, size)?.let { bytes -= it }
         bytes += size
-        val evicted = ArrayList<TileMath.TileKey>()
+        val evicted = ArrayList<K>()
         val it = entries.entries.iterator()
         while (bytes > maxBytes && it.hasNext()) {
             val e = it.next()
@@ -80,11 +83,11 @@ class TileBudget(val maxBytes: Long) {
     }
 
     /** Marks [key] as just used. */
-    fun touch(key: TileMath.TileKey) {
+    fun touch(key: K) {
         entries[key]
     }
 
-    fun remove(key: TileMath.TileKey) {
+    fun remove(key: K) {
         entries.remove(key)?.let { bytes -= it }
     }
 

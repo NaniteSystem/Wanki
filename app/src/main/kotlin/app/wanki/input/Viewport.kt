@@ -11,26 +11,29 @@ import app.wanki.ink.InkRect
  * Pan/zoom of a canvas: screen = world × scale + offset.
  * [bounds] (world units) keeps a page from being dragged away; null = infinite board.
  */
-class Viewport(
+open class Viewport(
     val minScale: Float = 0.2f,
     val maxScale: Float = 8f,
     var bounds: InkRect? = null,
 ) {
-    var scale by mutableFloatStateOf(1f)
-        private set
-    var offsetX by mutableFloatStateOf(0f)
-        private set
-    var offsetY by mutableFloatStateOf(0f)
-        private set
+    private var ownScale by mutableFloatStateOf(1f)
+    private var ownX by mutableFloatStateOf(0f)
+    private var ownY by mutableFloatStateOf(0f)
+    open val scale: Float get() = ownScale
+    open val offsetX: Float get() = ownX
+    open val offsetY: Float get() = ownY
 
     /** A pinch is in progress: the ink tiles keep their zoom level until it ends. */
-    var pinching by mutableStateOf(false)
+    open var pinching: Boolean
+        get() = ownPinching
+        set(v) { ownPinching = v }
+    private var ownPinching by mutableStateOf(false)
 
     private var screenW = 0f
     private var screenH = 0f
 
     /** True once the canvas has been measured (the view is meaningful from then on). */
-    val hasLayout: Boolean get() = screenW > 0f
+    open val hasLayout: Boolean get() = screenW > 0f
 
     /** A stored view waiting for the first layout (clamping needs the screen size). */
     private var restored: FloatArray? = null
@@ -46,15 +49,18 @@ class Viewport(
     fun toWorldY(y: Float) = (y - offsetY) / scale
 
     /** World rectangle currently on screen. */
-    fun visibleWorld(): InkRect = InkRect(toWorldX(0f), toWorldY(0f), toWorldX(screenW), toWorldY(screenH))
+    open fun visibleWorld(): InkRect = InkRect(toWorldX(0f), toWorldY(0f), toWorldX(screenW), toWorldY(screenH))
+
+    /** The part of the page on screen, where new things go. */
+    open fun visiblePaper(): InkRect = visibleWorld()
 
     /** True when the page's edge on side [dir] (+1 right, -1 left) is on screen, so the view cannot go further that way. */
-    fun edgeVisible(dir: Int): Boolean {
+    open fun edgeVisible(dir: Int): Boolean {
         val b = bounds ?: return false
         return if (dir > 0) b.right * scale + offsetX <= screenW + 2f else b.left * scale + offsetX >= -2f
     }
 
-    fun onScreenSize(w: Float, h: Float) {
+    open fun onScreenSize(w: Float, h: Float) {
         val first = screenW == 0f
         screenW = w
         screenH = h
@@ -69,7 +75,7 @@ class Viewport(
      * Brings back a stored view, clamped like [transform]. Before the first [onScreenSize] it is
      * kept and applied then, instead of [fitWidth].
      */
-    fun restore(scale: Float, offsetX: Float, offsetY: Float) {
+    open fun restore(scale: Float, offsetX: Float, offsetY: Float) {
         if (screenW == 0f) {
             restored = floatArrayOf(scale, offsetX, offsetY)
             return
@@ -78,13 +84,13 @@ class Viewport(
     }
 
     /** Moves the view so that world [r] is centred on screen at the current scale (clamped like a pan). Needs a layout. */
-    fun centerOn(r: InkRect) {
+    open fun centerOn(r: InkRect) {
         if (screenW == 0f) return
         set(scale, screenW / 2 - r.centerX * scale, screenH / 2 - r.centerY * scale)
     }
 
     /** Fit the page width (or reset an infinite board to 1:1). */
-    fun fitWidth() {
+    open fun fitWidth() {
         val b = bounds
         if (b == null || screenW == 0f) {
             set(1f, 0f, 0f)
@@ -95,7 +101,7 @@ class Viewport(
     }
 
     /** Applies a pan by (dx, dy) screen pixels and a zoom by [zoom] around (fx, fy). */
-    fun transform(dx: Float, dy: Float, zoom: Float, fx: Float, fy: Float) {
+    open fun transform(dx: Float, dy: Float, zoom: Float, fx: Float, fy: Float) {
         val newScale = (scale * zoom).coerceIn(minScale, maxScale)
         val k = newScale / scale
         val nx = fx - (fx - offsetX) * k + dx
@@ -104,7 +110,7 @@ class Viewport(
     }
 
     private fun set(s: Float, x: Float, y: Float) {
-        scale = s
+        ownScale = s
         var ox = x
         var oy = y
         bounds?.let { b ->
@@ -119,7 +125,7 @@ class Viewport(
             if (pageB < screenH * margin) oy += screenH * margin - pageB
             if (pageT > screenH * (1 - margin)) oy -= pageT - screenH * (1 - margin)
         }
-        offsetX = ox
-        offsetY = oy
+        ownX = ox
+        ownY = oy
     }
 }

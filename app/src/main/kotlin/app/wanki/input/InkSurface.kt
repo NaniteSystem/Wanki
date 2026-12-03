@@ -154,7 +154,7 @@ fun InkSurface(
 }
 
 /** The held straight line, in the stroke's own brush (highlighter translucent). */
-private fun DrawScope.drawLinePreview(p: LinePreview) {
+internal fun DrawScope.drawLinePreview(p: LinePreview) {
     val color = androidx.compose.ui.graphics.Color(p.brush.color)
     drawLine(
         if (p.brush.kind == app.wanki.ink.BrushKind.HIGHLIGHTER) color.copy(alpha = color.alpha * 0.4f) else color,
@@ -191,7 +191,7 @@ private fun DrawScope.drawStrokesDirect(layer: InkLayer, renderer: CanvasStrokeR
  * Text blocks and pictures (under the ink), or tape masks ([masks], over it), in draw order; objects being dragged are
  * drawn where the drag puts them.
  */
-private fun DrawScope.drawObjects(layer: InkLayer, painter: PageObjectPainter, scale: Float, masks: Boolean, openMasks: Set<String>) {
+internal fun DrawScope.drawObjects(layer: InkLayer, painter: PageObjectPainter, scale: Float, masks: Boolean, openMasks: Set<String>) {
     painter.rev // a picture that arrives draws again
     val canvas = drawContext.canvas.nativeCanvas
     val live = layer.liveTransform?.takeIf { !it.isIdentity }
@@ -202,7 +202,7 @@ private fun DrawScope.drawObjects(layer: InkLayer, painter: PageObjectPainter, s
 }
 
 /** Lasso path while drawing it, then a dashed frame around the selection (world coordinates), turned with a running drag. */
-private fun DrawScope.drawSelection(layer: InkLayer, scale: Float, touchPx: Float) {
+internal fun DrawScope.drawSelection(layer: InkLayer, scale: Float, touchPx: Float) {
     val w = 2f / scale
     val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f / scale, 8f / scale))
     layer.lasso?.takeIf { it.size > 1 }?.let { pts ->
@@ -229,7 +229,7 @@ private fun DrawScope.drawSelection(layer: InkLayer, scale: Float, touchPx: Floa
  * The scale handle (bottom-right corner) and the rotate handle (above the top centre), in screen coordinates so they
  * keep their size at any zoom; they follow a running drag.
  */
-private fun DrawScope.drawHandles(
+internal fun DrawScope.drawHandles(
     layer: InkLayer, scale: Float, ox: Float, oy: Float, touchPx: Float, scaleIcon: Painter, rotateIcon: Painter,
 ) {
     if (layer.lasso != null) return

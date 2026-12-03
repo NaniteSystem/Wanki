@@ -59,6 +59,9 @@ android {
         // both Kuromoji jars carry the same licence notes
         resources.pickFirsts += listOf("META-INF/CONTRIBUTORS.md", "META-INF/LICENSE.md", "META-INF/NOTICE.md")
     }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    sourceSets.getByName("test").assets.directories.add("$projectDir/schemas")
+    sourceSets.getByName("debug").assets.directories.add("$projectDir/schemas")
     // exported Room schemas, for migration tests
     sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 }
@@ -90,6 +93,12 @@ dependencies {
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.test.runner)
+    testImplementation(libs.androidx.room.testing)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

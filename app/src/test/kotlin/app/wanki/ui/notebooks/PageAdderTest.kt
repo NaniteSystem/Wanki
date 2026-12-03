@@ -38,4 +38,16 @@ class PageAdderTest {
         assertEquals(2, adder.arrived(pageCount = 3))
         assertNull(adder.pendingIndex)
     }
+
+    @Test
+    fun aPageThatAddsItselfIsNotJumpedTo() = runTest(StandardTestDispatcher()) {
+        val adder = PageAdder(this)
+        adder.add(2, jump = false) { }
+        advanceUntilIdle()
+        assertNull(adder.arrived(pageCount = 3))
+        assertNull(adder.pendingIndex, "it has arrived all the same")
+        // the next explicit one is
+        adder.add(3) { }
+        assertEquals(3, adder.arrived(pageCount = 4))
+    }
 }

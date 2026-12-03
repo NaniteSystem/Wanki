@@ -498,10 +498,12 @@ class Repository(private val db: WankiDatabase) {
     suspend fun createNotebook(
         title: String, template: PageTemplate, language: String,
         pageSize: PageSize = PageSize.A4, landscape: Boolean = false, look: NotebookLook = NotebookLook(), firstEntry: Boolean = true,
+        pageMode: PageMode = PageMode.FEED,
     ): NotebookEntity {
         val n = NotebookEntity(
             title = title.trim(), template = template.name, language = language, pageSize = pageSize.name, landscape = landscape,
             color = look.color, icon = look.icon, cover = look.cover, term = look.term.trim(),
+            pageMode = pageMode.name,
         )
         db.withTransaction {
             notebooks.upsert(n)
@@ -517,14 +519,19 @@ class Repository(private val db: WankiDatabase) {
     /** A page by id, trashed or not. */
     suspend fun page(id: String) = notebooks.page(id)
 
-    /** A page at the end of entry [entryId] (null: of the notebook's last entry). */
-    suspend fun addPage(notebook: NotebookEntity, template: PageTemplate? = null, id: String = newId(), entryId: String? = null): PageEntity =
+    /**
+     * A page at the end of entry [entryId] (null: of the notebook's last entry), with the notebook's paper and
+     * orientation unless given.
+     */
+    suspend fun addPage(
+        notebook: NotebookEntity, template: PageTemplate? = null, id: String = newId(), entryId: String? = null, landscape: Boolean? = null,
+    ): PageEntity =
         db.withTransaction {
             val entry = entryId ?: lastEntry(notebook)
             val index = (structure.pages(entry).maxOfOrNull { it.pageIndex } ?: -1) + 1
             val p = PageEntity(
                 id = id, notebookId = notebook.id, pageIndex = index, template = (template?.name ?: notebook.template),
-                landscape = notebook.landscape, entryId = entry,
+                landscape = landscape ?: notebook.landscape, entryId = entry,
             )
             notebooks.upsertPage(p)
             touchOwners(p.id, System.currentTimeMillis())
@@ -736,6 +743,9 @@ class Repository(private val db: WankiDatabase) {
         notebooks.setSettings(id, title.trim(), language, template.name, pageSize.name, landscape, System.currentTimeMillis())
 
     suspend fun setNotebookLook(id: String, look: NotebookLook) = notebooks.setLook(id, look.color, look.icon, look.cover, look.term.trim())
+
+    /** How the notebook shows its pages (not an edit: its date stays). */
+    suspend fun setPageMode(id: String, mode: PageMode) = notebooks.setPageMode(id, mode.name)
 
     suspend fun setArchived(id: String, archived: Boolean) = notebooks.setArchived(id, archived)
 
@@ -1187,7 +1197,8 @@ class Repository(private val db: WankiDatabase) {
             syncMaskRefs(from.id)
         }
         // keys of the strokes as they read back, exactly as takeBackFromPage will see them
-        MovedInk(if (placed.isEmpty()) emptyList() else InkCodec.decode(InkCodec.assemble(placed)).strokes.map(::keyOf), moved.map { it.id }, masks)
+        val readBack = if (placed.isEmpty()) emptyList() else InkCodec.decode(InkCodec.assemble(placed)).strokes
+        MovedInk(readBack.map(::keyOf), moved.map { it.id }, masks, readBack, moved)
     }
 
     /**
@@ -1380,8 +1391,14 @@ class Repository(private val db: WankiDatabase) {
     }
 }
 
-/** What [Repository.moveToPage] put on the target: the moved strokes' keys (a multiset), the new objects' ids and the moved masks (old id → new id). */
-data class MovedInk(val keys: List<Long>, val objectIds: List<String>, val masks: Map<String, String> = emptyMap())
+/**
+ * What [Repository.moveToPage] put on the target: the moved strokes' keys (a multiset), the new objects' ids and the moved
+ * masks (old id → new id); [strokes] and [objects] are what is stored there now.
+ */
+data class MovedInk(
+    val keys: List<Long>, val objectIds: List<String>, val masks: Map<String, String> = emptyMap(),
+    val strokes: List<InkStroke> = emptyList(), val objects: List<PageObjectEntity> = emptyList(),
+)
 
 /** Result of reading a page's ink: strokes, or the error of a blob that cannot be decoded. */
 sealed interface InkLoad {

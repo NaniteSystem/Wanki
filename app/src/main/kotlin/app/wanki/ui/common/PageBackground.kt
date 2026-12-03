@@ -59,6 +59,11 @@ fun DrawScope.drawPage(
 ) {
     val (w, h) = PageGeometry.size(landscape, pageSize, contentBottom).let { it.width to it.height }
     drawRect(paint.desk, Offset(-5000f, -5000f), Size(w + 10000f, h + 10000f))
+    drawSheet(template, w, h, visible, paint)
+}
+
+/** Draws one sheet of [w] × [h] (paper, its shadow and the template) in world coordinates, without the desk around it. */
+fun DrawScope.drawSheet(template: PageTemplate, w: Float, h: Float, visible: InkRect? = null, paint: PagePaint = PagePaint.Neutral) {
     // a soft shadow: each frame reaches further and they add up next to the sheet (frames, not filled sheets: less overdraw)
     for (i in 1..3) drawRect(paint.shadow, Offset(0f, 1f * i), Size(w, h), style = Stroke(5f * i))
     drawRect(paint.paper, Offset.Zero, Size(w, h))
