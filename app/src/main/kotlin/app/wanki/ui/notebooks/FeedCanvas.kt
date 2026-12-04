@@ -51,6 +51,7 @@ import app.wanki.ink.InkRect
 import app.wanki.input.CanvasCalls
 import app.wanki.input.EraserCursor
 import app.wanki.input.InkInputHandler
+import app.wanki.input.InkTextures
 import app.wanki.input.OpenTrace
 import app.wanki.input.PageBackgrounds
 import app.wanki.input.PageObjectPainter
@@ -72,7 +73,9 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<String, BookmarkEntity> = emptyMap(), calls: CanvasCalls? = null) {
     val scope = rememberCoroutineScope()
-    val media = LocalContext.current.graph.media
+    val graph = LocalContext.current.graph
+    val media = graph.media
+    val prefs = graph.settings.pageInput
     val painter = remember(media) { PageObjectPainter(media, scope) }
     val paint = AppTheme.tokens.page
     val cursorColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -113,6 +116,7 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 InProgressStrokesView(context).also { view ->
+                    view.textureBitmapStore = InkTextures
                     val handler = InkInputHandler(view)
                     view.tag = handler
                     view.addFinishedStrokesListener(handler)
@@ -133,6 +137,8 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
                     it.onTap = feed::onTap
                     it.scrub = feed.scrub
                     it.tool = feed.tools.tool
+                    it.previous = feed.tools.previous
+                    it.prefs = prefs
                     it.eraser = feed.tools.eraser
                     it.enabled = true
                     it.gestures = true

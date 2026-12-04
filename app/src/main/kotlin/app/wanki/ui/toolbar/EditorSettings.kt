@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.wanki.R
 import app.wanki.data.Settings
+import app.wanki.input.PenButton
 import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.ColorPickDialog
 import app.wanki.ui.common.icon
@@ -52,16 +53,25 @@ import sh.calvin.reorderable.ReorderableColumn
 private fun BarItem.label(): String = tool?.label() ?: when (this) {
     BarItem.UNDO -> "Отменить"
     BarItem.REDO -> "Повторить"
+    BarItem.FAVORITES -> "Избранные перья"
     else -> "Быстрые цвета"
 }
 
 private fun BarItem.icon(): Int = tool?.icon() ?: when (this) {
     BarItem.UNDO -> R.drawable.ic_undo
     BarItem.REDO -> R.drawable.ic_redo
+    BarItem.FAVORITES -> R.drawable.ic_star
     else -> R.drawable.ic_palette
 }
 
-/** «Панель и перо»: what is on the floating toolbar and in which order, its side, the pen's double tap, the screen. Applied at once. */
+private fun PenButton.label() = when (this) {
+    PenButton.ERASER -> "Ластик"
+    PenButton.LASSO -> "Лассо"
+    PenButton.PREVIOUS -> "Прошлый инструмент"
+    PenButton.UNDO -> "Отмена"
+}
+
+/** «Панель и перо»: what is on the floating toolbar and in which order, its side, the pen's double tap and button, the fingers, the screen. Applied at once. */
 @Composable
 fun EditorSettingsDialog(settings: Settings, onDismiss: () -> Unit) {
     AppDialog(
@@ -78,6 +88,18 @@ private fun EditorSettings(s: Settings) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Option("Двойной тап пером вызывает панель", "Панель появляется там, где перо дважды коснулось страницы; точки не остаются", s.penDoubleTap, "set-pen-double-tap") { s.penDoubleTap = it }
         Option("Не гасить экран", "Пока открыта страница", s.keepScreenOn, "set-keep-screen-on") { s.keepScreenOn = it }
+        Option("Писать пальцем", "Пока на экране не появилось перо; иначе палец только листает страницу", s.fingerWrites, "set-finger-writes") { s.fingerWrites = it }
+        Option("Толщина следует за масштабом", "Линия одинаковой толщины на экране при любом увеличении", s.sizeOnScreen, "set-size-on-screen") { s.sizeOnScreen = it }
+        Text("Кнопка стилуса, пока нажата", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (b in PenButton.entries) FilterChip(
+                s.penButton == b, { s.penButton = b }, { Text(b.label()) }, modifier = Modifier.heightIn(min = 48.dp).testTag("set-pen-button-${b.name}"),
+            )
+        }
+        Text(
+            if (s.penButton == PenButton.UNDO) "Нажатие кнопки отменяет последнее действие" else "Отпустили кнопку — снова прежнее перо. Обратный конец стилуса всегда стирает",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text("Пишущая рука", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((left, name) in listOf(false to "Правая", true to "Левая")) FilterChip(
@@ -91,6 +113,10 @@ private fun EditorSettings(s: Settings) {
                 modifier = Modifier.heightIn(min = 48.dp).testTag(if (left) "set-left-handed" else "set-right-handed"),
             )
         }
+        Text(
+            "Панель встаёт с другой стороны, а ладонь под пером не листает и не рисует",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text("Быстрые цвета", style = MaterialTheme.typography.labelLarge)
         QuickColorsEditor(s)
         Text("Инструменты на панели", style = MaterialTheme.typography.labelLarge)

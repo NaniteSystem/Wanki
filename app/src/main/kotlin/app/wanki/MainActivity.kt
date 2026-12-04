@@ -68,6 +68,11 @@ class MainActivity : ComponentActivity() {
     /** Some pens send their side button as a key, whatever has the focus. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = PenKeys.onKey(event) || super.dispatchKeyEvent(event)
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) PenKeys.release()
+    }
+
     /** Tile bitmaps are a cache: give their memory back when the system asks. */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

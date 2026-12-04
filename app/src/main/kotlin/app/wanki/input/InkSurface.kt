@@ -54,6 +54,9 @@ fun InkSurface(
     showInk: Boolean = true,
     gestures: Boolean = false,
     eraser: EraserSettings = EraserSettings(),
+    /** The tool before [tool] (for the pen's button). */
+    previous: ToolSelection = ToolSelection(),
+    prefs: InputPrefs = InputPrefs(),
     onStrokeStarted: () -> Unit = {},
     onStrokeFinished: () -> Unit = {},
     onViewGestureEnd: () -> Unit = {},
@@ -71,7 +74,7 @@ fun InkSurface(
     overlay: DrawScope.() -> Unit = {},
 ) {
     // made at first use: canvases with tiles never draw strokes one by one
-    val renderer = remember { lazy { CanvasStrokeRenderer.create() } }
+    val renderer = remember { lazy { CanvasStrokeRenderer.create(InkTextures) } }
     val scope = rememberCoroutineScope()
     // finished ink of pages and boards comes from cached tiles; small fixed canvases draw it directly
     val tiles = if (viewport != null) remember(layer) { InkTiles(layer, scope) } else null
@@ -130,6 +133,7 @@ fun InkSurface(
             factory = { context ->
                 OpenTrace.mark("InProgressStrokesView factory start")
                 InProgressStrokesView(context).also { view ->
+                    view.textureBitmapStore = InkTextures
                     val handler = InkInputHandler(view)
                     view.tag = handler
                     view.addFinishedStrokesListener(handler)
@@ -145,6 +149,8 @@ fun InkSurface(
                     it.layer = layer
                     it.viewport = viewport
                     it.tool = tool
+                    it.previous = previous
+                    it.prefs = prefs
                     it.enabled = enabled
                     it.readOnly = readOnly
                     it.reading = reading
@@ -169,9 +175,17 @@ fun InkSurface(
 /** The held straight line, in the stroke's own brush (highlighter translucent). */
 internal fun DrawScope.drawLinePreview(p: LinePreview) {
     val color = androidx.compose.ui.graphics.Color(p.brush.color)
+    val w = p.brush.size
+    // as BrushFamilies spaces them
+    val gaps = when (p.brush.style) {
+        app.wanki.ink.LineStyle.SOLID -> null
+        app.wanki.ink.LineStyle.DASHED -> floatArrayOf(w, w * 2.4f)
+        app.wanki.ink.LineStyle.DOTTED -> floatArrayOf(0.01f, w * 2.4f)
+    }
     drawLine(
         if (p.brush.kind == app.wanki.ink.BrushKind.HIGHLIGHTER) color.copy(alpha = color.alpha * 0.4f) else color,
-        p.from, p.to, strokeWidth = p.brush.size, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        p.from, p.to, strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        pathEffect = gaps?.let { androidx.compose.ui.graphics.PathEffect.dashPathEffect(it) },
     )
 }
 
@@ -188,7 +202,7 @@ private fun DrawScope.drawStrokesDirect(layer: InkLayer, renderer: CanvasStrokeR
     val moving = if (live == null) emptySet() else java.util.Collections.newSetFromMap(java.util.IdentityHashMap<app.wanki.ink.InkStroke, Boolean>()).apply { addAll(layer.selection) }
     val m = live?.toMatrix()
     val full = m?.let { android.graphics.Matrix(matrix).apply { preConcat(it) } }
-    for (s in layer.strokes) {
+    for (s in app.wanki.ink.PaintOrder.of(layer.strokes)) {
         val ink = layer.renderable(s) ?: continue
         if (m == null || s !in moving) renderer.draw(canvas, ink, matrix)
         else {

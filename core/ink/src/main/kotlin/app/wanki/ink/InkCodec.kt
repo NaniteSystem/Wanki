@@ -15,7 +15,10 @@ import kotlin.math.roundToLong
  * v3 per stroke: chunkLength chunk, where chunk = tool channels brushKind color size pointCount
  *   per point: Δx Δy (1/16 unit) Δt (ms)
  *              [Δpressure (0..1023)] [Δtilt (0..1023 over 0..π/2)] [Δorientation (0..1023 over 0..2π)]
+ *   v3, after the points, only what differs from the usual: tag:u8 length payload, until the chunk ends
  * ```
+ * The extras of v3 ([TAG_STYLE] …) follow the points, where a reader that does not know them stops: the version stays 3, and a
+ * stroke without them is stored in the same bytes as before they existed (so its [strokeKey] stays). Unknown tags are skipped.
  * All deltas are signed. In v1/v2 position/time deltas run across strokes and channel deltas restart at 0
  * for every stroke; in v3 every delta restarts at 0 in each chunk, so a chunk is independent of its
  * neighbours (cacheable, hashable via [strokeKey]). Stylus handwriting with all channels costs ~7–8 bytes per point, finger ~4–5.
@@ -29,13 +32,17 @@ object InkCodec {
     private const val HAS_PRESSURE = 1
     private const val HAS_TILT = 2
     private const val HAS_ORIENTATION = 4
+    private const val TAG_STYLE = 1
+    private const val TAG_PRESSURE = 2
+    private const val TAG_SHARPNESS = 3
+    private const val TAG_ANGLE = 4
     private val TILT_RANGE = (PI / 2).toFloat()
     private val ORIENTATION_RANGE = (2 * PI).toFloat()
 
     /** Writes v3: every stroke is a self-contained chunk, so a chunk's bytes depend on that stroke alone. */
     fun encode(drawing: InkDrawing): ByteArray = assemble(drawing.strokes.map(::encodeStroke))
 
-    /** One v3 chunk: `tool channels brushKind color size pointCount points`, deltas starting from 0. */
+    /** One v3 chunk: `tool channels brushKind color size pointCount points [extras]`, deltas starting from 0. */
     fun encodeStroke(stroke: InkStroke): ByteArray {
         val out = ByteArrayOutputStream()
         val s = stroke
@@ -66,7 +73,44 @@ object InkCodec {
                 quantize(p.orientationRadians, ORIENTATION_RANGE).let { writeSigned(out, it - por); por = it }
             }
         }
+        writeExtras(out, s.brush)
         return out.toByteArray()
+    }
+
+    private fun writeExtras(out: ByteArrayOutputStream, b: InkBrush) {
+        fun extra(tag: Int, value: Int) {
+            out.write(tag)
+            out.write(1)
+            out.write(value)
+        }
+        if (b.style != LineStyle.SOLID) extra(TAG_STYLE, b.style.ordinal)
+        if (percent(b.pressure) != percent(InkBrush.DEFAULT_PRESSURE)) extra(TAG_PRESSURE, percent(b.pressure))
+        if (percent(b.sharpness) != 0) extra(TAG_SHARPNESS, percent(b.sharpness))
+        if (b.angle >= 0) extra(TAG_ANGLE, b.angle % 180)
+    }
+
+    private fun percent(v: Float): Int = if (v.isNaN()) 0 else (v.coerceIn(0f, 1f) * 100).roundToInt()
+
+    private fun readExtras(r: Reader, brush: InkBrush): InkBrush {
+        var b = brush
+        while (r.pos < r.limit) {
+            val tag = r.u8()
+            val len = r.varint()
+            require(len >= 0 && len <= r.limit - r.pos) { "Malformed ink blob" }
+            val next = r.pos + len.toInt()
+            if (len == 1L) {
+                val v = r.u8()
+                b = when (tag) {
+                    TAG_STYLE -> b.copy(style = LineStyle.entries.getOrElse(v) { LineStyle.SOLID })
+                    TAG_PRESSURE -> b.copy(pressure = v.coerceAtMost(100) / 100f)
+                    TAG_SHARPNESS -> b.copy(sharpness = v.coerceAtMost(100) / 100f)
+                    TAG_ANGLE -> b.copy(angle = v % 180)
+                    else -> b
+                }
+            }
+            r.pos = next
+        }
+        return b
     }
 
     /** `"WINK" 3 strokeCount`, then per stroke `chunkLength chunk`. */
@@ -142,7 +186,7 @@ object InkCodec {
             } else Float.NaN
             points += InkPoint(st.x / POS_SCALE, st.y / POS_SCALE, st.t, pressure, tilt, orientation)
         }
-        return InkStroke(points, tool, brush)
+        return InkStroke(points, tool, if (version >= 3) readExtras(r, brush) else brush)
     }
 
     private fun quantize(v: Float, range: Float): Long = (v.coerceIn(0f, range) / range * Q).roundToInt().toLong()

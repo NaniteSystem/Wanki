@@ -4,8 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import app.wanki.input.ColorPalette
 import app.wanki.input.EraserSettings
+import app.wanki.input.FavoritePen
+import app.wanki.input.FavoritePens
 import app.wanki.input.InkSection
+import app.wanki.input.InputPrefs
+import app.wanki.input.Palettes
+import app.wanki.input.PenButton
 import app.wanki.input.ToolSelection
 import app.wanki.input.decode
 import app.wanki.input.encode
@@ -62,8 +68,32 @@ class Settings(context: Context) {
         set(v) { quickColorsRaw = QuickColors.encode(v) }
     /** A double tap of the pen's tip calls the toolbar. */
     var penDoubleTap by pref("penDoubleTap", true)
-    /** The toolbar's side: the one the writing hand does not cover. */
+    /** The writing hand: the toolbar goes to the side it does not cover, touches where it rests are not fingers (`RestingHand`). */
     var leftHanded by pref("leftHanded", false)
+    private var penButtonRaw by pref("penButton", "")
+    /** What the pen's side button does while it is held. */
+    var penButton: PenButton
+        get() = PenButton.decode(penButtonRaw)
+        set(v) { penButtonRaw = v.name }
+    /** A finger writes on pages (until a pen shows up there); otherwise it only moves them. */
+    var fingerWrites by pref("fingerWrites", false)
+    /** It was said that a finger only moves the page. */
+    var fingerHintShown by pref("fingerHintShown", false)
+    /** A line is as wide on screen at any zoom. */
+    var sizeOnScreen by pref("sizeOnScreen", false)
+    /** How pages take the pen and the fingers. */
+    val pageInput: InputPrefs get() = InputPrefs(penButton, fingerWrites, leftHanded, sizeOnScreen)
+    private var favoritePensRaw by pref("favoritePens", "")
+    var favoritePens: List<FavoritePen>
+        get() = FavoritePens.decode(favoritePensRaw)
+        set(v) { favoritePensRaw = FavoritePens.encode(v) }
+    private var palettesRaw by pref("palettes", "")
+    /** The user's own palettes. */
+    var palettes: List<ColorPalette>
+        get() = Palettes.decode(palettesRaw)
+        set(v) { palettesRaw = Palettes.encode(v) }
+    /** The palette shown: first [Palettes.BuiltIn], then [palettes]. */
+    var palette by pref("palette", 0)
     /** The screen stays on while an editor is open. */
     var keepScreenOn by pref("keepScreenOn", true)
     var reminderEnabled by pref("reminderEnabled", false)

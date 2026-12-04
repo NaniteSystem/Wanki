@@ -19,7 +19,20 @@ data class InkPoint(
     val orientationRadians: Float = Float.NaN,
 )
 
-enum class BrushKind { PEN, MARKER, HIGHLIGHTER }
+/**
+ * What a stroke is drawn with. Stored by its ordinal ([InkCodec]): new kinds go to the end. [PEN] is the fountain pen (its
+ * width follows the pressure), [BALLPOINT] an even line.
+ */
+enum class BrushKind { PEN, MARKER, HIGHLIGHTER, BALLPOINT, BRUSH, PENCIL, CALLIGRAPHY;
+
+    /** Its width or shade follows the pressure, so the sensitivity to it can be set. */
+    val feelsPressure: Boolean get() = this == PEN || this == BRUSH || this == PENCIL || this == CALLIGRAPHY
+    /** Its ends can be pointed. */
+    val hasSharpness: Boolean get() = this == PEN || this == BRUSH
+}
+
+/** Stored by its ordinal ([InkCodec]): new styles go to the end. */
+enum class LineStyle { SOLID, DASHED, DOTTED }
 
 data class InkBrush(
     val kind: BrushKind = BrushKind.PEN,
@@ -27,8 +40,34 @@ data class InkBrush(
     val color: Int = 0xFF1A1A1A.toInt(),
     /** Width in canvas units. */
     val size: Float = 4f,
+    val style: LineStyle = LineStyle.SOLID,
+    /** How much the pressure changes the line, 0 (not at all) ..1, in steps of 1/100. */
+    val pressure: Float = DEFAULT_PRESSURE,
+    /** How pointed the ends are, 0 (blunt) ..1, in steps of 1/100. */
+    val sharpness: Float = 0f,
+    /** The direction of a flat nib: degrees clockwise from horizontal, 0..179; [AUTO_ANGLE]: the kind's own. */
+    val angle: Int = AUTO_ANGLE,
 ) {
+    /** How far from its points the stroke may paint: half of the widest the line can get (not only [size]). */
+    val reach: Float
+        get() = size / 2 * when {
+            style != LineStyle.SOLID -> 2.5f
+            kind == BrushKind.PENCIL -> 3.2f
+            kind == BrushKind.BRUSH -> 1.8f
+            kind == BrushKind.PEN && pressure != DEFAULT_PRESSURE -> 1.6f
+            kind == BrushKind.CALLIGRAPHY -> 1.2f
+            else -> 1f
+        }
+
+    /** The brush on a page turned by [radians] (clockwise on screen). */
+    fun turned(radians: Float): InkBrush {
+        if (angle < 0 || radians == 0f) return this
+        return copy(angle = Math.floorMod(angle + Math.round(Math.toDegrees(radians.toDouble())).toInt(), 180))
+    }
+
     companion object {
+        const val DEFAULT_PRESSURE = 0.5f
+        const val AUTO_ANGLE = -1
         val DEFAULT = InkBrush()
     }
 }

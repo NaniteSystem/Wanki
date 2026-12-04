@@ -149,8 +149,11 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         val box = InkRect(polygon.minOf { it.x }, polygon.minOf { it.y }, polygon.maxOf { it.x }, polygon.maxOf { it.y })
         val near = grid.query(box)
         if (near.isEmpty()) return
-        selection.addAll(inLayerOrder(near.filter { s -> s.points.isNotEmpty() && s.points.count { inside(polygon, it.x, it.y) } >= s.points.size * 0.6 }))
+        selection.addAll(inLayerOrder(near.filter { mostlyInside(it, polygon) }))
     }
+
+    private fun mostlyInside(s: InkStroke, polygon: List<Offset>): Boolean =
+        s.points.isNotEmpty() && s.points.count { inside(polygon, it.x, it.y) } >= s.points.size * 0.6
 
     /**
      * Selects the strokes whose bounds lie mostly (more than half) outside [bounds], e.g. past the edge of a page that
@@ -602,14 +605,15 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
      * Erases under the capsule a–b (the eraser moved from a to b, radius [radius] in world units): whole strokes
      * touched ([EraserMode.WHOLE]) or only their parts under it ([EraserMode.PARTIAL], see [StrokeEraser]; a cut
      * stroke becomes its pieces at the same place in the stacking order). In an eraser drag ([beginErase]) it
-     * makes no undo step of its own. True when anything changed. Main thread.
+     * makes no undo step of its own. Only strokes it [takes]. True when anything changed. Main thread.
      */
-    fun eraseAlong(ax: Float, ay: Float, bx: Float, by: Float, radius: Float, mode: EraserMode): Boolean {
+    fun eraseAlong(ax: Float, ay: Float, bx: Float, by: Float, radius: Float, mode: EraserMode, takes: (InkStroke) -> Boolean = { true }): Boolean {
         // the grid holds each stroke's painted area (bounds plus half the brush), so the swept bounds widened by the radius find every candidate
         val near = grid.query(InkRect(minOf(ax, bx) - radius, minOf(ay, by) - radius, maxOf(ax, bx) + radius, maxOf(ay, by) + radius))
         if (near.isEmpty()) return false
         val cuts = ArrayList<Pair<Int, List<InkStroke>>>()
         for (s in near) {
+            if (!takes(s)) continue
             val b = bounds(s) ?: continue
             val reach = radius + s.brush.size / 2
             if (maxOf(ax, bx) < b.left - reach || minOf(ax, bx) > b.right + reach ||
@@ -640,7 +644,59 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         return true
     }
 
+    /**
+     * Removes the objects it [takes] that the capsule a–b (see [eraseAlong]) reaches; whole ones, whatever the eraser's mode. In
+     * an eraser drag they are part of its undo step. True when anything was removed. Main thread.
+     */
+    fun eraseObjectsAlong(ax: Float, ay: Float, bx: Float, by: Float, radius: Float, takes: (PageObject) -> Boolean): Boolean {
+        val hit = objects.filter { takes(it) && it.reachedBy(ax, ay, bx, by, radius) }.map { ObjectChange(it, null) }
+        if (hit.isEmpty()) return false
+        if (eraseBefore == null) pushObjects(hit) else {
+            applyObjects(hit, forward = true)
+            erasedObjects += hit
+            fixObjectSelection()
+        }
+        return true
+    }
+
+    /**
+     * Removes what is circled: strokes with most of their points inside [polygon] and objects whose centre is inside it
+     * (like [selectInside]), those [target] takes, as one undo step. True when anything was removed. Main thread.
+     */
+    fun eraseInside(polygon: List<Offset>, target: EraserTarget): Boolean {
+        if (polygon.size < 3) return false
+        val box = InkRect(polygon.minOf { it.x }, polygon.minOf { it.y }, polygon.maxOf { it.x }, polygon.maxOf { it.y })
+        val strokes = if (!target.takesInk) emptyList() else inLayerOrder(grid.query(box).filter { target.takes(it) && mostlyInside(it, polygon) })
+        return erase(strokes, objects.filter { o -> target.takes(o) && inside(polygon, o.centerX, o.centerY) })
+    }
+
+    /** «Очистить страницу»: all ink and objects ([target] null), or what it takes, as one undo step. True when anything was removed. */
+    fun clearPage(target: EraserTarget? = null): Boolean =
+        erase(plain.filter { target == null || target.takes(it) }, objects.filter { target == null || target.takes(it) })
+
+    private fun erase(list: List<InkStroke>, objs: List<PageObject>): Boolean = outsideErase {
+        if (list.isEmpty() && objs.isEmpty()) return@outsideErase false
+        val hit = indicesOf(list).map { it to plain[it] }
+        val changes = objs.map { ObjectChange(it, null) }
+        if (hit.size > MANY) {
+            // many strokes at once: one change of the list, not thousands
+            val before = plain.toList()
+            val gone = java.util.Collections.newSetFromMap(IdentityHashMap<InkStroke, Boolean>()).apply { addAll(list) }
+            resetStrokes(before.filter { it !in gone })
+            applyObjects(changes, forward = true)
+            push(Edit.Replaced(before, plain.toList(), objs = changes))
+        } else {
+            hit.asReversed().forEach { removeIndex(it.first) }
+            applyObjects(changes, forward = true)
+            push(Edit.Removed(hit, changes))
+        }
+        fixSelection()
+        true
+    }
+
     private var eraseBefore: List<InkStroke>? = null
+    /** Objects the open eraser drag removed. */
+    private val erasedObjects = ArrayList<ObjectChange>()
     private var eraseChanged = false
 
     /**
@@ -665,14 +721,17 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     fun beginErase() {
         eraseBefore = strokes.toList()
         eraseChanged = false
+        erasedObjects.clear()
     }
 
     /** Ends the eraser drag; true when it removed anything (one undo step was pushed). */
     fun endErase(): Boolean {
         val before = eraseBefore ?: return false
         eraseBefore = null
-        if (!eraseChanged) return false
-        push(Edit.Replaced(before, strokes.toList()))
+        val objs = erasedObjects.toList()
+        erasedObjects.clear()
+        if (!eraseChanged && objs.isEmpty()) return false
+        push(if (eraseChanged) Edit.Replaced(before, strokes.toList(), objs = objs) else Edit.Objects(objs))
         return true
     }
 
@@ -680,8 +739,11 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     fun cancelErase() {
         val before = eraseBefore ?: return
         eraseBefore = null
-        if (eraseChanged) {
-            resetStrokes(before)
+        val objs = erasedObjects.toList()
+        erasedObjects.clear()
+        applyObjects(objs, forward = false)
+        if (eraseChanged || objs.isNotEmpty()) {
+            if (eraseChanged) resetStrokes(before)
             fixSelection()
             // a save during the drag may have stored the half-erased strokes: save the restored ones again
             version++
@@ -691,6 +753,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     fun replaceAll(newStrokes: List<InkStroke>, undoable: Boolean = true) {
         val before = strokes.toList()
         eraseBefore = null // a reload or replace ends any eraser drag or move in progress
+        erasedObjects.clear()
         transforming = null
         transformingObjects = emptyList()
         liveTransform = null
@@ -710,6 +773,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
      */
     fun adoptLoaded(ink: LoadedInk) {
         eraseBefore = null
+        erasedObjects.clear()
         transforming = null
         transformingObjects = emptyList()
         liveTransform = null
@@ -813,7 +877,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         changeListeners.toList().forEach { if (appended) it.appended(s, r) else it.changed(r) }
     }
 
-    /** Where [s] may paint: its bounds widened by half the brush (and a little for antialiasing). */
+    /** Where [s] may paint: its bounds widened by what the brush reaches (and a little for antialiasing). */
     fun paintedArea(s: InkStroke): InkRect? = painted(s, bounds(s))
 
     private fun insertAt(i: Int, s: InkStroke) {
@@ -886,10 +950,11 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
 
     companion object {
         private const val DUPLICATE_OFFSET = 24f
+        private const val MANY = 64
 
         private fun painted(s: InkStroke, b: InkRect?): InkRect? {
             b ?: return null
-            val pad = s.brush.size / 2 + 2f
+            val pad = s.brush.reach + 2f
             return InkRect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
         }
 

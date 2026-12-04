@@ -6,7 +6,7 @@ Plan and decisions: `docs/PLAN.md` (Russian). The user writes in Russian.
 ## Modules
 - `core/scoring` (JVM) — handwriting scoring against KanjiVG: normalization, Hungarian stroke
   matching, style grouping (connected/broken strokes), metrics, look-alike check, beauty score.
-- `core/ink` (JVM) — stroke model, `InkCodec` binary format (v3), `SpatialGrid`, `LiveCache` (per-stroke cache that keeps only live strokes), `InkAffine`, `StrokeEraser`, `StraightLine`, `LineKeys`,
+- `core/ink` (JVM) — stroke model, `InkCodec` binary format (v3), `SpatialGrid`, `LiveCache` (per-stroke cache that keeps only live strokes), `InkAffine`, `StrokeEraser`, `StrokeSmoothing`, `PaintOrder`, `StraightLine`, `LineKeys`,
   `LineSegmenter`, pen `Gestures`.
 - `core/srs` (JVM) — FSRS-6 port of py-fsrs, verified against reference data in tests.
 - `core/texts` (JVM) — texts learned by heart: `PieceSplitter` (verse lines / prose sentences), `Words`,
@@ -39,7 +39,8 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
 - UI state changes after suspend work must resume on main: use `ui { }` / `rememberUiScope()`
   (ui/common/Ui.kt). Fire-and-forget saves go to `graph.appScope`.
 - Stroke points are captured from MotionEvents in `InkInputHandler`; androidx.ink only renders
-  the stroke in progress. Stylus vs finger is automatic (`StylusTracker`), no mode switches.
+  the stroke in progress. Stylus vs finger is automatic (`StylusTracker`); on pages
+  a finger writes only if the user allowed it (`Settings.fingerWrites`).
 - Scoring rules agreed with the user: <60% = Again; missing/extra stroke = wrong unless it is
   handwriting style or the recognizer's first candidate is the target; handwriting quality never
   affects FSRS ratings.
@@ -115,7 +116,16 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
   Memory caches are bounded by bytes: tiles 64 MB, pictures min(32 MB, heap/8), PDF backgrounds 48 MB.
 - Files shared out (camera shots, PDF exports in `cache/exports/`) go through the FileProvider authority
   `${applicationId}.files` (`res/xml/file_paths.xml`).
-- Eraser mode and size are remembered per ink section (`Settings.eraser(section)`), apart from the pen tool.
+- Eraser mode, size, target and auto-return are remembered per ink section (`Settings.eraser(section)`), apart from the pen tool.
+- Pens: `BrushKind` (append only, stored by ordinal; `PEN` = fountain pen, the stock brush) and `InkBrush` (line style, pressure, sharpness,
+  nib angle). What differs from the usual follows the points of a v3 chunk as tag-length-value (old readers stop before it; a stroke without
+  extras keeps its bytes, so its `strokeKey`). `BrushFamilies` makes the androidx.ink family: finished ink is drawn on software canvases, so no
+  colour or opacity may change along a stroke (a pencil's shade is baked into its colour, `PencilShade`); every renderer is made with
+  `InkTextures`; `InkBrush.reach` must cover the widest a line gets (tiles). Highlighters are painted under other ink (`PaintOrder`).
+- `ToolSelection.pick` changes the tool (each pen keeps its colour, width and `PenTraits`); never `copy(kind = …)` for that. Smoothing is applied
+  to the points once, when a stroke is committed; answers (review, practice) are never smoothed. Pages pass `Settings.pageInput` (`InputPrefs`: the
+  pen's button, finger writing — off by default —, the writing hand); other canvases keep the defaults, where a finger writes. Instrumented tests
+  run with `WankiTestRunner`, which turns finger writing on.
 - Trash: deleting a notebook, board, note, page or diary day only sets `deleted` + `deletedAt`; items stay 30 days
   (`Repository.delete(kind, id)` trashes, `trash()` lists the trash, `restore` brings an item back, `purge` removes it), `purgeExpired` removes the rest for good once a day (`trashPurgedDay`). Lists sort by
   modified/title/created with pinned first (choice remembered per list); page order is rewritten in one transaction
