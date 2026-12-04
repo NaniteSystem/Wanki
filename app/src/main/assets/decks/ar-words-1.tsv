@@ -1,0 +1,123 @@
+1-001	человек\nʾинсāн	إِنْسَانٌ	arabic word
+1-002	мужчина\nраджуль	رَجُلٌ	arabic word
+1-003	женщина\nимраʾа	اِمْرَأَةٌ	arabic word
+1-004	мальчик; ребёнок\nваляд	وَلَدٌ	arabic word
+1-005	девочка\nбинт	بِنْتٌ	arabic word
+1-006	отец\nʾаб	أَبٌ	arabic word
+1-007	мать\nʾумм	أُمٌّ	arabic word
+1-008	брат\nʾах	أَخٌ	arabic word
+1-009	сестра\nʾухт	أُخْتٌ	arabic word
+1-010	сын\nибн	اِبْنٌ	arabic word
+1-011	семья\nʿāʾиля	عَائِلَةٌ	arabic word
+1-012	друг\nсадӣк	صَدِيقٌ	arabic word
+1-013	учитель\nмуʿаллим	مُعَلِّمٌ	arabic word
+1-014	студент; ученик\nтāлиб	طَالِبٌ	arabic word
+1-015	врач\nтабӣб	طَبِيبٌ	arabic word
+1-016	имя\nисм	اِسْمٌ	arabic word
+1-017	я\nʾана	أَنَا	arabic word
+1-018	ты (м.)\nʾанта	أَنْتَ	arabic word
+1-019	ты (ж.)\nʾанти	أَنْتِ	arabic word
+1-020	он\nхува	هُوَ	arabic word
+1-021	она\nхийа	هِيَ	arabic word
+1-022	мы\nнахну	نَحْنُ	arabic word
+1-023	вы (м., мн.)\nʾантум	أَنْتُمْ	arabic word
+1-024	они (м.)\nхум	هُمْ	arabic word
+1-025	этот\nхāзā	هَذَا	arabic word
+1-026	эта\nхāзихи	هَذِهِ	arabic word
+1-027	тот\nзāлика	ذَلِكَ	arabic word
+1-028	та\nтилька	تِلْكَ	arabic word
+1-029	что? (перед существительным)\nмā	مَا	arabic word
+1-030	что? (перед глаголом)\nмāзā	مَاذَا	arabic word
+1-031	кто?\nман	مَنْ	arabic word
+1-032	где?\nʾайна	أَيْنَ	arabic word
+1-033	когда?\nматā	مَتَى	arabic word
+1-034	как?\nкайфа	كَيْفَ	arabic word
+1-035	почему?\nлимāзā	لِمَاذَا	arabic word
+1-036	сколько?\nкам	كَمْ	arabic word
+1-037	ли (вопросительная частица)\nхаль	هَلْ	arabic word
+1-038	и\nва	وَ	arabic word
+1-039	или\nʾау	أَوْ	arabic word
+1-040	но\nлякин	لَكِنْ	arabic word
+1-041	в\nфӣ	فِي	arabic word
+1-042	из, от\nмин	مِنْ	arabic word
+1-043	к, до\nʾилā	إِلَى	arabic word
+1-044	на\nʿалā	عَلَى	arabic word
+1-045	с (вместе с)\nмаʿа	مَعَ	arabic word
+1-046	о, про; от\nʿан	عَنْ	arabic word
+1-047	у (возле); у (кого-то есть)\nʿинда	عِنْدَ	arabic word
+1-048	перед\nʾамāма	أَمَامَ	arabic word
+1-049	за, позади\nварāʾа	وَرَاءَ	arabic word
+1-050	после\nбаʿда	بَعْدَ	arabic word
+1-051	до, перед (о времени)\nкабля	قَبْلَ	arabic word
+1-052	нет; не\nлā	لَا	arabic word
+1-053	да\nнаʿам	نَعَمْ	arabic word
+1-054	очень\nджиддан	جِدًّا	arabic word
+1-055	также\nʾайдан	أَيْضًا	arabic word
+1-056	здесь\nхунā	هُنَا	arabic word
+1-057	там\nхунāка	هُنَاكَ	arabic word
+1-058	сейчас\nаль-ʾāна	الْآنَ	arabic word
+1-059	сегодня\nаль-йаума	الْيَوْمَ	arabic word
+1-060	завтра\nгадан	غَدًا	arabic word
+1-061	вчера\nʾамси	أَمْسِ	arabic word
+1-062	один\nвāхид	وَاحِدٌ	arabic word
+1-063	два\nиснāни	اِثْنَانِ	arabic word
+1-064	три\nсалāса	ثَلَاثَةٌ	arabic word
+1-065	четыре\nʾарбаʿа	أَرْبَعَةٌ	arabic word
+1-066	пять\nхамса	خَمْسَةٌ	arabic word
+1-067	шесть\nситта	سِتَّةٌ	arabic word
+1-068	семь\nсабʿа	سَبْعَةٌ	arabic word
+1-069	восемь\nсамāнийа	ثَمَانِيَةٌ	arabic word
+1-070	девять\nтисʿа	تِسْعَةٌ	arabic word
+1-071	десять\nʿашара	عَشَرَةٌ	arabic word
+1-072	сто\nмиʾа	مِائَةٌ	arabic word
+1-073	тысяча\nʾальф	أَلْفٌ	arabic word
+1-074	день\nйаум	يَوْمٌ	arabic word
+1-075	ночь\nлайль	لَيْلٌ	arabic word
+1-076	утро\nсабāх	صَبَاحٌ	arabic word
+1-077	вечер\nмасāʾ	مَسَاءٌ	arabic word
+1-078	час; часы\nсāʿа	سَاعَةٌ	arabic word
+1-079	неделя\nʾусбӯʿ	أُسْبُوعٌ	arabic word
+1-080	месяц\nшахр	شَهْرٌ	arabic word
+1-081	год\nсана	سَنَةٌ	arabic word
+1-082	время\nвакт	وَقْتٌ	arabic word
+1-083	дом\nбайт	بَيْتٌ	arabic word
+1-084	комната\nгурфа	غُرْفَةٌ	arabic word
+1-085	дверь\nбāб	بَابٌ	arabic word
+1-086	город\nмадӣна	مَدِينَةٌ	arabic word
+1-087	страна\nбаляд	بَلَدٌ	arabic word
+1-088	улица\nшāриʿ	شَارِعٌ	arabic word
+1-089	школа\nмадраса	مَدْرَسَةٌ	arabic word
+1-090	университет\nджāмиʿа	جَامِعَةٌ	arabic word
+1-091	мечеть\nмасджид	مَسْجِدٌ	arabic word
+1-092	рынок\nсӯк	سُوقٌ	arabic word
+1-093	работа\nʿамаль	عَمَلٌ	arabic word
+1-094	книга\nкитāб	كِتَابٌ	arabic word
+1-095	ручка\nкалям	قَلَمٌ	arabic word
+1-096	тетрадь\nдафтар	دَفْتَرٌ	arabic word
+1-097	стол (письменный)\nмактаб	مَكْتَبٌ	arabic word
+1-098	машина\nсаййāра	سَيَّارَةٌ	arabic word
+1-099	деньги\nмāль	مَالٌ	arabic word
+1-100	телефон\nхāтиф	هَاتِفٌ	arabic word
+1-101	слово\nкалима	كَلِمَةٌ	arabic word
+1-102	язык\nлюга	لُغَةٌ	arabic word
+1-103	арабский язык\nаль-ʿарабиййа	الْعَرَبِيَّةُ	arabic word
+1-104	вопрос\nсуʾāль	سُؤَالٌ	arabic word
+1-105	урок\nдарс	دَرْسٌ	arabic word
+1-106	вода\nмāʾ	مَاءٌ	arabic word
+1-107	хлеб\nхубз	خُبْزٌ	arabic word
+1-108	еда\nтаʿāм	طَعَامٌ	arabic word
+1-109	мясо\nлахм	لَحْمٌ	arabic word
+1-110	молоко\nхалӣб	حَلِيبٌ	arabic word
+1-111	чай\nшāй	شَايٌ	arabic word
+1-112	кофе\nкахва	قَهْوَةٌ	arabic word
+1-113	фрукты\nфāкиха	فَاكِهَةٌ	arabic word
+1-114	солнце\nшамс	شَمْسٌ	arabic word
+1-115	луна; месяц\nкамар	قَمَرٌ	arabic word
+1-116	небо\nсамāʾ	سَمَاءٌ	arabic word
+1-117	земля\nʾард	أَرْضٌ	arabic word
+1-118	море\nбахр	بَحْرٌ	arabic word
+1-119	дерево\nшаджара	شَجَرَةٌ	arabic word
+1-120	голова\nраʾс	رَأْسٌ	arabic word
+1-121	рука\nйад	يَدٌ	arabic word
+1-122	глаз\nʿайн	عَيْنٌ	arabic word
+1-123	сердце\nкальб	قَلْبٌ	arabic word

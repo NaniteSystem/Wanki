@@ -26,6 +26,8 @@ python3 -I tools/decks/build.py --only decks
 | Японские слова, частота (nf), русские и английские значения | JMdict ([EDRDG](https://www.edrdg.org)), `JMdict.gz` от 2026-10-16 | CC BY-SA 4.0 |
 | HSK 3.0 | [Complete HSK Vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) v1.4; значения [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict) | MIT; CC BY-SA 4.0 |
 | Корейский | [한국어기초사전](https://krdict.korean.go.kr) (НИИ корейского языка), дамп 2019 из [spellcheck-ko/korean-dict-nikl-krdict](https://github.com/spellcheck-ko/korean-dict-nikl-krdict) | CC BY-SA 2.0 KR |
+| Французский, немецкий: частота | [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles 2018) | CC BY-SA 4.0 |
+| Французский, немецкий: значения, род | Русский Викисловарь через [kaikki.org](https://kaikki.org) (`ru-extract.jsonl.gz`) | CC BY-SA 4.0 |
 
 Аудио из 한국어기초사전 распространять нельзя — скрипт его не берёт.
 
@@ -41,3 +43,9 @@ python3 -I tools/decks/build.py --only decks
   первое значение каждого чтения; варианты, фамилии и сокращения отбрасываются.
 - **Корейский** (초급, 중급, 고급; только слова): вопрос — русский эквивалент (для счётных слов и частиц —
   русское определение), ответ — слово хангылем; порядок перемешан детерминированно.
+- **«С нуля»** (корейский, французский, немецкий, арабский; `build_langs.py`, можно запускать отдельно —
+  пересобирает только свои колоды). Алфавиты, правила чтения, фразы и 223 арабских слова — собственные
+  списки Wanki (`langs_data.py`, `langs_ar_words.py`). Французские и немецкие слова: 2000 самых частых
+  лемм по субтитрам (словоформы сводятся к лемме по формам Викисловаря), значение — первое пригодное
+  значение из Викисловаря (служебные слова и неудачные статьи поправлены вручную в `OVERRIDES`/`FIXES`),
+  существительные — с артиклем по роду. Ответ всегда одна строка; во фразах транслитерация идёт после « · ».

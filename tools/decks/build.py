@@ -42,6 +42,7 @@ LICENSES = {
     "hsk": "Complete HSK Vocabulary (MIT), значения CC-CEDICT (CC BY-SA 4.0)",
     "krdict": "한국어기초사전 © 국립국어원, CC BY-SA 2.0 KR",
     "wanki": "Wanki",
+    "wikt": "Значения — Викисловарь (kaikki.org), CC BY-SA 4.0; частоты — FrequencyWords (OpenSubtitles), CC BY-SA 4.0",
 }
 
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
@@ -531,6 +532,9 @@ def main() -> None:
         word_decks(catalog, entries)
         hsk_decks(catalog, args.cache)
         krdict_decks(catalog, args.cache)
+        import build_langs  # starter decks for Korean, French, German, Arabic
+        build_langs.fetch(args.cache)
+        build_langs.lang_decks(catalog, args.cache)
         catalog.write()
 
 

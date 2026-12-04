@@ -397,6 +397,310 @@
    "source": "한국어기초사전 (krdict.korean.go.kr)",
    "license": "한국어기초사전 © 국립국어원, CC BY-SA 2.0 KR",
    "version": "5447014b55"
+  },
+  {
+   "id": "ko-hangul-jamo",
+   "path": [
+    "Корейский",
+    "С нуля",
+    "1. Хангыль: буквы"
+   ],
+   "language": "ko",
+   "mode": "HANDWRITING",
+   "count": 40,
+   "file": "ko-hangul-jamo.tsv",
+   "description": "40 букв хангыля: 14 согласных, 5 напряжённых, 10 гласных и 11 сложных гласных. Вопрос — латиница (новая романизация) и звучание по-русски, ответ — буква.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "eb3e8fa88f"
+  },
+  {
+   "id": "ko-hangul-syllables",
+   "path": [
+    "Корейский",
+    "С нуля",
+    "2. Хангыль: слоги"
+   ],
+   "language": "ko",
+   "mode": "HANDWRITING",
+   "count": 84,
+   "file": "ko-hangul-syllables.tsv",
+   "description": "84 открытых слога: 14 согласных × 6 простых гласных (ㅏ ㅓ ㅗ ㅜ ㅡ ㅣ). Вопрос — латиница и звучание, ответ — слог.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "12726c174d"
+  },
+  {
+   "id": "ko-phrases",
+   "path": [
+    "Корейский",
+    "С нуля",
+    "3. Фразы на каждый день"
+   ],
+   "language": "ko",
+   "mode": "CLASSIC",
+   "count": 50,
+   "file": "ko-phrases.tsv",
+   "description": "50 самых нужных фраз вежливого стиля (-요/-ㅂ니다): приветствия, просьбы, магазин, кафе. Вопрос — по-русски, ответ — по-корейски и латиницей.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "cf228cd1a8"
+  },
+  {
+   "id": "fr-reading",
+   "path": [
+    "Французский",
+    "С нуля",
+    "1. Чтение: буквы и звуки"
+   ],
+   "language": "fr",
+   "mode": "CLASSIC",
+   "count": 32,
+   "file": "fr-reading.tsv",
+   "description": "32 правил чтения: как звучат буквы и буквосочетания, с примерами. Вопрос — написание, ответ — звук и пояснение.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "7342d11e83"
+  },
+  {
+   "id": "fr-phrases",
+   "path": [
+    "Французский",
+    "С нуля",
+    "2. Фразы на каждый день"
+   ],
+   "language": "fr",
+   "mode": "CLASSIC",
+   "count": 50,
+   "file": "fr-phrases.tsv",
+   "description": "50 самых нужных фраз: приветствия, знакомство, просьбы, магазин, кафе. Вопрос — по-русски, ответ — по-французски и примерное произношение.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "0d2bdf35ea"
+  },
+  {
+   "id": "fr-words-0001",
+   "path": [
+    "Французский",
+    "С нуля",
+    "3. Слова 1–500"
+   ],
+   "language": "fr",
+   "mode": "HANDWRITING",
+   "count": 500,
+   "file": "fr-words-0001.tsv",
+   "description": "500 самых частых слов разговорного языка (по субтитрам), по частоте. Вопрос — значение по-русски, ответ — слово по-французски; существительные с артиклем (le/la, l' — род в вопросе).",
+   "source": "FrequencyWords (OpenSubtitles), Викисловарь",
+   "license": "Значения — Викисловарь (kaikki.org), CC BY-SA 4.0; частоты — FrequencyWords (OpenSubtitles), CC BY-SA 4.0",
+   "version": "67daebd37a"
+  },
+  {
+   "id": "fr-words-0501",
+   "path": [
+    "Французский",
+    "С нуля",
+    "4. Слова 501–1000"
+   ],
+   "language": "fr",
+   "mode": "HANDWRITING",
+   "count": 500,
+   "file": "fr-words-0501.tsv",
+   "description": "500 самых частых слов разговорного языка (по субтитрам), по частоте. Вопрос — значение по-русски, ответ — слово по-французски; существительные с артиклем (le/la, l' — род в вопросе).",
+   "source": "FrequencyWords (OpenSubtitles), Викисловарь",
+   "license": "Значения — Викисловарь (kaikki.org), CC BY-SA 4.0; частоты — FrequencyWords (OpenSubtitles), CC BY-SA 4.0",
+   "version": "04efe71b41"
+  },
+  {
+   "id": "fr-words-1001",
+   "path": [
+    "Французский",
+    "С нуля",
+    "5. Слова 1001–2000"
+   ],
+   "language": "fr",
+   "mode": "HANDWRITING",
+   "count": 1000,
+   "file": "fr-words-1001.tsv",
+   "description": "1000 самых частых слов разговорного языка (по субтитрам), по частоте. Вопрос — значение по-русски, ответ — слово по-французски; существительные с артиклем (le/la, l' — род в вопросе).",
+   "source": "FrequencyWords (OpenSubtitles), Викисловарь",
+   "license": "Значения — Викисловарь (kaikki.org), CC BY-SA 4.0; частоты — FrequencyWords (OpenSubtitles), CC BY-SA 4.0",
+   "version": "9f33b4956c"
+  },
+  {
+   "id": "de-reading",
+   "path": [
+    "Немецкий",
+    "С нуля",
+    "1. Чтение: буквы и звуки"
+   ],
+   "language": "de",
+   "mode": "CLASSIC",
+   "count": 29,
+   "file": "de-reading.tsv",
+   "description": "29 правил чтения: как звучат буквы и буквосочетания, с примерами. Вопрос — написание, ответ — звук и пояснение.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "91e490b3a8"
+  },
+  {
+   "id": "de-phrases",
+   "path": [
+    "Немецкий",
+    "С нуля",
+    "2. Фразы на каждый день"
+   ],
+   "language": "de",
+   "mode": "CLASSIC",
+   "count": 50,
+   "file": "de-phrases.tsv",
+   "description": "50 самых нужных фраз: приветствия, знакомство, просьбы, магазин, кафе. Вопрос — по-русски, ответ — по-немецки и примерное произношение.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "99f478fbe5"
+  },
+  {
+   "id": "de-words-0001",
+   "path": [
+    "Немецкий",
+    "С нуля",
+    "3. Слова 1–500"
+   ],
+   "language": "de",
+   "mode": "HANDWRITING",
+   "count": 500,
+   "file": "de-words-0001.tsv",
+   "description": "500 самых частых слов разговорного языка (по субтитрам), по частоте. Вопрос — значение по-русски, ответ — слово по-немецки; существительные с артиклем (der/die/das).",
+   "source": "FrequencyWords (OpenSubtitles), Викисловарь",
+   "license": "Значения — Викисловарь (kaikki.org), CC BY-SA 4.0; частоты — FrequencyWords (OpenSubtitles), CC BY-SA 4.0",
+   "version": "b53c04c133"
+  },
+  {
+   "id": "de-words-0501",
+   "path": [
+    "Немецкий",
+    "С нуля",
+    "4. Слова 501–1000"
+   ],
+   "language": "de",
+   "mode": "HANDWRITING",
+   "count": 500,
+   "file": "de-words-0501.tsv",
+   "description": "500 самых частых слов разговорного языка (по субтитрам), по частоте. Вопрос — значение по-русски, ответ — слово по-немецки; существительные с артиклем (der/die/das).",
+   "source": "FrequencyWords (OpenSubtitles), Викисловарь",
+   "license": "Значения — Викисловарь (kaikki.org), CC BY-SA 4.0; частоты — FrequencyWords (OpenSubtitles), CC BY-SA 4.0",
+   "version": "1cd972cc70"
+  },
+  {
+   "id": "de-words-1001",
+   "path": [
+    "Немецкий",
+    "С нуля",
+    "5. Слова 1001–2000"
+   ],
+   "language": "de",
+   "mode": "HANDWRITING",
+   "count": 1000,
+   "file": "de-words-1001.tsv",
+   "description": "1000 самых частых слов разговорного языка (по субтитрам), по частоте. Вопрос — значение по-русски, ответ — слово по-немецки; существительные с артиклем (der/die/das).",
+   "source": "FrequencyWords (OpenSubtitles), Викисловарь",
+   "license": "Значения — Викисловарь (kaikki.org), CC BY-SA 4.0; частоты — FrequencyWords (OpenSubtitles), CC BY-SA 4.0",
+   "version": "54e3dac66d"
+  },
+  {
+   "id": "ar-letters",
+   "path": [
+    "Арабский",
+    "С нуля",
+    "1. Алфавит"
+   ],
+   "language": "ar",
+   "mode": "HANDWRITING",
+   "count": 28,
+   "file": "ar-letters.tsv",
+   "description": "28 букв арабского алфавита. Вопрос — название, транслитерация и звучание, ответ — буква (в отдельном написании). Пишется справа налево.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "91054fb126"
+  },
+  {
+   "id": "ar-letter-forms",
+   "path": [
+    "Арабский",
+    "С нуля",
+    "2. Формы букв"
+   ],
+   "language": "ar",
+   "mode": "CLASSIC",
+   "count": 28,
+   "file": "ar-letter-forms.tsv",
+   "description": "Как буква выглядит в начале, середине и конце слова. Вопрос — буква и её название, ответ — формы (начальная, средняя, конечная).",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "971251ffa1"
+  },
+  {
+   "id": "ar-signs",
+   "path": [
+    "Арабский",
+    "С нуля",
+    "3. Огласовки и знаки"
+   ],
+   "language": "ar",
+   "mode": "CLASSIC",
+   "count": 16,
+   "file": "ar-signs.tsv",
+   "description": "Краткие гласные (огласовки), сукун, шадда, танвин, хамза, та марбута, артикль и другие знаки. Вопрос — знак, ответ — как читается.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "15f6202abc"
+  },
+  {
+   "id": "ar-phrases",
+   "path": [
+    "Арабский",
+    "С нуля",
+    "4. Фразы на каждый день"
+   ],
+   "language": "ar",
+   "mode": "CLASSIC",
+   "count": 50,
+   "file": "ar-phrases.tsv",
+   "description": "50 нужных фраз литературного арабского (фусха) с огласовками и транслитерацией.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "855e37bea8"
+  },
+  {
+   "id": "ar-words-1",
+   "path": [
+    "Арабский",
+    "С нуля",
+    "5. Слова: основа"
+   ],
+   "language": "ar",
+   "mode": "HANDWRITING",
+   "count": 123,
+   "file": "ar-words-1.tsv",
+   "description": "123 базовых слов с огласовками и транслитерацией. Существительные — без артикля, глаголы — в прошедшем времени (3 л. м. р.), настоящее время — подсказкой. Вопрос — значение и транслитерация, ответ — слово арабским письмом; огласовки при проверке не обязательны.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "55d896f77e"
+  },
+  {
+   "id": "ar-words-2",
+   "path": [
+    "Арабский",
+    "С нуля",
+    "6. Слова: прилагательные, глаголы, ещё"
+   ],
+   "language": "ar",
+   "mode": "HANDWRITING",
+   "count": 100,
+   "file": "ar-words-2.tsv",
+   "description": "100 базовых слов с огласовками и транслитерацией. Существительные — без артикля, глаголы — в прошедшем времени (3 л. м. р.), настоящее время — подсказкой. Вопрос — значение и транслитерация, ответ — слово арабским письмом; огласовки при проверке не обязательны.",
+   "source": "Wanki",
+   "license": "Wanki",
+   "version": "25e178cadb"
   }
  ]
 }

@@ -1,0 +1,32 @@
+001	ou\nнапример: vous, jour	[u] — «у»	reading
+002	oi\nнапример: moi, trois	[wa] — «уа»	reading
+003	au, eau\nнапример: auto, beau	[o] — «о»	reading
+004	ai, ei\nнапример: lait, neige	[ɛ] — открытое «э»	reading
+005	é\nнапример: été, café	[e] — закрытое «э» · accent aigu	reading
+006	è, ê\nнапример: mère, fête	[ɛ] — открытое «э» · accent grave / circonflexe	reading
+007	e (в открытом слоге, не на конце)\nнапример: petit, demain	[ə] — беглое «ё/ъ» · часто выпадает в речи	reading
+008	e (на конце слова)\nнапример: table, porte	не читается · кроме односложных: le, de	reading
+009	eu, œu\nнапример: deux, sœur	[ø]/[œ] — «ё» без «й»	reading
+010	u\nнапример: tu, rue	[y] — «ю» без «й» (губы как для «у», язык как для «и»)	reading
+011	ui\nнапример: nuit, huit	[ɥi] — «юи»	reading
+012	oin\nнапример: loin, point	[wɛ̃] — носовое «уэн»	reading
+013	an, am, en, em\nнапример: France, temps	[ɑ̃] — носовое «ан» · n/m не произносится	reading
+014	in, im, ain, ein, un\nнапример: vin, pain, un	[ɛ̃] — носовое «эн»	reading
+015	on, om\nнапример: bon, nom	[ɔ̃] — носовое «он»	reading
+016	ien\nнапример: bien, rien	[jɛ̃] — «йен» (носовое)	reading
+017	ch\nнапример: chat, chercher	[ʃ] — «ш»	reading
+018	gn\nнапример: montagne, signe	[ɲ] — «нь»	reading
+019	ill, -il (после гласной)\nнапример: fille, travail	[j] — «й» · исключения: ville, mille [l]	reading
+020	qu\nнапример: qui, quatre	[k] — «к»	reading
+021	ç\nнапример: ça, garçon	[s] — «с» · cédille	reading
+022	c перед e, i, y\nнапример: ciel, cent	[s] — «с» · в остальных случаях [k]	reading
+023	g перед e, i, y\nнапример: rouge, girafe	[ʒ] — «ж» · в остальных случаях [g]	reading
+024	s между гласными\nнапример: maison, rose	[z] — «з»	reading
+025	ss\nнапример: poisson, classe	[s] — «с»	reading
+026	h\nнапример: homme, hôtel	не читается · h aspiré запрещает связывание: le héros	reading
+027	th, ph\nнапример: thé, photo	[t], [f]	reading
+028	-er, -ez, -et (на конце)\nнапример: parler, nez, et	[e] — «э»	reading
+029	-tion\nнапример: nation, question	[sjɔ̃] — «сьон»	reading
+030	конечные согласные\nнапример: petit, grand, nous	обычно не читаются · часто читаются c, r, f, l (CaReFuL)	reading
+031	liaison (связывание)\nнапример: les amis [lez‿ami]	конечная согласная читается перед гласной	reading
+032	ударение\nнапример: chocolat, université	всегда на последний произносимый слог	reading

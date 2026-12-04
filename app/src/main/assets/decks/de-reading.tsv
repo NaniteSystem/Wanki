@@ -1,0 +1,29 @@
+001	ä\nнапример: Mädchen, Käse	[ɛ] — «э» · Umlaut	reading
+002	ö\nнапример: schön, Köln	[ø] — «ё» без «й» · Umlaut	reading
+003	ü\nнапример: über, Tür	[y] — «ю» без «й» · Umlaut	reading
+004	ß\nнапример: Straße, groß	[s] — «с» · Eszett, после долгой гласной	reading
+005	ei, ai\nнапример: mein, Mai	[aɪ] — «ай»	reading
+006	ie\nнапример: Liebe, vier	[iː] — долгое «и»	reading
+007	eu, äu\nнапример: neu, Häuser	[ɔʏ] — «ой»	reading
+008	au\nнапример: Haus, Frau	[aʊ] — «ау»	reading
+009	ch после e, i, ä, ö, ü, согласных\nнапример: ich, Milch	[ç] — мягкое «хь» · ich-Laut	reading
+010	ch после a, o, u, au\nнапример: acht, Buch	[x] — «х» · ach-Laut	reading
+011	chs\nнапример: sechs, wachsen	[ks] — «кс»	reading
+012	sch\nнапример: Schule, Tisch	[ʃ] — «ш»	reading
+013	tsch\nнапример: Deutsch, tschüs	[tʃ] — «ч»	reading
+014	sp, st (в начале корня)\nнапример: Sport, Stadt	[ʃp], [ʃt] — «шп», «шт»	reading
+015	s перед гласной\nнапример: Sonne, Rose	[z] — «з»	reading
+016	z, tz\nнапример: Zeit, Katze	[ts] — «ц»	reading
+017	v\nнапример: Vater, viel	[f] — «ф» · в заимствованиях [v]: Vase	reading
+018	w\nнапример: Wasser, wie	[v] — «в»	reading
+019	j\nнапример: ja, Jahr	[j] — «й»	reading
+020	qu\nнапример: Quelle, bequem	[kv] — «кв»	reading
+021	pf\nнапример: Apfel, Pferd	[pf] — «пф»	reading
+022	h после гласной\nнапример: gehen, Sohn	не читается, гласная долгая	reading
+023	удвоенная согласная, ck\nнапример: Bett, Zucker	предыдущая гласная краткая	reading
+024	-er (на конце)\nнапример: Vater, Lehrer	[ɐ] — редуцированное «а»	reading
+025	r в конце слога\nнапример: Uhr, Tür	[ɐ] — почти «а»	reading
+026	-ig (на конце)\nнапример: König, zwanzig	[ɪç] — «ихь»	reading
+027	b, d, g на конце слога\nнапример: Kind, Tag, gelb	оглушаются: [p], [t], [k] · Auslautverhärtung	reading
+028	ударение\nнапример: ˈarbeiten, beˈkommen	обычно на первый слог корня · приставки be-, ge-, ver- безударны	reading
+029	существительные\nнапример: das Haus, die Zeit	всегда с большой буквы	reading

@@ -2,7 +2,7 @@ package app.wanki.ui.common
 
 val Languages = listOf(
     "ja" to "Японский", "zh" to "Китайский", "ko" to "Корейский", "ar" to "Арабский",
-    "en" to "Английский", "ru" to "Русский",
+    "fr" to "Французский", "de" to "Немецкий", "en" to "Английский", "ru" to "Русский",
 )
 
 /** For notebooks: any language, detected automatically, or a fixed one. */
