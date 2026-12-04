@@ -52,6 +52,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 
 /** Sizes of exported sheets (Decision 13). Pure. */
 object PdfGeometry {
@@ -59,6 +60,25 @@ object PdfGeometry {
     fun pagePoints(size: PageSize, landscape: Boolean): Pair<Int, Int> {
         val (w, h) = if (size == PageSize.A5) 420 to 595 else 595 to 842
         return if (landscape && size != PageSize.ENDLESS) h to w else w to h
+    }
+
+    /** PDF points per world unit: the sheet's width in points over its width in world units, margins aside. */
+    fun pointsPerUnit(size: PageSize, landscape: Boolean): Float {
+        val ptW = pagePoints(size, landscape).first
+        return ptW / (if (landscape && size != PageSize.ENDLESS) PageGeometry.HEIGHT else PageGeometry.WIDTH)
+    }
+
+    /**
+     * The points of one exported sheet of [page] ([world] its size with margins): the paper's size grown by the margins,
+     * at the same scale, so the sheet's own part prints as before. An endless page's sheets are one A4 high.
+     */
+    fun sheetPoints(size: PageSize, page: PageEntity, world: Size): Pair<Int, Int> {
+        val k = pointsPerUnit(size, page.landscape)
+        val (baseW, baseH) = pagePoints(size, page.landscape)
+        val base = PageGeometry.base(page.landscape, size)
+        val w = baseW + ((world.width - base.width) * k).roundToInt().coerceAtLeast(0)
+        val h = if (size == PageSize.ENDLESS) baseH else baseH + ((world.height - base.height) * k).roundToInt().coerceAtLeast(0)
+        return w to h
     }
 
     /** An endless page [worldHeight] tall cut into sheets one page ([PageGeometry.HEIGHT]) high; at least one. */
@@ -90,13 +110,19 @@ class PdfExporter(private val context: Context, private val repository: Reposito
      * Writes [pages] of [notebook] into one PDF and returns it; named after the notebook (plus « стр. N» for one page)
      * and the time, never over an earlier export.
      */
-    suspend fun export(notebook: NotebookEntity, pages: List<PageEntity>): File = withContext(Dispatchers.IO) {
+    suspend fun export(
+        notebook: NotebookEntity, pages: List<PageEntity>,
+        /** What is drawn on the sheets. */
+        layers: ExportLayers = ExportLayers.ALL,
+        /** The table of contents and the bookmarks as PDF bookmarks ([ExportFormat.PDF_OUTLINE]); a flat PDF has none. */
+        withOutline: Boolean = true,
+    ): File = withContext(Dispatchers.IO) {
         // the screen's cached backgrounds give their memory to the export
         PageBackgrounds.evictAll()
         val size = runCatching { PageSize.valueOf(notebook.pageSize) }.getOrDefault(PageSize.A4)
         val dir = File(context.cacheDir, DIR).apply { mkdirs() }
         val loaded = pages.map { load(it, size) }
-        val pxPerPt = rasterScale(loaded)
+        val pxPerPt = rasterScale(loaded, layers)
         val doc = PdfDocument()
         try {
             var number = 1
@@ -104,14 +130,14 @@ class PdfExporter(private val context: Context, private val repository: Reposito
             for (p in loaded) {
                 ensureActive()
                 val first = number
-                number = drawPage(doc, p, size, pxPerPt, number)
+                number = drawPage(doc, p, size, pxPerPt, number, layers)
                 sheets[p.page.id] = sheetsOf(p, size, first, number - first)
             }
             val target = uniqueFile(dir, fileName(notebook, pages) + " " + LocalDateTime.now().format(STAMP))
             val part = File(dir, target.name + ".part")
             try {
                 part.outputStream().use { doc.writeTo(it) }
-                addOutline(part, outline(pages, sheets))
+                if (withOutline) addOutline(part, outline(pages, sheets) + bookmarks(notebook, pages, sheets))
                 if (!part.renameTo(target)) throw java.io.IOException("PDF not stored")
             } finally {
                 part.delete()
@@ -123,9 +149,25 @@ class PdfExporter(private val context: Context, private val repository: Reposito
     }
 
     private fun sheetsOf(p: Loaded, size: PageSize, firstNumber: Int, count: Int): PdfOutline.Sheets {
-        val world = PageGeometry.size(p.page.landscape, size, p.contentBottom)
-        val (ptW, ptH) = PdfGeometry.pagePoints(size, p.page.landscape)
-        return PdfOutline.Sheets(firstNumber - 1, count, if (size == PageSize.ENDLESS) PageGeometry.HEIGHT else world.height, ptW / world.width, ptH)
+        val world = PageGeometry.size(p.page, size, p.contentBottom)
+        val k = PdfGeometry.pointsPerUnit(size, p.page.landscape)
+        val ptH = PdfGeometry.sheetPoints(size, p.page, world).second
+        return PdfOutline.Sheets(firstNumber - 1, count, if (size == PageSize.ENDLESS) PageGeometry.HEIGHT else world.height, k, ptH)
+    }
+
+    /**
+     * The notebook's bookmarks on the exported pages, as top-level PDF bookmarks under «Закладки» (in the order of the
+     * pages), so a reader can jump to them as in the side panel.
+     */
+    private suspend fun bookmarks(notebook: NotebookEntity, pages: List<PageEntity>, sheets: Map<String, PdfOutline.Sheets>): List<PdfOutline.Entry> {
+        if (notebook.kind != NotebookKind.NOTEBOOK.name) return emptyList()
+        val marks = repository.notebookPages.observeBookmarks(notebook.id).first().associateBy { it.bookmark.pageId }
+        val shown = pages.mapNotNull { p -> marks[p.id]?.let { p to it } }
+        if (shown.isEmpty()) return emptyList()
+        val head = sheets.getValue(shown.first().first.id).entry("Закладки", 1, null)
+        return listOf(head) + shown.map { (p, b) ->
+            sheets.getValue(p.id).entry(b.bookmark.title.ifBlank { "стр. ${p.pageIndex + 1}" }, 2, null)
+        }
     }
 
     /** The tables of contents of the exported pages; of several entries, each under its entry's title. */
@@ -159,6 +201,70 @@ class PdfExporter(private val context: Context, private val repository: Reposito
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(send, "Поделиться PDF")
+    }
+
+    /**
+     * Each page as a picture ([format] PNG or JPEG) in `cache/exports/`, named after the notebook and the page; drawn as
+     * the thumbnails are, about [LONG_SIDE] pixels on the long side. Only marks: a PNG keeps the paper transparent.
+     */
+    suspend fun exportPictures(
+        notebook: NotebookEntity, pages: List<PageEntity>, format: ExportFormat, layers: ExportLayers = ExportLayers.ALL,
+        render: suspend (PageEntity, PageSize, ExportLayers, Int) -> Bitmap,
+    ): List<File> = withContext(Dispatchers.IO) {
+        require(!format.isPdf) { "a picture format" }
+        PageBackgrounds.evictAll()
+        val size = runCatching { PageSize.valueOf(notebook.pageSize) }.getOrDefault(PageSize.A4)
+        val dir = File(context.cacheDir, DIR).apply { mkdirs() }
+        val base = fileName(notebook, pages) + " " + LocalDateTime.now().format(STAMP)
+        val out = ArrayList<File>()
+        try {
+            pages.forEachIndexed { i, page ->
+                ensureActive()
+                val bitmap = render(page, size, layers, LONG_SIDE)
+                try {
+                    val target = uniqueFile(dir, ExportPages.pictureName(base, i, pages.size, format.extension).removeSuffix(".${format.extension}"), format.extension)
+                    val part = File(dir, target.name + ".part")
+                    try {
+                        part.outputStream().use { stream ->
+                            val flat = if (format == ExportFormat.JPEG && bitmap.hasAlpha()) onWhite(bitmap) else bitmap
+                            try {
+                                val ok = flat.compress(if (format == ExportFormat.PNG) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, stream)
+                                if (!ok) throw java.io.IOException("picture not written")
+                            } finally {
+                                if (flat !== bitmap) flat.recycle()
+                            }
+                        }
+                        if (!part.renameTo(target)) throw java.io.IOException("picture not stored")
+                    } finally {
+                        part.delete()
+                    }
+                    out += target
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            out
+        } catch (e: Throwable) {
+            out.forEach { it.delete() }
+            throw e
+        }
+    }
+
+    private fun onWhite(b: Bitmap): Bitmap {
+        val flat = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+        Canvas(flat).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(b, 0f, 0f, null) }
+        return flat
+    }
+
+    /** A chooser that sends [files] ([mime]), one or several, with read access granted to the receiving app. */
+    fun share(files: List<File>, mime: String): Intent {
+        val uris = files.map { FileProvider.getUriForFile(context, "${context.packageName}.files", it) }
+        val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).apply { putExtra(Intent.EXTRA_STREAM, uris[0]) }
+        else Intent(Intent.ACTION_SEND_MULTIPLE).apply { putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris)) }
+        send.type = mime
+        send.clipData = ClipData.newRawUri(files.first().name, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return Intent.createChooser(send, "Отправить")
     }
 
     /** One page's content read from the database, with its strokes converted to outline paths. */
@@ -214,28 +320,28 @@ class PdfExporter(private val context: Context, private val repository: Reposito
      * Pixels per point for backgrounds and pictures: [PX_PER_PT], or less when the whole document's rasters would
      * pass [rasterBudget] (PdfDocument keeps every page's bitmaps until it is written).
      */
-    private fun rasterScale(pages: List<Loaded>): Float {
+    private fun rasterScale(pages: List<Loaded>, layers: ExportLayers): Float {
         var pt2 = 0.0
         val k = 595f / PageGeometry.WIDTH // points per world unit on A4; A5 needs less
         for (p in pages) {
-            if (p.page.backgroundMedia != null) pt2 += 842.0 * 595.0
-            for (o in p.objects) if (o.kind == PageObjectKind.IMAGE) pt2 += (o.w * k) * (o.h * k).toDouble()
+            if (p.page.backgroundMedia != null && layers.drawBackground) pt2 += 842.0 * 595.0
+            if (layers.drawPictures) for (o in p.objects) if (o.kind == PageObjectKind.IMAGE) pt2 += (o.w * k) * (o.h * k).toDouble()
         }
         if (pt2 == 0.0) return PX_PER_PT
         return minOf(PX_PER_PT, sqrt(rasterBudget() / (pt2 * 4)).toFloat()).coerceAtLeast(0.25f)
     }
 
     /** Draws [p] onto as many sheets as it needs, numbered from [number]; returns the next number. */
-    private suspend fun drawPage(doc: PdfDocument, p: Loaded, size: PageSize, pxPerPt: Float, number: Int): Int {
+    private suspend fun drawPage(doc: PdfDocument, p: Loaded, size: PageSize, pxPerPt: Float, number: Int, layers: ExportLayers): Int {
         val page = p.page
-        val world = PageGeometry.size(page.landscape, size, p.contentBottom)
+        val world = PageGeometry.size(page, size, p.contentBottom)
         val sheets = if (size == PageSize.ENDLESS) PdfGeometry.sheets(p.contentBottom) else listOf(0f..world.height)
         val paperHeight = maxOf(world.height, sheets.last().endInclusive)
-        val (ptW, ptH) = PdfGeometry.pagePoints(size, page.landscape)
-        val k = ptW / world.width
+        val (ptW, ptH) = PdfGeometry.sheetPoints(size, page, world)
+        val k = PdfGeometry.pointsPerUnit(size, page.landscape)
 
         val box = PageBackgrounds.box(page.landscape, size)
-        val background = page.backgroundMedia?.let { name ->
+        val background = page.backgroundMedia?.takeIf { layers.drawBackground }?.let { name ->
             val side = (maxOf(box.width, box.height) * k * pxPerPt).roundToInt()
             PageBackgrounds.render(media, name, page.backgroundPage, side, page.backgroundTurn)
         }
@@ -243,7 +349,7 @@ class PdfExporter(private val context: Context, private val repository: Reposito
         val pictures = HashMap<String, Bitmap?>()
         for (o in p.objects) {
             val name = o.media ?: continue
-            if (o.kind != PageObjectKind.IMAGE || name in pictures) continue
+            if (o.kind != PageObjectKind.IMAGE || !layers.drawPictures || name in pictures) continue
             val side = (maxOf(o.w, o.h) * k * pxPerPt).roundToInt().coerceIn(16, PICTURE_MAX_SIDE)
             pictures[name] = try {
                 media.bitmap(name, side)
@@ -264,10 +370,11 @@ class PdfExporter(private val context: Context, private val repository: Reposito
             c.scale(k, k)
             c.translate(0f, -sheet.start)
             c.clipRect(0f, sheet.start, world.width, sheet.endInclusive)
-            drawPaper(c, p.template, world.width, paperHeight)
+            if (layers.drawPaper) drawPaper(c, if (layers.drawBackground) p.template else PageTemplate.BLANK, world.width, paperHeight)
             if (background != null) PageBackgrounds.draw(c, background, box)
             for (o in p.objects) {
-                if (o.kind == PageObjectKind.MASK) continue // tape is a study aid, not part of the exported notes
+                // tape is a study aid, not part of the exported notes
+                if (o.kind == PageObjectKind.MASK || !layers.takes(o.kind)) continue
                 val picture = o.media?.let { pictures[it] }?.let { PictureState.Ready(it) } ?: PictureState.Missing
                 drawPageObject(c, o, k, picture)
             }
@@ -298,10 +405,10 @@ class PdfExporter(private val context: Context, private val repository: Reposito
     }
 
     /** [base].pdf, or [base] (2).pdf etc. when that exists: an app may still be reading an earlier export. */
-    private fun uniqueFile(dir: File, base: String): File {
-        var f = File(dir, "$base.pdf")
+    private fun uniqueFile(dir: File, base: String, extension: String = "pdf"): File {
+        var f = File(dir, "$base.$extension")
         var n = 2
-        while (f.exists()) f = File(dir, "$base (${n++}).pdf")
+        while (f.exists()) f = File(dir, "$base (${n++}).$extension")
         return f
     }
 
@@ -318,6 +425,8 @@ class PdfExporter(private val context: Context, private val repository: Reposito
         private const val MIME = "application/pdf"
         private const val PX_PER_PT = 2f
         private const val PICTURE_MAX_SIDE = 2048
+        /** Pixels on the long side of an exported picture: about 200 dpi on A4. */
+        const val LONG_SIDE = 2400
         /** Bytes of background and picture pixels one export may hold. */
         private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm")
         private const val DAY_MS = 24 * 3_600_000L

@@ -81,6 +81,8 @@ fun SelectionBar(
     onOutline: (() -> Unit)? = null,
     /** «Снимок выделения». */
     onSnapshot: (() -> Unit)? = null,
+    /** «Копировать текст PDF»: the text of the background under the selection, when there is some. */
+    onCopyPdfText: (() -> Unit)? = null,
 ) {
     val graph = LocalContext.current.graph
     var dialog by remember { mutableStateOf(false) }
@@ -127,6 +129,10 @@ fun SelectionBar(
                     SelectionMenuItem("Копировать", R.drawable.ic_content_copy, "sel-copy") {
                         menu = false
                         InkClipboard.clip = layer.copySelection()
+                    }
+                    if (onCopyPdfText != null) SelectionMenuItem("Копировать текст PDF", R.drawable.ic_content_copy, "sel-copy-pdf-text") {
+                        menu = false
+                        onCopyPdfText()
                     }
                     SelectionMenuItem("Дублировать", R.drawable.ic_add, "sel-duplicate") { menu = false; layer.duplicateSelection() }
                     SelectionMenuItem("Цвет…", R.drawable.ic_palette, "sel-color") { menu = false; coloring = true }

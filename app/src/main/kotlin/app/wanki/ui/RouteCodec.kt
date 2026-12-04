@@ -44,7 +44,7 @@ object RouteCodec {
         Route.Trash -> name("Trash")
         Route.Stats -> name("Stats")
         Route.WritingLab -> name("WritingLab")
-        is Route.Search -> name("Search", str(route.query))
+        is Route.Search -> name("Search", str(route.query), opt(route.pageId), opt(route.scope))
     }
 
     /** The route for [s], or null when it is unknown or malformed. */
@@ -82,7 +82,7 @@ object RouteCodec {
             "Trash" -> Route.Trash
             "Stats" -> Route.Stats
             "WritingLab" -> Route.WritingLab
-            "Search" -> Route.Search(unStr(f[0]))
+            "Search" -> Route.Search(unStr(f[0]), f.getOrNull(1)?.let(::unOpt), f.getOrNull(2)?.let(::unOpt))
             else -> null
         }
     } catch (e: RuntimeException) {

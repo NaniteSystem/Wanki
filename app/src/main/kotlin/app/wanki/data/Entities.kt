@@ -286,7 +286,13 @@ data class PageEntity(
     val entryId: String? = null,
     /** Clockwise quarter turns of [backgroundMedia] (a turned page takes its background along). */
     val backgroundTurn: Int = 0,
-)
+    /** Paper added at the right of the sheet (world units, «Добавить поле»); the background stays where it was. */
+    val marginRight: Float = 0f,
+    /** Paper added below the sheet (world units). */
+    val marginBottom: Float = 0f,
+) {
+    val hasMargins: Boolean get() = marginRight > 0f || marginBottom > 0f
+}
 
 /** A bookmark on a notebook page: at most one per page. It stays while its page is in the trash. */
 @Entity(tableName = "bookmarks")
@@ -368,6 +374,31 @@ data class PageObjectEntity(
     /** A text block's formatting (`RichTextCodec`); null: plain text, as blocks were before v16. */
     val rich: String? = null,
 )
+
+/**
+ * The text read from a page's background or from a picture on it (DB v17): the text layer of a PDF page, or what OCR
+ * read. [source] is [BACKGROUND] or the id of the picture object; [media] (and [mediaPage]) is the file that was read —
+ * a row whose page no longer shows that file is ignored and read again. [lines] is `TextLayer.encode`, [text] the
+ * lines joined (search).
+ */
+@Entity(tableName = "page_texts", primaryKeys = ["pageId", "source"], indices = [Index("pageId")])
+data class PageTextEntity(
+    val pageId: String,
+    val source: String,
+    val media: String,
+    val mediaPage: Int? = null,
+    /** [PageTextEntity.PDF] or [PageTextEntity.OCR]. */
+    val method: String,
+    val lines: String,
+    val text: String,
+    val updatedAt: Long,
+) {
+    companion object {
+        const val BACKGROUND = "bg"
+        const val PDF = "PDF"
+        const val OCR = "OCR"
+    }
+}
 
 /** One recognised line of a page's handwriting; [corrected] is the user's fix of [recognized]. */
 @Entity(tableName = "page_lines", primaryKeys = ["pageId", "lineKey"], indices = [Index("pageId")])
@@ -455,7 +486,14 @@ data class PageSearchHit(
     val kind: String,
     /** The page's entry (notebooks only); [pageIndex] counts within it. */
     val entryTitle: String? = null,
-)
+    val entryId: String? = null,
+    /** The text of the background or of the pictures (PDF text layer, OCR), when that is where the query was found. */
+    val pictureText: String? = null,
+) {
+    /** The text [query] was found in: the handwriting's, else the background's or pictures'. */
+    fun foundText(query: String): String =
+        if (pictureText.isNullOrEmpty() || app.wanki.search.SearchMatch.matches(recognizedText, query)) recognizedText else pictureText
+}
 
 data class DayCount(val day: Long, val n: Int, val ok: Int)
 

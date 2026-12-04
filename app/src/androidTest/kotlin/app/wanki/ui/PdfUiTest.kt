@@ -165,6 +165,7 @@ class PdfUiTest {
         fun made() = exports.listFiles().orEmpty().filter { it.name.startsWith(PdfExporter.safe(title) + " ") && it.name.endsWith(".pdf") }
         made().forEach { it.delete() }
         rule.onNodeWithTag("export-all").performClick()
+        rule.onNodeWithTag("export-send").performClick()
         rule.waitUntil(15_000) { made().isNotEmpty() }
         val target = made().single()
         // the share chooser covers the app; the drawn stroke is in the file

@@ -77,6 +77,38 @@ object PageBackgrounds {
         }
     }
 
+    /** The text layer of a PDF page: its lines and the page's aspect (width / height). */
+    class PdfText(val lines: List<app.wanki.pdf.TextLine>, val aspect: Float)
+
+    /** Whether this Android can read the text of PDF pages ([PdfRenderer.Page.getTextContents]: Android 15 with its PDF update). */
+    val canReadPdfText: Boolean
+        get() = android.os.Build.VERSION.SDK_INT >= 35 &&
+            android.os.ext.SdkExtensions.getExtensionVersion(android.os.Build.VERSION_CODES.S) >= 13
+
+    /**
+     * The text layer of page [index] of the PDF [name], or null when this Android cannot read it ([canReadPdfText]) or the
+     * file is not there. A scanned page without text gives no lines.
+     */
+    @android.annotation.SuppressLint("NewApi")
+    suspend fun pdfText(media: MediaStore, name: String, index: Int): PdfText? {
+        if (!canReadPdfText) return null
+        val f = media.file(name) ?: return null
+        return lock.withLock {
+            withContext(Dispatchers.IO) {
+                val r = rendererLocked(f)
+                if (index !in 0 until r.pageCount) return@withContext null
+                r.openPage(index).use { p ->
+                    val w = p.width.toFloat()
+                    val h = p.height.toFloat()
+                    val lines = p.textContents.flatMap { c ->
+                        app.wanki.pdf.TextLayer.fromPdf(c.text, c.bounds.map { b -> app.wanki.pdf.TextLayer.Box(b.left, b.top, b.right, b.bottom) }, w, h)
+                    }
+                    PdfText(lines, if (h > 0f) w / h else 1f)
+                }
+            }
+        }
+    }
+
     /** The renderer for [file], reusing the open one; must hold [lock]. A failed open leaves nothing open. */
     private fun rendererLocked(file: File): PdfRenderer {
         open?.takeIf { it.matches(file) }?.let { scheduleClose(); return it.renderer }

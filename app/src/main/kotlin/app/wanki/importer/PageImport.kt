@@ -2,6 +2,7 @@ package app.wanki.importer
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import app.wanki.data.Repository
 import app.wanki.input.PageBackgrounds
@@ -43,6 +44,7 @@ class PageImporter(private val context: Context, private val repository: Reposit
             var capped = false
             for (uri in uris) {
                 if (pages.size >= MAX_PAGES) { capped = true; break }
+                if (isOffice(uri)) throw Failure(OfficeFiles.MESSAGE)
                 if (isPdf(uri)) capped = addPdf(uri, pages, written) || capped
                 else addPicture(uri, pages, written)
             }
@@ -68,6 +70,30 @@ class PageImporter(private val context: Context, private val repository: Reposit
         for (n in names) for (f in listOf(File(media.dir, n), File(media.dir, "$n.part"))) {
             if (f.exists() && !f.delete()) Log.e("Wanki", "import: ${f.name} not deleted")
         }
+    }
+
+    /** A Word or PowerPoint file ([OfficeFiles]): by its type, name or first bytes. */
+    private fun isOffice(uri: Uri): Boolean {
+        val resolver = context.contentResolver
+        val mime = try { resolver.getType(uri) } catch (e: SecurityException) { null }
+        val name = try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (e: Exception) {
+            null
+        } ?: uri.lastPathSegment
+        val head = try {
+            resolver.openInputStream(uri)?.use { input ->
+                val b = ByteArray(8)
+                var n = 0
+                while (n < b.size) { val r = input.read(b, n, b.size - n); if (r < 0) break; n += r }
+                b.copyOf(n)
+            }
+        } catch (e: IOException) {
+            null
+        } catch (e: SecurityException) {
+            null
+        }
+        return OfficeFiles.isOffice(mime, name, head)
     }
 
     /** By content, not by name or type: «%PDF-» at the start. */

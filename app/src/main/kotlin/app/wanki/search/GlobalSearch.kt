@@ -60,7 +60,8 @@ class SearchSource(val name: String, val find: suspend (query: String) -> List<S
  * [app.wanki.data.CardQuery], the pages' recognised text, …) and groups what they return.
  */
 class GlobalSearch(private val sources: List<SearchSource>, val perGroup: Int = 20) {
-    suspend fun search(query: String): SearchResults {
+    /** [keep]: which hits are shown (a search limited to a page, entry or notebook, [ScopeFilter]). */
+    suspend fun search(query: String, keep: (SearchHit) -> Boolean = { true }): SearchResults {
         val q = query.trim()
         if (q.isEmpty()) return SearchResults.EMPTY
         val outcomes = coroutineScope {
@@ -76,7 +77,7 @@ class GlobalSearch(private val sources: List<SearchSource>, val perGroup: Int = 
                 }
             }.awaitAll()
         }
-        val hits = outcomes.flatMap { it.getOrNull().orEmpty() }
+        val hits = outcomes.flatMap { it.getOrNull().orEmpty() }.filter(keep)
         val failures = sources.zip(outcomes).mapNotNull { (s, r) ->
             r.exceptionOrNull()?.let { e -> "${s.name}: ${e.message ?: e.javaClass.simpleName}" }
         }

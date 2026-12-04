@@ -14,6 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CharScoreEntity::class, NoteTypeEntity::class, TextEntity::class, TextPieceEntity::class, RecitationEntity::class,
         TextWordStatEntity::class, TypingDraftEntity::class, PageObjectEntity::class, PageLineEntity::class,
         SourceRefEntity::class, SectionEntity::class, EntryEntity::class, BookmarkEntity::class, OutlineItemEntity::class,
+        PageTextEntity::class,
     ],
     version = WankiDatabase.VERSION,
     exportSchema = true,
@@ -34,7 +35,7 @@ abstract class WankiDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "wanki.db"
-        const val VERSION = 16
+        const val VERSION = 17
 
         fun create(context: Context): WankiDatabase =
             Room.databaseBuilder(context, WankiDatabase::class.java, NAME)
@@ -281,6 +282,20 @@ abstract class WankiDatabase : RoomDatabase() {
             }
         }
 
+        /** v17: margins added to a page, and the text read from backgrounds and pictures (search, smart highlighter). */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `pages` ADD COLUMN `marginRight` REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `pages` ADD COLUMN `marginBottom` REAL NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `page_texts` (`pageId` TEXT NOT NULL, `source` TEXT NOT NULL, `media` TEXT NOT NULL, " +
+                        "`mediaPage` INTEGER, `method` TEXT NOT NULL, `lines` TEXT NOT NULL, `text` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`pageId`, `source`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_page_texts_pageId` ON `page_texts` (`pageId`)")
+            }
+        }
+
         private val STRUCTURE_SQL = listOf(
             "ALTER TABLE `notebooks` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE `notebooks` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''",
@@ -301,7 +316,7 @@ abstract class WankiDatabase : RoomDatabase() {
         val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
             MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
+            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
         )
     }
 }

@@ -221,7 +221,7 @@ internal fun ZoomBox(zoom: ZoomBoxState, history: UndoRedo, height: Dp, onUsed: 
             },
             modifier = Modifier.fillMaxWidth().height(height).testTag("zoom-canvas"),
             background = {
-                drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, zoom.viewport.visibleWorld(), paint)
+                drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, zoom.viewport.visibleWorld(), paint, state.page.marginRight, state.page.marginBottom)
                 state.background?.let { b ->
                     drawIntoCanvas { PageBackgrounds.draw(it.nativeCanvas, b, PageBackgrounds.box(state.page.landscape, state.pageSize)) }
                 }

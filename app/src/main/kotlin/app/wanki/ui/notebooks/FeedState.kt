@@ -130,7 +130,7 @@ class FeedState(
     fun sheets(): List<FeedSheet> = pages.map { p ->
         val s = loaded[p.id]?.state?.bounds
         if (s != null) FeedSheet(p.id, s.width, s.height)
-        else PageGeometry.size(p.landscape, pageSize, bottoms[p.id] ?: 0f).let { FeedSheet(p.id, it.width, it.height) }
+        else PageGeometry.size(p, pageSize, bottoms[p.id] ?: 0f).let { FeedSheet(p.id, it.width, it.height) }
     }
 
     private fun load(page: PageEntity, preload: InkPreloadSlot? = null, highlight: String? = null, onShown: () -> Unit = {}, area: InkRect? = null) {

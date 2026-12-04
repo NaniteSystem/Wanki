@@ -4,6 +4,7 @@ import android.util.Log
 import app.wanki.AppGraph
 import app.wanki.data.EndlessPagesException
 import app.wanki.data.EntryChoice
+import app.wanki.data.PageEntity
 import app.wanki.data.PageTemplate
 import app.wanki.data.PageUndo
 import app.wanki.data.RussianCount
@@ -67,6 +68,30 @@ class PageActions(private val graph: AppGraph, private val undo: Undo) {
                         },
                     )
                 }
+            }
+        }
+    }
+
+    /** Stores what the open editors of these pages hold (before an export). Throws when that fails. */
+    suspend fun store(ids: Collection<String>) = storePages(ids)
+
+    /**
+     * «Добавить поле»: sets the page's margins (world units) with «Отменить»; its editor stores everything and is made
+     * again with the new sheet.
+     */
+    fun setMargins(page: PageEntity, right: Float, bottom: Float) {
+        val oldRight = page.marginRight
+        val oldBottom = page.marginBottom
+        graph.appScope.launch {
+            try {
+                rewritePages(listOf(page.id)) { graph.repository.setMargins(page.id, right, bottom) }
+                val message = if (right <= 0f && bottom <= 0f) "Поля убраны" else "Поле добавлено"
+                undo.moved(message, "Не удалось отменить") { rewritePages(listOf(page.id)) { graph.repository.setMargins(page.id, oldRight, oldBottom) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Wanki", "page ${page.id}: margins not set", e)
+                ui { undo.say("Не удалось изменить поля") }
             }
         }
     }

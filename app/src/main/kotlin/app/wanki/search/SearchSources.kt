@@ -80,7 +80,7 @@ object SearchSources {
             SearchGroup.BOARDS -> h.notebookTitle
             else -> pageTitle(h)
         }
-        return SearchHit(group, h.pageId, title, SearchMatch.snippet(h.recognizedText, query), SearchTarget.Page(h))
+        return SearchHit(group, h.pageId, title, SearchMatch.snippet(h.foundText(query), query), SearchTarget.Page(h))
     }
 
     /** «Тетрадь · Запись · стр. 3». */

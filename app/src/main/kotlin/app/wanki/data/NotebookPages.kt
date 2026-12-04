@@ -138,6 +138,7 @@ class NotebookPages internal constructor(private val db: WankiDatabase, private 
         for (p in pages) {
             val nb = notebooks.get(p.notebookId) ?: error("no notebook")
             check(nb.pageSize != PageSize.ENDLESS.name) { "endless pages do not turn" }
+            check(!p.hasMargins) { "a page with margins does not turn" }
             turnPage(p, turns, now)
         }
         PageUndo(turned = pages.map { it.id }, turns = turns)
@@ -235,6 +236,8 @@ class NotebookPages internal constructor(private val db: WankiDatabase, private 
             notebooks.insertPages(listOf(copy))
             repo.inkRow(id)?.let { notebooks.upsertInk(it.copy(pageId = copy.id, updatedAt = now)) }
             repo.copyObjectsAndLines(id, copy.id, now)
+            // the background's text goes along; pictures get new ids and are read again
+            notebooks.pageTexts(id).filter { it.source == PageTextEntity.BACKGROUND }.forEach { notebooks.upsertPageText(it.copy(pageId = copy.id)) }
             copy.id
         }
         if (withOutline) {

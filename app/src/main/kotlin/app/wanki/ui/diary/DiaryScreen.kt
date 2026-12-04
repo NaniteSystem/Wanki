@@ -199,7 +199,7 @@ fun DiaryDayScreen(epochDay: Long, onBack: () -> Unit, onMemorize: (String) -> U
         menu = listOf(
             state.paperAction(), state.fitAction(), state.textAction(),
             HeaderAction(R.drawable.ic_article, "Учить наизусть", "menu-memorize", enabled = !memorizing, onClick = ::memorize),
-            HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт в PDF", "menu-export-pdf") { exporting = true },
+            HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт и печать", "menu-export-pdf") { exporting = true },
             HeaderAction(R.drawable.ic_delete, "Удалить запись", "menu-delete-day") {
                 undo.deleted(TrashKind.DIARY_DAY, page.id)
                 onBack()

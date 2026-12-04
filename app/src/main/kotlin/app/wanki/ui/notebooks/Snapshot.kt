@@ -64,11 +64,12 @@ internal fun SnapshotDialog(onPage: Boolean, onPick: (SnapshotTo) -> Unit, onDis
 
 /** Shown while an area with nothing to select in it is circled. */
 @Composable
-internal fun AreaBar(onSnapshot: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AreaBar(onSnapshot: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, onCopyText: (() -> Unit)? = null) {
     AppBar(modifier) {
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Область", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp))
             TextButton(onClick = onSnapshot, modifier = Modifier.heightIn(min = 48.dp).testTag("area-snapshot")) { Text("Снимок") }
+            if (onCopyText != null) TextButton(onClick = onCopyText, modifier = Modifier.heightIn(min = 48.dp).testTag("area-copy-text")) { Text("Копировать текст") }
             IconButton(onClick = onClose, modifier = Modifier.testTag("area-close")) {
                 Icon(painterResource(R.drawable.ic_close), contentDescription = "Снять выделение")
             }

@@ -107,6 +107,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import app.wanki.importer.ImportResult
 import app.wanki.importer.PageImporter
+import java.io.File
+import app.wanki.importer.OfficeFiles
+import app.wanki.input.PageMargins
 import app.wanki.importer.message
 import app.wanki.ui.common.AppCard
 import app.wanki.ui.common.readSelection
@@ -183,7 +186,7 @@ fun NotebooksScreen(
                         AppCard(Modifier.fillMaxWidth().clickable { onOpenHit(h, query) }) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(SearchSources.pageTitle(h), style = MaterialTheme.typography.labelLarge)
-                                Text(SearchMatch.snippet(h.recognizedText, query), maxLines = 3)
+                                Text(SearchMatch.snippet(h.foundText(query), query), maxLines = 3)
                             }
                         }
                     }
@@ -525,7 +528,7 @@ fun NotebookScreen(
         jumpTo?.let { if (it < pages.size) { goTo(it); jumpTo = null } }
     }
     val appContext = LocalContext.current.applicationContext
-    val pick = rememberDocumentsPicker { uris ->
+    fun importUris(uris: List<Uri>) {
         importing = true
         val after = shownIndex
         graph.appScope.launch {
@@ -541,8 +544,43 @@ fun NotebookScreen(
             }
             ui {
                 importing = false
-                if (r is ImportResult.Added && r.pages > 0) jumpTo = after + 1
+                if (r is ImportResult.Added && r.pages > 0) { jumpTo = after + 1; graph.pageTexts.kick() }
                 undo.say(r.message())
+            }
+        }
+    }
+
+    val pick = rememberDocumentsPicker { uris -> importUris(uris) }
+
+    // «Сканировать»: the scanner's pages go in like an import; a photo is cropped by hand first
+    var cropping by rememberSaveable { mutableStateOf<String?>(null) }
+    val scan = rememberScanner(
+        onScanned = { uris -> importUris(uris) },
+        onPhoto = { cropping = it.path },
+        onError = { msg -> scope.launch { undo.say(msg) } },
+    )
+    fun addCropped(bitmap: android.graphics.Bitmap) {
+        importing = true
+        val after = shownIndex
+        val entryOf = page.entryId
+        val wide = bitmap.width > bitmap.height
+        graph.appScope.launch {
+            val ok = try {
+                val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    try { app.wanki.media.PictureImport.store(bitmap, graph.media, png = false) } finally { bitmap.recycle() }
+                }
+                graph.repository.insertPages(entryOf ?: error("page has no entry"), after + 1, listOf(app.wanki.data.Repository.NewPage(wide, name, null)))
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e("Wanki", "notebook ${nb.id}: scan not added", e)
+                false
+            }
+            ui {
+                importing = false
+                if (ok) { jumpTo = after + 1; graph.pageTexts.kick() }
+                undo.say(if (ok) "Скан добавлен" else "Не удалось добавить скан")
             }
         }
     }
@@ -581,15 +619,24 @@ fun NotebookScreen(
             ) { if (locked) allowEditing() else forbidEditing() },
             HeaderAction(R.drawable.ic_settings, "Настройки тетради", "menu-notebook-settings") { showSettings = true },
             HeaderAction(R.drawable.ic_toc, "В оглавление", "menu-outline") { addPageToOutline() },
-            HeaderAction(R.drawable.ic_rotate_right, "Повернуть страницу", "menu-turn", enabled = !state.endless && !locked) { pageActions.turn(setOf(state.page.id)) },
+            HeaderAction(R.drawable.ic_rotate_right, "Повернуть страницу", "menu-turn", enabled = !state.endless && !locked && !state.page.hasMargins) { pageActions.turn(setOf(state.page.id)) },
+            HeaderAction(R.drawable.ic_margin, "Добавить поле справа", "menu-margin-right", enabled = !locked && PageMargins.canGrowRight(state.page.marginRight)) {
+                state.page.let { p -> pageActions.setMargins(p, PageMargins.grown(p.marginRight) ?: p.marginRight, p.marginBottom) }
+            },
+            HeaderAction(R.drawable.ic_margin, "Добавить поле снизу", "menu-margin-bottom", enabled = !locked && PageMargins.canGrowBottom(state.endless, state.page.marginBottom)) {
+                state.page.let { p -> pageActions.setMargins(p, p.marginRight, PageMargins.grown(p.marginBottom) ?: p.marginBottom) }
+            },
             state.paperAction(enabled = !locked), state.fitAction(),
-            HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт в PDF", "menu-export-pdf") { exporting = true },
+            HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт и печать", "menu-export-pdf") { exporting = true },
+        ) + listOfNotNull(
+            HeaderAction(R.drawable.ic_close, "Убрать поля", "menu-margins-off", enabled = !locked) { pageActions.setMargins(state.page, 0f, 0f) }.takeIf { state.page.hasMargins },
+            scan?.let { s -> HeaderAction(R.drawable.ic_document_scanner, "Сканировать", "menu-scan", enabled = !locked && entryId != null) { s() } },
         ) + listOfNotNull(cardsHere.takeIf { it.isNotEmpty() }?.let {
             HeaderAction(R.drawable.ic_style, "Карточки отсюда (${it.size})", "menu-cards-here") { showCards = true }
         }) + listOfNotNull(pick?.let { p ->
             HeaderAction(R.drawable.ic_upload_file, "Импорт PDF или картинок", "menu-import", enabled = !locked) {
                 try {
-                    p(arrayOf("application/pdf", "image/*"))
+                    p(arrayOf("application/pdf", "image/*") + OfficeFiles.MIME_TYPES)
                 } catch (e: ActivityNotFoundException) {
                     scope.launch { undo.say("Нет приложения для выбора файлов") }
                 }
@@ -625,6 +672,9 @@ fun NotebookScreen(
         outlining?.let { OutlineItemDialog(it, onDismiss = { outlining = null }) }
         if (showCards) CardsFromHereSheet(cardsHere, onOpen = { showCards = false; onOpenCard(it) }, onDismiss = { showCards = false })
         if (importing) ProgressDialog("Добавляю страницы…", "import-progress")
+        cropping?.let { path ->
+            CropDialog(File(path), onDone = { b -> cropping = null; addCropped(b) }, onDismiss = { cropping = null })
+        }
         if (moving) MoveToPageDialog(pages, state.page.id, onPick = { target ->
             moving = false
             moveSelectionToPage(graph, undo, state, nb, target)

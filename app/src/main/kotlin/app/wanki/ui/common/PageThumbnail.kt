@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import app.wanki.data.PageEntity
 import app.wanki.data.PageSize
+import app.wanki.export.ExportLayers
 import app.wanki.data.PageTemplate
 import app.wanki.graph
 import app.wanki.ink.InkRect
@@ -98,7 +99,7 @@ fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: Pag
             Log.e("Wanki", "page ${page.id}: thumbnail not rendered", e)
         }
     }
-    val size = PageGeometry.size(page.landscape, pageSize)
+    val size = PageGeometry.size(page, pageSize)
     Canvas(modifier.aspectRatio(size.width / size.height).semantics { contentDescription = "Страница" }) {
         val b = bitmap
         if (b == null) drawRect(paint.paper)
@@ -112,16 +113,21 @@ internal suspend fun renderPage(
     longSide: Int = THUMB_LONG_SIDE, paint: PagePaint = PagePaint.Neutral,
     /** How large pictures and the background are decoded. */
     pictureSide: Int = THUMB_PICTURE_SIDE, backgroundSide: Int = longSide,
+    /** What is drawn (an export may leave the paper, texts or pictures out). */
+    layers: ExportLayers = ExportLayers.ALL,
 ): ImageBitmap = withContext(Dispatchers.IO) {
     val repository = graph.repository
     val strokes = repository.loadInk(page.id)
     val objects = repository.pageObjects(page.id).mapNotNull { it.toModelOrNull() }.sortedWith(PageObject.ORDER)
-    val background = page.backgroundMedia?.let { PageBackgrounds.render(graph.media, it, page.backgroundPage, backgroundSide, page.backgroundTurn) }
+    val background = page.backgroundMedia?.takeIf { layers.drawBackground }?.let { PageBackgrounds.render(graph.media, it, page.backgroundPage, backgroundSide, page.backgroundTurn) }
     val pictures = objects.mapNotNull { o -> o.media?.takeIf { o.kind == PageObjectKind.IMAGE } }.distinct()
         .associateWith { runCatching { graph.media.bitmap(it, pictureSide) }.getOrNull() }
     try {
         withContext(Dispatchers.Default) {
-            renderThumbnail(PageTemplate.valueOf(page.template), page.landscape, strokes, pageSize, objects, background, pictures, crop, open, longSide, paint)
+            renderThumbnail(
+                PageTemplate.valueOf(page.template), page.landscape, strokes, pageSize, objects, background, pictures, crop, open, longSide, paint,
+                page.marginRight, page.marginBottom, layers,
+            )
         }
     } finally {
         // drawn into the thumbnail: no longer needed
@@ -139,7 +145,7 @@ internal suspend fun renderArea(
     if (board) return withContext(Dispatchers.IO) { graph.repository.loadInk(page.id) }.let { strokes ->
         withContext(Dispatchers.Default) { renderBoard(strokes, area, px / side, paint).asAndroidBitmap() }
     }
-    val sheet = PageGeometry.size(page.landscape, pageSize)
+    val sheet = PageGeometry.size(page, pageSize)
     val whole = (px / side * maxOf(sheet.width, sheet.height)).roundToInt().coerceAtMost(PageBackgrounds.MAX_SIDE)
     return renderPage(graph, page, pageSize, area, open, px, paint, pictureSide = AREA_MAX_SIDE / 2, backgroundSide = whole).asAndroidBitmap()
 }
@@ -192,21 +198,26 @@ internal fun renderThumbnail(
     /** Masks drawn open (outline only). */
     open: Set<String> = emptySet(),
     longSide: Int = THUMB_LONG_SIDE, paint: PagePaint = PagePaint.Neutral,
+    marginRight: Float = 0f, marginBottom: Float = 0f,
+    layers: ExportLayers = ExportLayers.ALL,
 ): ImageBitmap {
-    val page = PageGeometry.size(landscape, pageSize)
+    val page = PageGeometry.size(landscape, pageSize, marginRight = marginRight, marginBottom = marginBottom)
     val area = crop ?: InkRect(0f, 0f, page.width, page.height)
     val scale = longSide / maxOf(area.width, area.height)
     val image = ImageBitmap((area.width * scale).roundToInt().coerceAtLeast(1), (area.height * scale).roundToInt().coerceAtLeast(1))
     val canvas = ComposeCanvas(image)
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, androidx.compose.ui.geometry.Size(image.width.toFloat(), image.height.toFloat())) {
         // a crop may reach past the drawn sheet (endless page below its cut, outside the page)
-        if (crop != null) drawRect(paint.paper)
+        if (crop != null && layers.drawPaper) drawRect(paint.paper)
         withTransform({ scale(scale, scale, pivot = Offset.Zero); translate(-area.left, -area.top) }) {
-            drawPage(template, landscape, pageSize, paint = paint)
+            if (layers.drawPaper) drawPage(
+                if (layers.drawBackground) template else PageTemplate.BLANK, landscape, pageSize, paint = paint,
+                marginRight = marginRight, marginBottom = marginBottom,
+            )
             drawIntoCanvas { c ->
                 background?.let { PageBackgrounds.draw(c.nativeCanvas, it, PageBackgrounds.box(landscape, pageSize)) }
                 for (o in objects) {
-                    if (o.kind == PageObjectKind.MASK) continue
+                    if (o.kind == PageObjectKind.MASK || !layers.takes(o.kind)) continue
                     val picture = o.media?.let { pictures[it] }?.let { PictureState.Ready(it) } ?: PictureState.Missing
                     drawPageObject(c.nativeCanvas, o, scale, picture)
                 }

@@ -50,6 +50,8 @@ class AppGraph(context: Context) {
     val morphology: Morphology by lazy { KuromojiMorphology() }
     val catalog = Catalog(context.assets)
     val catalogInstaller = CatalogInstaller(catalog, repository, appScope)
+    /** Reads the text of PDF backgrounds, scans and pictures (search, smart highlighter). */
+    val pageTexts = app.wanki.pdf.PageTextReader(repository, media, appScope)
 }
 
 class WankiApp : Application() {
@@ -90,6 +92,8 @@ class WankiApp : Application() {
             }
         }
         graph.appScope.launch { runCatching { graph.backup.autoBackupIfDue() } }
+        // backgrounds and pictures not read yet (imported before v17, or while the recogniser was missing)
+        graph.appScope.launch { kotlinx.coroutines.delay(10_000); graph.pageTexts.kick() }
         // shared PDFs are not needed after a day
         graph.appScope.launch(Dispatchers.IO) {
             runCatching { PdfExporter.clearOld(this@WankiApp) }.onFailure { android.util.Log.e("Wanki", "old exports not cleared", it) }
