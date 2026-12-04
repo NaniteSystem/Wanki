@@ -945,6 +945,13 @@ class PageEditorState(
         if (hit != null) {
             checkboxAt(hit, p.x, p.y)?.let { i ->
                 val r = hit.richText
+                val open = ui.textTap?.takeIf { it.id == hit.id && it.page === this }
+                if (open != null) {
+                    // the editor holds the block: the tick goes there too, or «Готово» would store the block without it
+                    val editor = RichEditors.current ?: return
+                    val j = editor.model.checkMatching(r, i) ?: return
+                    editor.toggleCheck(j)
+                }
                 val styled = r.withPara(i, r.para(i).copy(checked = !r.para(i).checked))
                 layer.updateObject(hit.copy(rich = RichTextCodec.encode(styled)))
                 return

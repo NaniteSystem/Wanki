@@ -333,6 +333,14 @@ internal class RichEditor(initial: RichText, size: Float, var color: Int, privat
         rev++
     }
 
+    /** Ticks or unticks checklist paragraph [p] (a tap on the block on the page while it is open here). */
+    fun toggleCheck(p: Int) {
+        val style = model.para(p)
+        if (style.kind != ParaKind.CHECK) return
+        model = model.withPara(p, style.copy(checked = !style.checked))
+        redraw()
+    }
+
     /** A touch on a checklist item's box ticks or unticks it. */
     private fun checkboxTouch(v: RichEditText, ev: MotionEvent): Boolean {
         val layout = v.layout ?: return false

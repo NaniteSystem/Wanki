@@ -7,6 +7,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.wanki.input.PenKeys
+import app.wanki.ui.notebooks.PageKeys
 import app.wanki.ui.common.FocusMode
 import app.wanki.ui.common.LocalFocusMode
 import android.graphics.Color
@@ -65,9 +66,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Some pens send their side button as a key, whatever has the focus; a page screen takes its keyboard shortcuts first. */
+    /**
+     * Some pens send their side button as a key, whatever has the focus. A page screen's keyboard shortcuts: those of a text block
+     * being typed before its field, the rest only when the focused view (a field of the screen, say) did not take the key.
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        PenKeys.onKey(event) || app.wanki.ui.notebooks.PageKeys.onKey(event) || super.dispatchKeyEvent(event)
+        PenKeys.onKey(event) || PageKeys.dispatch(this, event) { super.dispatchKeyEvent(it) }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

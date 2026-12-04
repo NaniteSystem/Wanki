@@ -3,7 +3,15 @@ package app.wanki.ui
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -76,13 +84,15 @@ class TextBlocksTest {
     private fun stored(pageId: String) = runBlocking { repo.pageObjects(pageId) }
     private fun editor(nb: NotebookEntity) = PageEditorState.openEditorOf(pages(nb).first().id)!!
 
-    private fun open(nb: NotebookEntity) {
+    private fun open(nb: NotebookEntity, extra: @Composable () -> Unit = {}) {
         rule.setContent {
             WankiTheme {
                 val host = remember { SnackbarHostState() }
                 val scope = rememberUiScope()
                 val undo = remember { Undo(repo, host, scope) }
-                CompositionLocalProvider(LocalUndo provides undo, LocalFocusMode provides FocusMode()) { NotebookScreen(nb.id, null, onBack = {}, onGrid = {}) }
+                CompositionLocalProvider(LocalUndo provides undo, LocalFocusMode provides FocusMode()) {
+                    Box { NotebookScreen(nb.id, null, onBack = {}, onGrid = {}); extra() }
+                }
             }
         }
         rule.waitUntil(15_000) { rule.runOnUiThread { PageEditorState.openEditorOf(pages(nb).first().id)?.loaded == true } }
@@ -107,8 +117,10 @@ class TextBlocksTest {
         rule.waitForIdle()
     }
 
+    /** A key down as `MainActivity` hands it out: a text block's keys, the window, what nobody took. */
     private fun key(code: Int, meta: Int = 0): Boolean = rule.runOnUiThread {
-        PageKeys.onKey(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, 0, meta))
+        val a = rule.activity
+        PageKeys.dispatch(a, KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, 0, meta)) { a.dispatchKeyEvent(it) }
     }
 
     @Test
@@ -162,6 +174,43 @@ class TextBlocksTest {
     }
 
     @Test
+    fun aTickOnTheBlockBeingTypedStays() {
+        val list = RichText("купить мел\nсдать отчёт", paras = listOf(ParaStyle(ParaKind.CHECK), ParaStyle(ParaKind.CHECK)))
+        val nb = seed { id ->
+            listOf(PageObjectEntity(pageId = id, kind = PageObjectKind.TEXT.name, x = 200f, y = 150f, w = 600f, h = 90f, text = list.text, rich = RichTextCodec.encode(list), updatedAt = 1))
+        }
+        open(nb)
+        val e = editor(nb)
+        val page = pages(nb).first().id
+        val id = stored(page).single().id
+        rule.runOnUiThread { e.selectTool(e.tool.pick(ToolKind.TEXT)); e.ui.openText(TextTap(e, id, 200f, 150f)) }
+        rule.waitUntil(5_000) { rule.runOnUiThread { RichEditors.current?.view != null } }
+        type(" сегодня")
+        rule.runOnUiThread { e.onText(Offset(200f + 24f, 150f + 16f)) }
+        assertTrue("the editor has the tick", rule.runOnUiThread { RichEditors.current!!.model.para(0).checked })
+        // «Готово» stores what the editor holds, the tick with it
+        rule.onNodeWithTag("text-block-done").performClick()
+        rule.waitUntil(5_000) { stored(page).single().text.endsWith("сегодня") }
+        val r = stored(page).single().let { RichTextCodec.decode(it.text, it.rich) }
+        assertTrue(r.para(0).checked)
+        assertEquals(false, r.para(1).checked)
+    }
+
+    @Test
+    fun aFieldOfTheScreenKeepsItsKeys() {
+        val nb = seed()
+        var typed by mutableStateOf("")
+        open(nb) { BasicTextField(typed, { typed = it }, Modifier.testTag("other-field")) }
+        val e = editor(nb)
+        rule.onNodeWithTag("other-field").performClick()
+        rule.waitForIdle()
+        key(KeyEvent.KEYCODE_3)
+        key(KeyEvent.KEYCODE_PAGE_DOWN)
+        key(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+        assertEquals("a digit in a field picks no tool", ToolKind.PEN, rule.runOnUiThread { e.tool.kind })
+    }
+
+    @Test
     fun theToolComesBackUnlessPinned() {
         val nb = seed()
         open(nb)
@@ -210,7 +259,7 @@ class TextBlocksTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("hotkeys-help"), 5_000)
         rule.onNodeWithTag("hotkeys-help").assertExists()
         // Ctrl+N adds a page
-        rule.runOnUiThread { PageKeys.onKey(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_N, 0, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)) }
+        key(KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
         rule.waitUntil(5_000) { pages(nb).size == 2 }
         // Esc leaves a text block, storing it
         rule.runOnUiThread { e.ui.openText(TextTap(e, null, 300f, 300f)) }

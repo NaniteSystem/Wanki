@@ -79,4 +79,21 @@ class RichTextTest {
         assertTrue(r.indent(0, 1, -5).isPlain)
         assertEquals(ParaStyle.MAX_INDENT, RichText("a").indent(0, 0, 99).para(0).indent)
     }
+
+    @Test fun aChecklistItemIsFoundInTheTextBeingTyped() {
+        val check = ParaStyle(ParaKind.CHECK)
+        val stored = RichText("мел\nотчёт", paras = listOf(check, check))
+        assertEquals(1, stored.checkMatching(stored, 1))
+        // a paragraph typed above: the item moved down
+        val typed = RichText("новое\nмел\nотчёт", paras = listOf(ParaStyle.DEFAULT, check, check))
+        assertEquals(2, typed.checkMatching(stored, 1))
+        assertEquals(1, typed.checkMatching(stored, 0))
+        // the item's words changed, or it is no checklist item any more: nothing to tick
+        assertEquals(null, RichText("мел\nотчёт!", paras = listOf(check, check)).checkMatching(stored, 1))
+        assertEquals(null, RichText("мел\nотчёт ", paras = listOf(check)).checkMatching(stored, 1))
+        assertEquals(null, typed.checkMatching(RichText("мел"), 0))
+        // the same words twice: the nearest
+        val twice = RichText("а\nа\nб\nа", paras = listOf(check, check, check, check))
+        assertEquals(3, twice.checkMatching(RichText("б\nа\nx\nа", paras = listOf(check, check, check, check)), 3))
+    }
 }

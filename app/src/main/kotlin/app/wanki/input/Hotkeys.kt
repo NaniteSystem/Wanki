@@ -26,7 +26,7 @@ sealed interface Hotkey {
 }
 
 /**
- * The keyboard shortcuts of page screens. Pure: key codes are `KeyEvent.KEYCODE_*`. With the focus in a text block
+ * The keyboard shortcuts of page screens. Pure: key codes are `KeyEvent.KEYCODE_*`. With the focus in a text block or another field
  * ([inText]) the keys that type or move the cursor there (digits, Page Up/Down, Ctrl+Z/Y — the field's own undo) are left to it.
  */
 object Hotkeys {

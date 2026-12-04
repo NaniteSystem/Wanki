@@ -135,7 +135,8 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
   in `TextEditorPanel` under the page (an EditText, `RichEditor`, so the system spell checker works; tests reach it by its `text-block-field`
   semantics); `PageUiState.textTap` is the block being typed (`openText` stores the one before), and while it is open the canvas works
   with «Текст» (`canvasTool`). «Печатать страницу» is the page's text column: what does not fit goes to the next page's column
-  (`PageUiState.flow` → `flowText`). Keyboard shortcuts reach the page screen through `PageKeys` (from `MainActivity.dispatchKeyEvent`).
+  (`PageUiState.flow` → `flowText`). Keyboard shortcuts reach the page screen through `PageKeys.dispatch` (from `MainActivity.dispatchKeyEvent`): a text block's keys
+  before its field, the rest only when no view took them (other fields keep digits, PgUp/PgDn, Ctrl+Z/Y).
 - The lasso's mode and filter are `LassoSettings` (per ink section). «Снимок» renders the stored page (`renderArea`); a circled place with nothing to select in
   it is `InkLayer.circled`. The zoom box (`ZoomBox`, `ZoomBoxState`) is a second `InkSurface` on the page's layer whose viewport shows `ZoomFrame`; the lines
   of each template are in `PageRows` (keep it in step with `drawTemplate`).

@@ -227,6 +227,20 @@ data class RichText(
         return copy(text = text.substring(0, a) + insert + text.substring(b), spans = merge(sp), paras = ps).normalized()
     }
 
+    /**
+     * The checklist paragraph of this text that is checklist paragraph [i] of [other] (an older copy of the same block, while it
+     * is being typed): the same index when the texts are the same, else the nearest checklist paragraph with the same words; null:
+     * none (or [i] of [other] is no checklist paragraph).
+     */
+    fun checkMatching(other: RichText, i: Int): Int? {
+        if (other.para(i).kind != ParaKind.CHECK) return null
+        if (text == other.text) return i.takeIf { para(it).kind == ParaKind.CHECK }
+        val words = other.paragraphs().getOrNull(i)?.let { other.text.substring(it.first, it.last + 1) } ?: return null
+        return paragraphs().withIndex()
+            .filter { (j, r) -> para(j).kind == ParaKind.CHECK && text.substring(r.first, r.last + 1) == words }
+            .minByOrNull { (j, _) -> kotlin.math.abs(j - i) }?.index
+    }
+
     /** The number a numbered paragraph [i] shows: counting the numbered ones before it at its indent, deeper ones skipped. */
     fun numberOf(i: Int): Int {
         val me = para(i)
