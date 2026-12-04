@@ -3,8 +3,6 @@ package app.wanki.ui
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import android.util.Log
 import app.wanki.data.EntryEntity
@@ -15,6 +13,8 @@ import app.wanki.graph
 import app.wanki.launch.Launch
 import app.wanki.launch.LaunchRequest
 import java.time.LocalDateTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
 
 /**
  * Carries out what the app was started for ([Launch.pending]): a quick note or a lesson opens its new entry's page over the
@@ -23,20 +23,24 @@ import java.time.LocalDateTime
 @Composable
 internal fun CarryOutLaunches(nav: Navigator, snackbar: SnackbarHostState) {
     val repository = LocalContext.current.graph.repository
-    val request by Launch.pending.collectAsState()
-    LaunchedEffect(request) {
-        val r = Launch.take() ?: return@LaunchedEffect
-        try {
-            carryOut(r, repository, nav, snackbar)
-        } catch (e: Exception) {
-            Log.e("Wanki", "launch request failed: $r", e)
-            snackbar.showSnackbar(
-                when (r) {
-                    LaunchRequest.QuickNote -> "Не удалось создать заметку"
-                    is LaunchRequest.StartLesson -> "Не удалось начать пару"
-                    is LaunchRequest.OpenPage -> "Страница не найдена"
-                } + ": ${e.message ?: e.javaClass.simpleName}",
-            )
+    // keyed on nothing: taking the request empties [Launch.pending], which must not cancel the work it started
+    LaunchedEffect(Unit) {
+        Launch.pending.filterNotNull().collect {
+            val r = Launch.take() ?: return@collect
+            try {
+                carryOut(r, repository, nav, snackbar)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Wanki", "launch request failed: $r", e)
+                snackbar.showSnackbar(
+                    when (r) {
+                        LaunchRequest.QuickNote -> "Не удалось создать заметку"
+                        is LaunchRequest.StartLesson -> "Не удалось начать пару"
+                        is LaunchRequest.OpenPage -> "Страница не найдена"
+                    } + ": ${e.message ?: e.javaClass.simpleName}",
+                )
+            }
         }
     }
 }

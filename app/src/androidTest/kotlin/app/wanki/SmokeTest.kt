@@ -485,6 +485,13 @@ class SmokeTest {
         rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
         rule.waitUntil(15_000) { inkView() != null }
         pen(h * 0.3f)
+        // the stroke lands on the quick note's own page, so the request was carried out to the end
+        rule.waitUntil(15_000) {
+            runBlocking {
+                val quick = repo.observeNotebooks(NotebookKind.NOTEBOOK).first().first { it.notebook.quick }.notebook.id
+                repo.pages(quick).any { repo.loadInk(it.id).isNotEmpty() }
+            }
+        }
         shot("38-quick-note")
         back()
         rule.waitUntilAtLeastOneExists(hasTestTag("entries"), 10_000)
