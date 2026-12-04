@@ -49,7 +49,12 @@ data class PageObject(
     val color: Int,
     val textSize: Float,
     val media: String?,
+    /** A text block's formatting as stored ([RichTextCodec]); null: plain. */
+    val rich: String? = null,
 ) {
+    /** The text block's text with its formatting. */
+    val richText: RichText get() = RichTextCodec.decode(text, rich)
+
     val centerX: Float get() = x + w / 2
     val centerY: Float get() = y + h / 2
 
@@ -132,13 +137,13 @@ data class PageObject(
 
 fun PageObject.toEntity(pageId: String, now: Long = System.currentTimeMillis()) = PageObjectEntity(
     id = id, pageId = pageId, kind = kind.name, x = x, y = y, w = w, h = h, rotation = rotation, z = z,
-    text = text, color = color, textSize = textSize, media = media, updatedAt = now,
+    text = text, color = color, textSize = textSize, media = media, updatedAt = now, rich = rich,
 )
 
 /** The model of a stored object; null for a kind this version does not know (kept as it is by the editor). */
 fun PageObjectEntity.toModelOrNull(): PageObject? {
     val k = PageObjectKind.entries.firstOrNull { it.name == kind } ?: return null
-    return PageObject(id, k, x, y, w, h, rotation, z, text, color, textSize, media)
+    return PageObject(id, k, x, y, w, h, rotation, z, text, color, textSize, media, rich)
 }
 
 fun PageObjectEntity.toModel(): PageObject = toModelOrNull() ?: throw IllegalArgumentException("unknown page object kind $kind")
@@ -162,10 +167,14 @@ fun textLayout(text: String, width: Float, textSize: Float, color: Int): StaticL
 fun textBlockHeight(text: String, width: Float, textSize: Float): Float =
     textLayout(text, width, textSize, 0).height.toFloat().coerceAtLeast(textSize)
 
+/** The height a text block needs for [r] at [width] and [textSize] (world units). */
+fun richBlockHeight(r: RichText, width: Float, textSize: Float): Float =
+    richLayout(r, width, textSize, 0).height.toFloat().coerceAtLeast(textSize)
+
 /** Where in the text of [o] the point ([x], [y]) is (world units): the character there, null beside the text. */
 fun textOffset(o: PageObject, x: Float, y: Float): Int? {
     val (px, py) = o.unturned(x, y)
-    val layout = textLayout(o.text, o.w, o.textSize, o.color)
+    val layout = blockLayout(o)
     val line = layout.getLineForVertical((py - o.y).toInt())
     val at = px - o.x
     if (at < layout.getLineLeft(line) || at > layout.getLineRight(line)) return null
@@ -184,7 +193,7 @@ sealed interface PictureState {
 
 /**
  * Draws [o] onto [canvas], whose matrix maps world units to the target ([scale] = target pixels per world unit, for
- * hairlines). A text block uses [layout] when given (a cached [textLayout] of it); a picture draws [picture], or a
+ * hairlines). A text block uses [layout] when given (a cached [blockLayout] of it); a picture draws [picture], or a
  * paper-coloured box with an image icon while it loads, crossed out when its file is missing. A mask is opaque tape, or
  * only its outline when [open].
  */
@@ -196,7 +205,7 @@ fun drawPageObject(
     when (o.kind) {
         PageObjectKind.TEXT -> {
             canvas.translate(o.x, o.y)
-            (layout ?: textLayout(o.text, o.w, o.textSize, o.color)).draw(canvas)
+            (layout ?: blockLayout(o)).draw(canvas)
         }
         PageObjectKind.IMAGE -> {
             val box = RectF(o.x, o.y, o.x + o.w, o.y + o.h)
@@ -350,13 +359,13 @@ class PageObjectPainter(private val media: MediaStore?, private val scope: Corou
     private val failures = DecodeFailures()
     private val layouts = LruCache<LayoutKey, StaticLayout>(64)
 
-    private data class LayoutKey(val text: String, val w: Float, val size: Float, val color: Int)
+    private data class LayoutKey(val text: String, val w: Float, val size: Float, val color: Int, val rich: String?)
 
     fun draw(canvas: Canvas, o: PageObject, scale: Float, open: Boolean = false) {
         when (o.kind) {
             PageObjectKind.TEXT -> {
-                val key = LayoutKey(o.text, o.w, o.textSize, o.color)
-                val layout = layouts.get(key) ?: textLayout(o.text, o.w, o.textSize, o.color).also { layouts.put(key, it) }
+                val key = LayoutKey(o.text, o.w, o.textSize, o.color, o.rich)
+                val layout = layouts.get(key) ?: blockLayout(o).also { layouts.put(key, it) }
                 drawPageObject(canvas, o, scale, layout = layout)
             }
             PageObjectKind.IMAGE -> drawPageObject(canvas, o, scale, picture(o.media, decodeSide(maxOf(o.w, o.h) * scale)))

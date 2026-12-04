@@ -91,6 +91,7 @@ private fun EditorSettings(s: Settings) {
         Option("Двойной тап пером вызывает панель", "Панель появляется там, где перо дважды коснулось страницы; точки не остаются", s.penDoubleTap, "set-pen-double-tap") { s.penDoubleTap = it }
         Option("Зачеркнуть — стереть", "Быстрый зигзаг пером поверх написанного стирает то, что под ним", s.scratchOut, "set-scratch-out") { s.scratchOut = it }
         Option("Фигуры удержанием", "Нарисуйте и задержите перо — линия, стрелка, круг или многоугольник станут ровными", s.heldShapes, "set-held-shapes") { s.heldShapes = it }
+        Option("Закрепить текстовый инструмент", "Каждый тап инструментом «Текст» начинает новый блок; без этого после блока возвращается прежний инструмент", s.textPinned, "set-text-pinned") { s.textPinned = it }
         Option("Не гасить экран", "Пока открыта страница", s.keepScreenOn, "set-keep-screen-on") { s.keepScreenOn = it }
         Option("Писать пальцем", "Пока на экране не появилось перо; иначе палец только листает страницу", s.fingerWrites, "set-finger-writes") { s.fingerWrites = it }
         Option("Толщина следует за масштабом", "Линия одинаковой толщины на экране при любом увеличении", s.sizeOnScreen, "set-size-on-screen") { s.sizeOnScreen = it }

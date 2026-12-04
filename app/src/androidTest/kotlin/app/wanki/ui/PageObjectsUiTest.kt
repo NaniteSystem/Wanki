@@ -114,7 +114,7 @@ class PageObjectsUiTest {
         rule.onNodeWithTag("menu-insert-text").performScrollTo().performClick()
         rule.waitUntilAtLeastOneExists(hasTestTag("text-block-field"), 5_000)
         rule.onNodeWithTag("text-block-field").performTextInput(text)
-        size?.let { rule.onNodeWithTag("text-size-$it").performClick() }
+        size?.let { rule.onNodeWithTag("text-size-$it").performScrollTo().performClick() }
         if (shots) shot("text-dialog")
         rule.onNodeWithTag("text-block-done").performClick()
         rule.waitForIdle()

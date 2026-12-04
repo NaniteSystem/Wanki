@@ -76,6 +76,9 @@ class FeedState(
 
     /** «Только чтение»: nothing can be written. */
     val locked: Boolean get() = ui.locked
+    /** What the canvas works with: while a text block is typed in, a tap on a page starts another one, whatever is in hand. */
+    val canvasTool: app.wanki.input.ToolSelection
+        get() = if (ui.textTap != null && !locked) tools.tool.pick(app.wanki.input.ToolKind.TEXT) else tools.tool
 
     /** The editors of the pages in memory, by page id. */
     val loaded = mutableStateMapOf<String, FeedPage>()

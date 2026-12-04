@@ -65,8 +65,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Some pens send their side button as a key, whatever has the focus. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = PenKeys.onKey(event) || super.dispatchKeyEvent(event)
+    /** Some pens send their side button as a key, whatever has the focus; a page screen takes its keyboard shortcuts first. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        PenKeys.onKey(event) || app.wanki.ui.notebooks.PageKeys.onKey(event) || super.dispatchKeyEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

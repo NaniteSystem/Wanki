@@ -128,6 +128,14 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
 - «Вставить место» (`ToolKind.SPACE`, `PageSpace`, `InkLayer.beginSpace`) moves everything below a line as one undo step; recognised lines follow it with
   their corrections (`MovedLines`). On a sheet with pages after it, whole lines that no longer fit go to the next page or a new one (`carryOver`, one
   transaction); undoing that step reaches both pages (`InkLayer.hookUndo`).
+- Text blocks keep their plain text in `page_objects.text` (search, cards, recognition read it) and their formatting in
+  `page_objects.rich` (`RichTextCodec`, DB v16; null = plain, as before): `RichText` (spans, paragraph styles: H1–H3, lists, checklist,
+  indent, alignment; font, line spacing, `column`), `MarkdownShortcuts`, `TextFlow`, `Hotkeys` are pure (`input`). Everything draws through
+  `blockLayout`/`richLayout` (`RichLayout.kt`: own span classes, list markers in the margin, links of `PageLinks` marked). Blocks are typed
+  in `TextEditorPanel` under the page (an EditText, `RichEditor`, so the system spell checker works; tests reach it by its `text-block-field`
+  semantics); `PageUiState.textTap` is the block being typed (`openText` stores the one before), and while it is open the canvas works
+  with «Текст» (`canvasTool`). «Печатать страницу» is the page's text column: what does not fit goes to the next page's column
+  (`PageUiState.flow` → `flowText`). Keyboard shortcuts reach the page screen through `PageKeys` (from `MainActivity.dispatchKeyEvent`).
 - The lasso's mode and filter are `LassoSettings` (per ink section). «Снимок» renders the stored page (`renderArea`); a circled place with nothing to select in
   it is `InkLayer.circled`. The zoom box (`ZoomBox`, `ZoomBoxState`) is a second `InkSurface` on the page's layer whose viewport shows `ZoomFrame`; the lines
   of each template are in `PageRows` (keep it in step with `drawTemplate`).

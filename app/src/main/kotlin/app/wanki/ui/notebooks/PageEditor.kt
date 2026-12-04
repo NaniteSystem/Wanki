@@ -82,12 +82,18 @@ import app.wanki.input.EraserTarget
 import app.wanki.input.InkSection
 import app.wanki.input.ToolSelection
 import app.wanki.input.ToolKind
+import app.wanki.input.Hotkey
 import app.wanki.input.InkClipboard
 import app.wanki.input.InkClip
 import app.wanki.input.PageLinks
 import app.wanki.input.PageObject
 import app.wanki.input.textOffset
-import app.wanki.input.textBlockHeight
+import app.wanki.input.RichText
+import app.wanki.input.RichTextCodec
+import app.wanki.input.TextFlow
+import app.wanki.input.checkboxAt
+import app.wanki.input.richBlockHeight
+import app.wanki.input.richLayout
 import app.wanki.input.toEntity
 import app.wanki.input.toModelOrNull
 import app.wanki.data.NotebookKind
@@ -214,8 +220,24 @@ class PageUiState {
 
     /** «Только чтение» (of the entry or its notebook): the pages can be read, scrolled and searched, nothing is written. */
     var locked by mutableStateOf(false)
-    /** The «Текст» tool tapped a page: the dialog to show. */
+    /** The text block being typed in (the editor under the page); null: none. */
     var textTap by mutableStateOf<TextTap?>(null)
+
+    /** The editor on [tap]: what was typed in another block is stored first. */
+    fun openText(tap: TextTap) {
+        textTap?.let { if (it.id == null || it.id != tap.id || it.page !== tap.page) it.commit() else return }
+        textTap = tap
+    }
+
+    /** Stores the block being typed and closes the editor. */
+    fun closeText() {
+        val t = textTap ?: return
+        textTap = null
+        t.commit()
+    }
+
+    /** «Печатать страницу»: text past the sheet goes to the next page's column; null: there are no next pages. */
+    var flow: ((PageEditorState, app.wanki.input.RichText, Float, Int) -> Unit)? = null
     /** An address tapped while reading: opened by the screen. */
     var link by mutableStateOf<String?>(null)
     /** «Лупа письма» is open. */
@@ -232,8 +254,21 @@ class PageUiState {
     }
 }
 
-/** A tap with the «Текст» tool on [page]: on the text block [id], or (null) at a free place (world units). */
-class TextTap(val page: PageEditorState, val id: String?, val x: Float, val y: Float)
+/**
+ * The text editor's block on [page]: the text block [id], or (null) a new one whose first line starts at ([x], [y]) (world
+ * units), at the centre of the view when [centred], or the page's text column when [column]. [fromTool]: opened by a tap of
+ * the «Текст» tool (finishing a new block gives the tool before it back, unless the tool is pinned).
+ */
+class TextTap(
+    val page: PageEditorState, val id: String?, val x: Float, val y: Float,
+    val centred: Boolean = false, val column: Boolean = false, val fromTool: Boolean = false,
+) {
+    /** Reads what the editor holds (text, size, colour); set by the editor while it is open. */
+    var read: (() -> Triple<RichText, Float, Int>?)? = null
+
+    /** Stores what the editor holds; the id of the block (null: none). */
+    fun commit(): String? = read?.invoke()?.let { (r, size, color) -> page.saveText(this, r, size, color) }
+}
 
 /**
  * A page's stored ink, read and decoded before its editor exists. [prepared] fills up (on background threads) with
@@ -420,6 +455,8 @@ class PageEditorState(
     fun selectEraser(e: EraserSettings) = tools.selectEraser(e)
     fun selectLasso(l: LassoSettings) = tools.selectLasso(l)
     val previousTool: ToolSelection get() = tools.previous
+    /** What the canvas works with: while a text block is typed in, a tap on the page starts another one, whatever is in hand. */
+    val canvasTool: ToolSelection get() = if (ui.textTap != null && objectsAllowed && !locked) tool.pick(ToolKind.TEXT) else tool
     /** The tool before the one in hand is taken again. */
     fun toolBack() = tools.back()
     var pipette: Boolean
@@ -812,46 +849,116 @@ class PageEditorState(
     /** A text block [TEXT_BLOCK_WIDTH] wide at the centre of the view, in the pen's colour; selected. */
     fun insertText(text: String, size: Float) {
         if (!objectsEditable || text.isBlank()) return
-        val (cx, cy) = insertCentre()
-        val w = TEXT_BLOCK_WIDTH
-        val h = textBlockHeight(text, w, size)
-        selectObject(addText(text, size, cx - w / 2, cy - h / 2, w, h))
+        saveText(TextTap(this, null, 0f, 0f, centred = true), RichText(text), size, tool.color)
     }
 
     /** A text block whose first line starts at ([x], [y]), as wide as the sheet allows there; the «Текст» tool stays. */
     fun insertTextAt(text: String, size: Float, x: Float, y: Float) {
         if (!objectsEditable || text.isBlank()) return
-        val room = if (infinite) TEXT_BLOCK_WIDTH else bounds.right - x - TEXT_MARGIN
-        val w = room.coerceIn(TEXT_MIN_WIDTH, TEXT_BLOCK_WIDTH)
-        val left = if (infinite) x else x.coerceAtMost(bounds.right - w).coerceAtLeast(bounds.left)
-        addText(text, size, left, y - size * 0.6f, w, textBlockHeight(text, w, size))
-    }
-
-    private fun addText(text: String, size: Float, x: Float, y: Float, w: Float, h: Float): String {
-        val o = PageObject(PageObject.newId(), PageObjectKind.TEXT, x, y, w, h, 0f, layer.nextZ(), text, tool.color, size, null)
-        layer.addObject(o)
-        return o.id
-    }
-
-    /** A tap with the «Текст» tool: changes the text block under it, or writes a new one there. */
-    fun onText(p: androidx.compose.ui.geometry.Offset) {
-        if (!objectsEditable || locked) return
-        val hit = layer.objects.lastOrNull { it.kind == PageObjectKind.TEXT && it.holds(p.x, p.y) }
-        ui.textTap = TextTap(this, hit?.id, p.x, p.y)
-    }
-
-    /** A tap while reading: opens or closes the tape under it, or opens the address of the text block there. */
-    fun onReadTap(p: androidx.compose.ui.geometry.Offset) {
-        if (toggleMask(p)) return
-        val text = layer.objects.lastOrNull { it.kind == PageObjectKind.TEXT && it.holds(p.x, p.y) } ?: return
-        textOffset(text, p.x, p.y)?.let { PageLinks.at(text.text, it) }?.let { ui.link = it }
+        saveText(TextTap(this, null, x, y), RichText(text), size, tool.color)
     }
 
     /** A new text and size for the text block [id] (one undo step); its height follows the text. */
     fun editText(id: String, text: String, size: Float) {
         if (!objectsEditable || text.isBlank()) return
         val o = layer.objects.firstOrNull { it.id == id && it.kind == PageObjectKind.TEXT } ?: return
-        layer.updateObject(o.copy(text = text, textSize = size, h = textBlockHeight(text, o.w, size)))
+        saveText(TextTap(this, id, o.x, o.y), o.richText.let { if (it.text == text) it else RichText(text, font = it.font, spacing = it.spacing, column = it.column) }, size, o.color)
+    }
+
+    /**
+     * Stores what the text editor of [tap] holds (one undo step): a new block where [tap] says, or the block [TextTap.id]
+     * changed. An existing block emptied is removed; nothing is made of an empty new one. The text column of
+     * «Печатать страницу» keeps what fits on the sheet and gives the rest to the next page ([PageUiState.flow]).
+     * Returns the block's id (null: none).
+     */
+    fun saveText(tap: TextTap, r: RichText, size: Float, color: Int): String? {
+        if (!objectsEditable) return null
+        val rich = r.normalized()
+        val old = tap.id?.let { id -> layer.objects.firstOrNull { it.id == id && it.kind == PageObjectKind.TEXT } }
+        if (rich.text.isBlank()) {
+            if (old != null) layer.removeObjects(listOf(old.id))
+            return null
+        }
+        val placed = when {
+            old != null -> old.copy(text = rich.text, rich = RichTextCodec.encode(rich), textSize = size, color = color)
+            rich.column || tap.column -> {
+                val c = TextFlow.column(bounds)
+                PageObject(PageObject.newId(), PageObjectKind.TEXT, c.left, c.top, c.width, size, 0f, layer.nextZ(), rich.text, color, size, null, RichTextCodec.encode(rich.copy(column = true)))
+            }
+            tap.centred -> {
+                val (cx, cy) = insertCentre()
+                val w = TEXT_BLOCK_WIDTH
+                PageObject(PageObject.newId(), PageObjectKind.TEXT, cx - w / 2, cy, w, size, 0f, layer.nextZ(), rich.text, color, size, null, RichTextCodec.encode(rich))
+            }
+            else -> {
+                val room = if (infinite) TEXT_BLOCK_WIDTH else bounds.right - tap.x - TEXT_MARGIN
+                val w = room.coerceIn(TEXT_MIN_WIDTH, TEXT_BLOCK_WIDTH)
+                val left = if (infinite) tap.x else tap.x.coerceAtMost(bounds.right - w).coerceAtLeast(bounds.left)
+                PageObject(PageObject.newId(), PageObjectKind.TEXT, left, tap.y - size * 0.6f, w, size, 0f, layer.nextZ(), rich.text, color, size, null, RichTextCodec.encode(rich))
+            }
+        }
+        var text = placed.richText
+        var tail: RichText? = null
+        // the column keeps what fits above the sheet's bottom margin (where there is a next page to take the rest)
+        if (text.column && !infinite && !endless && ui.flow != null) {
+            val room = TextFlow.column(bounds).bottom - placed.y
+            val layout = richLayout(text, placed.w, placed.textSize, placed.color)
+            val cut = TextFlow.cut((0 until layout.lineCount).map(layout::getLineStart), (0 until layout.lineCount).map { layout.getLineBottom(it).toFloat() }, room)
+            if (cut != null) {
+                val (head, rest) = TextFlow.split(text, cut)
+                text = head
+                tail = rest
+            }
+        }
+        val o = placed.copy(text = text.text, rich = RichTextCodec.encode(text)).let { it.copy(h = richBlockHeight(text, it.w, it.textSize)) }
+        val centred = if (old == null && tap.centred) o.copy(y = o.y - o.h / 2) else o
+        if (old == null) layer.addObject(centred) else layer.updateObject(centred)
+        if (tail != null) ui.flow?.invoke(this, tail, centred.textSize, centred.color)
+        if (old == null && tap.centred) selectObject(centred.id)
+        return centred.id
+    }
+
+    /** The text column of the page («Печатать страницу»), if it has one. */
+    fun textColumn(): PageObject? = layer.objects.firstOrNull { it.kind == PageObjectKind.TEXT && it.rich != null && it.richText.column }
+
+    /** «Печатать страницу»: the editor on the page's text column, a new one at the top when there is none. */
+    fun typePage() {
+        if (!objectsEditable || locked || infinite) return
+        val c = textColumn()
+        ui.textTap = TextTap(this, c?.id, c?.x ?: 0f, c?.y ?: 0f, column = true)
+    }
+
+    /** Text that did not fit on the page before: put first in this page's column (a new one at the top when there is none). */
+    fun receiveFlow(tail: RichText, size: Float, color: Int) {
+        val c = textColumn()
+        if (c == null) saveText(TextTap(this, null, 0f, 0f, column = true), tail.copy(column = true), size, color)
+        else saveText(TextTap(this, c.id, c.x, c.y), TextFlow.prepend(tail, c.richText), c.textSize, c.color)
+    }
+
+    /**
+     * A tap with the «Текст» tool: a checkbox there is ticked or unticked, a link opens; otherwise the editor opens on the
+     * text block under it or for a new one there. A block being typed is stored first.
+     */
+    fun onText(p: androidx.compose.ui.geometry.Offset) {
+        if (!objectsEditable || locked) return
+        val hit = layer.objects.lastOrNull { it.kind == PageObjectKind.TEXT && it.holds(p.x, p.y) }
+        if (hit != null) {
+            checkboxAt(hit, p.x, p.y)?.let { i ->
+                val r = hit.richText
+                val styled = r.withPara(i, r.para(i).copy(checked = !r.para(i).checked))
+                layer.updateObject(hit.copy(rich = RichTextCodec.encode(styled)))
+                return
+            }
+            if (ui.textTap?.id != hit.id) textOffset(hit, p.x, p.y)?.let { PageLinks.at(hit.text, it) }?.let { ui.link = it; return }
+        }
+        ui.openText(TextTap(this, hit?.id, p.x, p.y, fromTool = true))
+    }
+
+    /** A tap while reading: opens or closes the tape under it, or opens what is linked in the text block there. */
+    fun onReadTap(p: androidx.compose.ui.geometry.Offset) {
+        if (toggleMask(p)) return
+        val text = layer.objects.lastOrNull { it.kind == PageObjectKind.TEXT && it.holds(p.x, p.y) } ?: return
+        textOffset(text, p.x, p.y)?.let { PageLinks.at(text.text, it) }?.let { ui.link = it }
     }
 
     /** The stored picture [media] ([width] × [height] px) fitted into 600 × 600 at the centre of the view; selected. */
@@ -1250,16 +1357,19 @@ fun PageEditor(
     panel: SidePanel? = null,
     bookmark: BookmarkEntity? = null,
     onUnlock: (() -> Unit)? = null,
+    onNewPage: (() -> Unit)? = null,
+    onNewEntry: (() -> Unit)? = null,
 ) {
     PageEffects(state)
     PageChrome(
         state, listOf(state.saver), title, onBack, onSearch, modifier, subtitle, menu, nav, onMoveSelection,
         onOutlineSelection = onOutlineSelection, panel = panel, bookmark = bookmark, onUnlock = onUnlock,
+        onNewPage = onNewPage, onNewEntry = onNewEntry,
     ) { calls ->
         val paint = AppTheme.tokens.page
         InkSurface(
             layer = state.layer,
-            tool = state.tool,
+            tool = state.canvasTool,
             viewport = state.viewport,
             enabled = state.loaded && !state.retired,
             readOnly = state.readOnly,
@@ -1336,6 +1446,9 @@ internal fun PageChrome(
     onUnlock: (() -> Unit)? = null,
     /** Something is written on the page [state] other than on the canvas (in the zoom box). */
     onUsed: (PageEditorState) -> Unit = {},
+    /** Ctrl+N and Ctrl+Shift+N of a physical keyboard; null: not here. */
+    onNewPage: (() -> Unit)? = null,
+    onNewEntry: (() -> Unit)? = null,
     canvas: @Composable BoxScope.(CanvasCalls) -> Unit,
 ) {
     val context = LocalContext.current
@@ -1387,6 +1500,50 @@ internal fun PageChrome(
     val zoomAllowed = barAllowed && state.objectsAllowed && !state.infinite && state.loaded
     val zoom = if (zoomAllowed && state.ui.zoomBox) remember(state) { ZoomBoxState(state, settings) } else null
     BackHandler(zoom != null) { state.ui.zoomBox = false }
+    // the block being typed: stored when leaving it; a new block made with the «Текст» tool gives the tool before it back
+    val finishText = {
+        val t = state.ui.textTap
+        state.ui.closeText()
+        if (t != null && t.fromTool && t.id == null && !settings.textPinned && t.page.tool.kind == ToolKind.TEXT) t.page.toolBack()
+    }
+    val typing = state.ui.textTap?.takeIf { !state.locked && it.page.editable }
+    LaunchedEffect(state.locked) { if (state.locked) state.ui.closeText() }
+    BackHandler(typing != null) { finishText() }
+    var hotkeys by remember { mutableStateOf(false) }
+    val onKey by androidx.compose.runtime.rememberUpdatedState { k: Hotkey ->
+        val undoRedo = history ?: state.history
+        val editor = RichEditors.current
+        when (k) {
+            Hotkey.Undo -> { if (undoRedo.canUndo) undoRedo.undo(); true }
+            Hotkey.Redo -> { if (undoRedo.canRedo) undoRedo.redo(); true }
+            Hotkey.Search -> { onSearch(); true }
+            Hotkey.NewPage -> onNewPage?.let { if (!state.locked) it(); true } ?: false
+            Hotkey.NewEntry -> onNewEntry?.let { it(); true } ?: false
+            Hotkey.PageUp -> nav?.let { if (it.index > 0) it.onIndex(it.index - 1); true } ?: false
+            Hotkey.PageDown -> nav?.let { if (it.index < it.count - 1) it.onIndex(it.index + 1); true } ?: false
+            Hotkey.Help -> { hotkeys = true; true }
+            Hotkey.Escape -> when {
+                state.ui.textTap != null -> { finishText(); true }
+                state.layer.hasSelection -> { state.layer.clearSelection(); true }
+                else -> false
+            }
+            is Hotkey.Tool -> if (!barAllowed) false else {
+                settings.barConfig.items(state.objectsAllowed).mapNotNull { it.tool }.getOrNull(k.n - 1)
+                    ?.let { state.selectTool(state.tool.pick(it)); true } ?: false
+            }
+            Hotkey.Bold -> editor?.toggle(app.wanki.input.SpanKind.BOLD) != null
+            Hotkey.Italic -> editor?.toggle(app.wanki.input.SpanKind.ITALIC) != null
+            Hotkey.Underline -> editor?.toggle(app.wanki.input.SpanKind.UNDERLINE) != null
+            Hotkey.Strike -> editor?.toggle(app.wanki.input.SpanKind.STRIKE) != null
+            Hotkey.Indent -> editor?.indent(1) != null
+            Hotkey.Outdent -> editor?.indent(-1) != null
+        }
+    }
+    DisposableEffect(Unit) {
+        val h: (Hotkey) -> Boolean = { onKey(it) }
+        PageKeys.put(h)
+        onDispose { PageKeys.remove(h) }
+    }
 
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 600.dp
@@ -1400,9 +1557,11 @@ internal fun PageChrome(
                 listOf(HeaderAction(R.drawable.ic_content_paste, "Вставить", "menu-paste") { state.paste() })
             } else emptyList()
             val inserts = if (state.objectsAllowed && state.writable) listOf(
-                HeaderAction(R.drawable.ic_text_fields, "Текстовый блок", "menu-insert-text") { insert.text = true },
+                HeaderAction(R.drawable.ic_text_fields, "Текстовый блок", "menu-insert-text") { state.ui.openText(TextTap(state, null, 0f, 0f, centred = true)) },
                 HeaderAction(R.drawable.ic_image, "Картинка", "menu-insert-image") { insert.picture = true },
-            ) else emptyList()
+            ) + (if (state.infinite) emptyList() else listOf(
+                HeaderAction(R.drawable.ic_keyboard, "Печатать страницу", "menu-type-page") { state.typePage() },
+            )) else emptyList()
             val masks = if (state.hasMasks) listOf(
                 HeaderAction(R.drawable.ic_tape, "Открыть всё", "menu-masks-open") { state.openAllMasks(true) },
                 HeaderAction(R.drawable.ic_tape, "Закрыть всё", "menu-masks-close") { state.openAllMasks(false) },
@@ -1422,7 +1581,8 @@ internal fun PageChrome(
                 HeaderAction(R.drawable.ic_ink_eraser, "Очистить страницу", "menu-clear-page") { clearPage(graph, undo, scope, state, null) },
             )) + (if (!zoomAllowed) emptyList() else listOf(
                 HeaderAction(R.drawable.ic_zoom_in, if (zoom != null) "Закрыть лупу письма" else "Лупа письма", "menu-zoom-box") { state.ui.zoomBox = !state.ui.zoomBox },
-            )) + HeaderAction(R.drawable.ic_settings, "Панель и перо…", "menu-editor-settings") { editorSettings = true }
+            )) + HeaderAction(R.drawable.ic_settings, "Панель и перо…", "menu-editor-settings") { editorSettings = true } +
+                HeaderAction(R.drawable.ic_keyboard, "Клавиши (Ctrl+/)", "menu-hotkeys") { hotkeys = true }
             if (!focus.on) EditorHeader(
                 title, subtitle, wide, onBack = back, nav = nav, leading = panelButton.takeIf { wide },
                 actions = listOfNotNull(
@@ -1436,7 +1596,7 @@ internal fun PageChrome(
                 SelectionBar(
                     state.layer, state.notebook.language, Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     onMoveToPage = onMoveSelection,
-                    onEditText = if (state.objectsAllowed) ({ id -> insert.editing = id }) else null,
+                    onEditText = if (state.objectsAllowed) ({ id -> state.ui.openText(TextTap(state, id, 0f, 0f)) }) else null,
                     cardSource = state.cardSource(),
                     onOutline = onOutlineSelection,
                     onSnapshot = { snapshot = state.layer.selectionBounds()?.let { snapshotArea(it, if (state.infinite) null else state.bounds) } },
@@ -1484,6 +1644,7 @@ internal fun PageChrome(
             if (zoom != null) androidx.compose.runtime.key(zoom) {
                 ZoomBox(zoom, history ?: state.history, zoomHeight, onUsed = { onUsed(state) }, onClose = { state.ui.zoomBox = false })
             }
+            if (typing != null) androidx.compose.runtime.key(typing) { TextEditorPanel(typing, settings, onDone = finishText) }
             if (focus.on || wide || (panelButton == null && nav == null)) Unit
             else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 // a phone's header has no room for it
@@ -1567,6 +1728,7 @@ internal fun PageChrome(
         }, onDismiss = { snapshot = null })
     }
     if (editorSettings) EditorSettingsDialog(settings, onDismiss = { editorSettings = false })
+    if (hotkeys) HotkeysDialog(onDismiss = { hotkeys = false })
     var pageCard by remember { mutableStateOf<Pair<String, String?>?>(null) }
     if (translateAll) TextActionsDialog(
         initialText = state.recognizedText, onDismiss = { translateAll = false },
@@ -1614,19 +1776,32 @@ private fun OpenLink(state: PageEditorState, scope: CoroutineScope) {
     LaunchedEffect(link) {
         state.ui.link = null
         try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+            context.startActivity(linkIntent(link))
         } catch (e: ActivityNotFoundException) {
             scope.launch { undo.say("Нет приложения, чтобы открыть ссылку") }
         }
     }
 }
 
+/** What opens a link of a text block: a web page, a call, a letter, or a calendar event on a date. */
+private fun linkIntent(link: String): Intent {
+    PageLinks.dateOf(link)?.let { day ->
+        val start = day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+    }
+    val uri = Uri.parse(link)
+    return when (uri.scheme) {
+        "tel" -> Intent(Intent.ACTION_DIAL, uri)
+        "mailto" -> Intent(Intent.ACTION_SENDTO, uri)
+        else -> Intent(Intent.ACTION_VIEW, uri)
+    }
+}
+
 /** Which insert dialog is open. */
 private class InsertUi {
-    var text by mutableStateOf(false)
     var picture by mutableStateOf(false)
-    /** The text block being edited ([SelectionBar]'s «Изменить текст»). */
-    var editing by mutableStateOf<String?>(null)
 }
 
 /** Lets a test answer the picture pickers ([ActivityResultRegistry]); null in the app. */
@@ -1635,7 +1810,7 @@ object PicturePickers {
     var registry: ActivityResultRegistry? = null
 }
 
-/** «Текстовый блок», the «Картинка» choice («Из галереи», «Снимок») and the text block editor. */
+/** The «Картинка» choice («Из галереи», «Снимок»). */
 @Composable
 private fun InsertDialogs(state: PageEditorState, insert: InsertUi) {
     val context = LocalContext.current
@@ -1652,21 +1827,6 @@ private fun InsertDialogs(state: PageEditorState, insert: InsertUi) {
         shot = null
         if (file == null) return@rememberLauncherForActivityResult
         if (taken && file.length() > 0) importPicture(context.applicationContext, graph, undo, state, Uri.fromFile(file), file) else file.delete()
-    }
-    if (insert.text) {
-        TextBlockDialog(onDone = { t, size -> insert.text = false; state.insertText(t, size) }, onDismiss = { insert.text = false })
-    }
-    state.ui.textTap?.let { tap ->
-        val o = tap.id?.let { id -> tap.page.layer.objects.firstOrNull { it.id == id } }
-        val done = { state.ui.textTap = null }
-        if (tap.id == null) TextBlockDialog(onDone = { t, size -> done(); tap.page.insertTextAt(t, size, tap.x, tap.y) }, onDismiss = done)
-        else if (o != null) TextBlockDialog(o.text, o.textSize, onDone = { t, size -> done(); tap.page.editText(o.id, t, size) }, onDismiss = done)
-        else LaunchedEffect(tap) { done() }
-    }
-    insert.editing?.let { id ->
-        val o = state.layer.objects.firstOrNull { it.id == id }
-        if (o == null) insert.editing = null
-        else TextBlockDialog(o.text, o.textSize, onDone = { t, size -> insert.editing = null; state.editText(id, t, size) }, onDismiss = { insert.editing = null })
     }
     if (insert.picture) {
         AppDialog(
