@@ -26,6 +26,15 @@ sealed interface LaunchRequest {
         const val EXTRA_NOTEBOOK = "app.wanki.extra.NOTEBOOK"
         const val EXTRA_SECTION = "app.wanki.extra.SECTION"
         const val EXTRA_PAGE = "app.wanki.extra.PAGE"
+        /** `Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`: the task was brought back from «Недавние» with the intent that began it. */
+        const val FLAG_FROM_HISTORY = 0x00100000
+
+        /**
+         * Whether an activity being created should carry out its intent's request: not when it is made anew from saved state
+         * ([restored]), and not when the user only comes back to a task from «Недавние» ([intentFlags] has [FLAG_FROM_HISTORY]) —
+         * its intent is still the shortcut or notification that began the task, which would make another lecture or quick note.
+         */
+        fun freshLaunch(restored: Boolean, intentFlags: Int): Boolean = !restored && intentFlags and FLAG_FROM_HISTORY == 0
 
         /**
          * Where «Начать пару» [request] starts the lesson: its own notebook and section, else those of the lesson on [now]

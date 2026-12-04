@@ -6,7 +6,9 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LaunchRequestTest {
     @Test
@@ -19,6 +21,19 @@ class LaunchRequestTest {
         assertNull(LaunchRequest.of(LaunchRequest.ACTION_OPEN_PAGE, "nb", null, null))
         assertNull(LaunchRequest.of("android.intent.action.MAIN", null, null, null))
         assertNull(LaunchRequest.of(null, "nb", null, "p"))
+    }
+
+    @Test
+    fun aTaskBackFromRecentsOrRestoredDoesNotLaunchAgain() {
+        assertEquals(android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY, LaunchRequest.FLAG_FROM_HISTORY)
+        val newTask = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+        assertTrue(LaunchRequest.freshLaunch(restored = false, intentFlags = 0))
+        assertTrue(LaunchRequest.freshLaunch(restored = false, intentFlags = newTask), "a shortcut or a notification")
+        assertFalse(LaunchRequest.freshLaunch(restored = true, intentFlags = newTask), "made anew from saved state")
+        assertFalse(
+            LaunchRequest.freshLaunch(restored = false, intentFlags = newTask or LaunchRequest.FLAG_FROM_HISTORY),
+            "back from «Недавние»: no second lecture",
+        )
     }
 
     @Test
