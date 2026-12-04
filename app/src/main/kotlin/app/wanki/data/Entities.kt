@@ -365,6 +365,8 @@ data class PageObjectEntity(
     /** Media store file name of a picture. */
     val media: String? = null,
     val updatedAt: Long,
+    /** A text block's formatting (`RichTextCodec`); null: plain text, as blocks were before v16. */
+    val rich: String? = null,
 )
 
 /** One recognised line of a page's handwriting; [corrected] is the user's fix of [recognized]. */

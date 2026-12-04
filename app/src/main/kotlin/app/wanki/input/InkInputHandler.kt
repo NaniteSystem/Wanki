@@ -549,6 +549,11 @@ internal class InkInputHandler(
         else !StylusTracker.isStylusActive(e.eventTime)
         if (!fingerDraws) {
             if (nav) startPan(id, e.getX(i), e.getY(i))
+            // «Текст»: a finger's tap still places a block (the keyboard writes it, not the finger)
+            if (tool.kind == ToolKind.TEXT && !readOnly && e.pointerCount == 1) {
+                target?.let(onTarget)
+                if (onText != null) startTap(e, i, id)
+            }
             return
         }
         target?.let(onTarget)

@@ -426,6 +426,11 @@ fun NotebookScreen(
         if (kotlin.math.abs(pages.indexOfFirst { it.id == id } - to) > 1) returnTo = id
     }
     fun addPage() = adder.add(pages.size) { graph.repository.addPage(nb, entryId = page.entryId) }
+    fun newEntry() = graph.appScope.listAction(undo, "Не удалось создать запись") {
+        val section = page.entryId?.let { graph.repository.entry(it) }?.sectionId ?: error("page ${page.id} has no entry")
+        val (_, first) = graph.repository.createEntry(section)
+        ui { onOpenPage(first.id) }
+    }
     // a page that adds itself is like the one it follows
     fun addLike(last: PageEntity, jump: Boolean) = adder.add(pages.size, jump) {
         graph.repository.addPage(nb, runCatching { PageTemplate.valueOf(last.template) }.getOrNull(), entryId = last.entryId, landscape = last.landscape)
@@ -449,6 +454,9 @@ fun NotebookScreen(
     }
     androidx.compose.runtime.SideEffect {
         pageUi.carry = { s, spaced -> carryOver(graph, undo, s, nb, pages.getOrNull(pages.indexOfFirst { it.id == s.page.id } + 1), spaced) }
+        pageUi.flow = { s, tail, size, color ->
+            flowText(graph, undo, s.page, nb, pages.getOrNull(pages.indexOfFirst { it.id == s.page.id } + 1), tail, size, color)
+        }
     }
     var moving by remember { mutableStateOf(false) }
     var bookmarking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -591,12 +599,14 @@ fun NotebookScreen(
             state, feed.savers, title, onBack, { onSearch(page.id) }, Modifier.fillMaxSize(), subtitle, menu, nav,
             onMoveSelection = { moving = true }, history = feed, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id],
             onUnlock = ::allowEditing, onUsed = { feed.used(it.page.id) },
+            onNewPage = { if (adder.pendingIndex == null) addPage() }, onNewEntry = ::newEntry,
         ) { calls -> FeedCanvas(feed, Modifier.fillMaxSize().testTag("page-canvas"), bookmarkOf, calls) }
         else PageEditor(
             state, title, onBack, { onSearch(page.id) }, Modifier.fillMaxSize(), subtitle, menu, nav,
             // a fling past the last (or before the first) page does nothing
             onPageSwipe = { dir -> goTo(shownIndex + dir) },
             onMoveSelection = { moving = true }, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id], onUnlock = ::allowEditing,
+            onNewPage = { if (adder.pendingIndex == null) addPage() }, onNewEntry = ::newEntry,
         )
         val back = returnTo?.let { id -> pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 && it != shownIndex }
         if (back != null) ElevatedAssistChip(

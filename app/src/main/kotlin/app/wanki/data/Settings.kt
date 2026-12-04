@@ -86,6 +86,8 @@ class Settings(context: Context) {
     var scratchOut by pref("scratchOut", true)
     /** Holding the pen still at the end of a stroke makes a clean shape of it. */
     var heldShapes by pref("heldShapes", true)
+    /** «Закрепить текстовый инструмент»: «Текст» stays in hand after a block, for a series of them; otherwise the tool before it comes back. */
+    var textPinned by pref("textPinned", false)
     /** How pages take the pen and the fingers. */
     val pageInput: InputPrefs get() = InputPrefs(penButton, fingerWrites, leftHanded, sizeOnScreen, scratchOut, heldShapes)
     private var zoomFrameRaw by pref("zoomFrame", ZOOM_FRAME)
