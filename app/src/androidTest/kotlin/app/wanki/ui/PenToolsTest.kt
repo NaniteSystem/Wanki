@@ -2,6 +2,7 @@ package app.wanki.ui
 
 import android.os.SystemClock
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +30,7 @@ import app.wanki.input.EraserSettings
 import app.wanki.input.FavoritePens
 import app.wanki.input.InkSection
 import app.wanki.input.PenButton
+import app.wanki.input.PenKeys
 import app.wanki.input.StylusTracker
 import app.wanki.input.ToolKind
 import app.wanki.input.ToolSelection
@@ -213,6 +215,21 @@ class PenToolsTest {
         // the other end erases too
         draw(MotionEvent.TOOL_TYPE_ERASER, row(0.6f))
         rule.waitUntil(5_000) { strokes(nb).size == 2 }
+    }
+
+    @Test
+    fun theButtonSentAsAKeyDoesNotStickWhenTheWindowLosesTheFocus() {
+        val nb = seed(PageMode.SINGLE)
+        open(nb)
+        draw(stylus, row(0.4f))
+        rule.waitUntil(5_000) { strokes(nb).size == 1 }
+        rule.runOnUiThread { PenKeys.onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY)) }
+        draw(stylus, column(0.4f, 0.35f, 0.45f))
+        rule.waitUntil(5_000) { strokes(nb).size == 2 } // cut in two
+        // the release went to another window
+        rule.runOnUiThread { PenKeys.release() }
+        draw(stylus, row(0.6f))
+        rule.waitUntil(5_000) { strokes(nb).size == 3 }
     }
 
     @Test

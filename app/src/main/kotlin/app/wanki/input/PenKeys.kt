@@ -6,8 +6,19 @@ import android.view.KeyEvent
 object PenKeys {
     private var handler: InkInputHandler? = null
 
-    internal fun put(h: InkInputHandler) { handler = h }
-    internal fun remove(h: InkInputHandler) { if (handler === h) handler = null }
+    internal fun put(h: InkInputHandler) {
+        if (handler !== h) release()
+        handler = h
+    }
+
+    internal fun remove(h: InkInputHandler) {
+        if (handler !== h) return
+        release()
+        handler = null
+    }
+
+    /** The window lost the focus (the button may have opened something of the system's): the key's release goes elsewhere. */
+    fun release() { handler?.releaseButtonKey() }
 
     /** True when the canvas took the key. */
     fun onKey(e: KeyEvent): Boolean {

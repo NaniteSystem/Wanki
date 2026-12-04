@@ -307,6 +307,14 @@ internal class InkInputHandler(
 
     private fun buttonHeld(e: MotionEvent): Boolean = keyHeld || (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
 
+    /** The key of the pen's button will not be told of again: its release would go to another window. */
+    fun releaseButtonKey() {
+        if (!keyHeld) return
+        keyHeld = false
+        keyButton.reset(false)
+        buttonPress.state(false)
+    }
+
     /** The side button of a pen that sends it as a key ([PenKeys]); true when it is taken. */
     fun onButtonKey(down: Boolean, t: Long): Boolean {
         val call = onPenButton ?: return false
