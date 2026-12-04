@@ -31,7 +31,15 @@ object Reminders {
     private const val NOTIFICATION_ID = 1
     private const val WINDOW_MS = 15 * 60_000L
 
+    /** The daily reminder and (off the main thread) the next lesson's ([LessonReminders]). */
     fun schedule(context: Context) {
+        scheduleDaily(context)
+        context.graph.appScope.launch {
+            runCatching { LessonReminders.schedule(context) }.onFailure { android.util.Log.e("Wanki", "lesson reminder not set", it) }
+        }
+    }
+
+    private fun scheduleDaily(context: Context) {
         val settings = context.graph.settings
         val alarms = context.getSystemService(AlarmManager::class.java)
         val pi = alarmIntent(context)
@@ -95,6 +103,12 @@ object Reminders {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** Both alarms, the lesson's awaited (a receiver's work must end before it finishes). */
+    internal suspend fun scheduleAll(context: Context) {
+        scheduleDaily(context)
+        runCatching { LessonReminders.schedule(context) }.onFailure { android.util.Log.e("Wanki", "lesson reminder not set", it) }
+    }
+
     const val ACTION = "app.wanki.REMIND"
 }
 
@@ -105,8 +119,11 @@ class ReminderReceiver : BroadcastReceiver() {
         val graph = context.graph
         graph.appScope.launch {
             try {
-                if (intent.action == Reminders.ACTION) Reminders.fire(context)
-                Reminders.schedule(context)
+                when (intent.action) {
+                    Reminders.ACTION -> Reminders.fire(context)
+                    LessonReminders.ACTION -> runCatching { LessonReminders.fire(context) }.onFailure { android.util.Log.e("Wanki", "lesson reminder failed", it) }
+                }
+                Reminders.scheduleAll(context)
             } finally {
                 pending.finish()
             }

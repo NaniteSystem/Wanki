@@ -125,6 +125,11 @@ internal class InkInputHandler(
     /** The tool before [tool] (for the pen's button). */
     var previous: ToolSelection = ToolSelection()
     var prefs: InputPrefs = InputPrefs()
+    /**
+     * The colour the stroke being written is shown in (its own surface is not drawn through the canvas's filters), when the page
+     * is drawn inverted; null: as stored. The stroke keeps its real colour.
+     */
+    var inkColor: ((Int) -> Int)? = null
     var enabled: Boolean = true
 
     /** Navigation (pan, pinch) only: no drawing, erasing, selecting or tap undo/redo. */
@@ -1004,7 +1009,7 @@ internal class InkInputHandler(
             else sized.copy(color = PencilShade.color(b.color, e.getAxisValue(MotionEvent.AXIS_TILT, index)))
         }
         val toWorld: Matrix = viewport?.screenToWorld() ?: Matrix()
-        val strokeId = view.startStroke(e, pointerId, StrokeConversion.brush(brush), toWorld)
+        val strokeId = view.startStroke(e, pointerId, StrokeConversion.brush(inkColor?.let { f -> brush.copy(color = f(brush.color)) } ?: brush), toWorld)
         if (l.timeBaseUptime < 0) l.timeBaseUptime = e.eventTime
         val smoothing = inHand.traits.smoothing
         capture = Capture(brush, toolOf(e.getToolType(index)), smoothing, smoothing.reach * density / scale).also { addPoints(it, e, pointerId, historical = false) }

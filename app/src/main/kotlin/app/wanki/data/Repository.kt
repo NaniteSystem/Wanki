@@ -31,6 +31,7 @@ import app.wanki.srs.SrsState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** Restoring a diary day is refused: that date has been written to since. */
@@ -633,6 +634,27 @@ class Repository(private val db: WankiDatabase) {
             entry to page!!
         }
 
+    /**
+     * «Быстрая заметка»: an entry with one page at the end of the quick notes' notebook («Быстрые заметки», with one section
+     * «Заметки», made the first time and again when it was deleted). Moved to a subject later like any entry ([moveEntry]).
+     */
+    suspend fun quickNote(at: LocalDateTime = LocalDateTime.now()): Pair<EntryEntity, PageEntity> = db.withTransaction {
+        val nb = notebooks.quickNotebook() ?: NotebookEntity(
+            title = LessonTitles.QUICK_NOTEBOOK, template = PageTemplate.LINED.name, quick = true,
+            color = SubjectColor.at(5).name, icon = "",
+        ).also { notebooks.upsert(it) }
+        val section = structure.sections(nb.id).firstOrNull() ?: newSection(nb.id, LessonTitles.QUICK_SECTION, "")
+        val (entry, page) = insertEntry(nb, section.id, LessonTitles.quick(at), null, at.toLocalDate())
+        notebooks.touch(nb.id)
+        entry to page!!
+    }
+
+    /** The lesson timetable of a subject ([LessonSchedule]); not an edit of the notebook. */
+    suspend fun setSchedule(notebookId: String, slots: List<LessonSlot>) = notebooks.setSchedule(notebookId, LessonSchedule.encode(slots))
+
+    /** Every timetable that reminds of lessons: live, not archived subjects. */
+    suspend fun schedules(): List<NotebookEntity> = notebooks.scheduled()
+
     /** Inside a transaction: an entry at the end of its section, with a first page unless [withPage] is false. */
     private suspend fun insertEntry(
         nb: NotebookEntity, sectionId: String, title: String, number: Int?, date: LocalDate, withPage: Boolean = true,
@@ -787,6 +809,8 @@ class Repository(private val db: WankiDatabase) {
         val copy = src.copy(
             id = newId(), title = src.title + COPY_SUFFIX, updatedAt = now, createdAt = now,
             deleted = false, deletedAt = null, pinned = false, archived = false,
+            // a copy is not where quick notes go, and does not remind of the same lessons twice
+            quick = false, schedule = "",
         )
         notebooks.upsert(copy)
         val entryIds = HashMap<String, String>()

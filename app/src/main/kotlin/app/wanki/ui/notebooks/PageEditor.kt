@@ -1,5 +1,7 @@
 package app.wanki.ui.notebooks
 
+import androidx.compose.foundation.background
+
 import android.util.Log
 import android.widget.Toast
 import app.wanki.ui.common.LocalUndo
@@ -161,6 +163,7 @@ import app.wanki.media.PictureImport
 import app.wanki.ui.common.AppDialog
 import app.wanki.ui.common.Undo
 import app.wanki.ui.theme.AppTheme
+import app.wanki.ui.theme.underInversion
 import app.wanki.ui.toolbar.BarState
 import app.wanki.ui.toolbar.EditorSettingsDialog
 import app.wanki.ui.toolbar.FloatingToolbar
@@ -1411,8 +1414,12 @@ fun PageEditor(
         onOutlineSelection = onOutlineSelection, panel = panel, bookmark = bookmark, onUnlock = onUnlock,
         onNewPage = onNewPage, onNewEntry = onNewEntry,
     ) { calls ->
-        val paint = AppTheme.tokens.page
+        val inverted = app.wanki.ui.theme.paperInverted()
+        val desk = AppTheme.tokens.page.desk
+        val paint = AppTheme.tokens.page.let { if (inverted) it.underInversion() else it }
         InkSurface(
+            inverted = inverted,
+            inkColor = app.wanki.ui.theme.PaperInversion::invert,
             layer = state.layer,
             tool = state.canvasTool,
             viewport = state.viewport,
@@ -1432,7 +1439,7 @@ fun PageEditor(
             calls = calls,
             lasso = state.lasso,
             space = state.space,
-            modifier = Modifier.fillMaxSize().testTag("page-canvas"),
+            modifier = Modifier.fillMaxSize().then(if (inverted) Modifier.background(desk) else Modifier).testTag("page-canvas"),
             background = {
                 if (state.infinite) drawBoard(state.viewport.visibleWorld(), state.viewport.scale, paint)
                 else {

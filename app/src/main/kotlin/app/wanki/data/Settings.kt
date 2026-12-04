@@ -44,6 +44,8 @@ class Settings(context: Context) {
     var theme by pref("theme", "")
     /** Name of the interface style (`AppStyle`); "" = the default one. */
     var style by pref("style", "")
+    /** Pages in the dark theme: a `DarkPaper` name; "" = light paper, as in the light theme. */
+    var darkPaper by pref("darkPaper", "")
     /** The notebook's side panel goes beside the page (wide screens), is open there, and the tab it shows. */
     var panelPinned by pref("panelPinned", false)
     var panelOpen by pref("panelOpen", false)
@@ -113,6 +115,8 @@ class Settings(context: Context) {
     var reminderEnabled by pref("reminderEnabled", false)
     /** Daily reminder time, minutes after midnight. */
     var reminderMinutes by pref("reminderMinutes", 19 * 60)
+    /** The start (epoch ms) of the last lesson «Начать пару» reminded of; 0 = none yet. */
+    var lessonNotifiedUntil by pref("lessonNotifiedUntil", 0L)
     /** Last automatic or manual backup, epoch ms. */
     var lastBackupAt by pref("lastBackupAt", 0L)
 

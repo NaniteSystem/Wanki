@@ -189,6 +189,10 @@ data class NotebookEntity(
     val pageMode: String = PageMode.FEED.name,
     /** «Только чтение»: nothing can be written in the notebook. */
     val readOnly: Boolean = false,
+    /** «Быстрые заметки»: the notebook quick notes go to (made when the first one is); one at a time. */
+    val quick: Boolean = false,
+    /** Weekly lessons of the subject ([LessonSchedule.encode]); "" = none. */
+    val schedule: String = "",
 )
 
 /** Pages of an entry one under another, or one at a time. */

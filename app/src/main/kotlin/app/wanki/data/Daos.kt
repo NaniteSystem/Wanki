@@ -371,6 +371,17 @@ interface NotebookDao {
     @Query("UPDATE notebooks SET readOnly = :readOnly WHERE id = :id")
     suspend fun setReadOnly(id: String, readOnly: Boolean)
 
+    @Query("UPDATE notebooks SET schedule = :schedule WHERE id = :id")
+    suspend fun setSchedule(id: String, schedule: String)
+
+    /** The live notebook quick notes go to. */
+    @Query("SELECT * FROM notebooks WHERE quick = 1 AND deleted = 0 AND kind = 'NOTEBOOK' ORDER BY createdAt LIMIT 1")
+    suspend fun quickNotebook(): NotebookEntity?
+
+    /** Live, not archived notebooks with a lesson timetable. */
+    @Query("SELECT * FROM notebooks WHERE schedule != '' AND deleted = 0 AND archived = 0 AND kind = 'NOTEBOOK'")
+    suspend fun scheduled(): List<NotebookEntity>
+
     @Query("UPDATE notebooks SET archived = :archived WHERE id = :id")
     suspend fun setArchived(id: String, archived: Boolean)
 

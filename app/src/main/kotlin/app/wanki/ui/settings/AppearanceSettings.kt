@@ -44,6 +44,7 @@ import app.wanki.input.ToolSelection
 import app.wanki.ui.theme.AppStyle
 import app.wanki.ui.theme.AppTheme
 import app.wanki.ui.theme.AppTokens
+import app.wanki.ui.theme.DarkPaper
 import app.wanki.ui.theme.ThemeMode
 import app.wanki.ui.theme.currentStyle
 import app.wanki.ui.theme.isDarkTheme
@@ -73,6 +74,19 @@ internal fun AppearanceSettings(s: Settings) {
                 FilterChip(mode == m, { s.theme = m.key }, { Text(m.label) }, modifier = Modifier.testTag("theme-${m.key}"))
             }
         }
+        // ink colours are chosen for light paper: inverted pages turn lightness over and keep the hues
+        Text("Бумага в тёмной теме", style = MaterialTheme.typography.labelLarge)
+        val paper = DarkPaper.of(s.darkPaper)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DarkPaper.entries.forEach { p ->
+                FilterChip(paper == p, { s.darkPaper = p.name }, { Text(p.label) }, modifier = Modifier.testTag("dark-paper-${p.name}"))
+            }
+        }
+        Text(
+            if (paper == DarkPaper.INVERTED) "Страницы в тёмной теме тёмные, чернила светлые (цвета сохраняют оттенок); экспорт и печать — как записано."
+            else "Страницы светлые и в тёмной теме, как бумага.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
