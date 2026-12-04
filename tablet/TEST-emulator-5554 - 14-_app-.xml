@@ -1,0 +1,904 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="367" failures="11" errors="0" skipped="0" time="1321.244" timestamp="2026-12-04T19:26:05" hostname="localhost">
+  <testsuite name="app.wanki.NoteEditorTest" tests="3" failures="0" errors="0" skipped="0" time="15.105" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="deleteFromEditorOffersUndo" classname="app.wanki.NoteEditorTest" time="5.278" />
+    <testcase name="newNoteSurvivesRecreate" classname="app.wanki.NoteEditorTest" time="3.992" />
+    <testcase name="emptiedStoredNoteIsSaved" classname="app.wanki.NoteEditorTest" time="5.835" />
+  </testsuite>
+  <testsuite name="app.wanki.RecreateTest" tests="3" failures="0" errors="0" skipped="0" time="17.143" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="textPanelStaysOpenWhenPageTurns" classname="app.wanki.RecreateTest" time="6.838" />
+    <testcase name="notebookPageSurvivesRecreate" classname="app.wanki.RecreateTest" time="5.5" />
+    <testcase name="addPageWorksAtPhoneWidth" classname="app.wanki.RecreateTest" time="4.805" />
+  </testsuite>
+  <testsuite name="app.wanki.SmokeTest" tests="2" failures="1" errors="0" skipped="0" time="130.207" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="walkThroughAllSections" classname="app.wanki.SmokeTest" time="93.648">
+      <failure>java.lang.AssertionError: the pen stroke was not added: 4 strokes
+at app.wanki.SmokeTest.canvasTools(SmokeTest.kt:307)
+at app.wanki.SmokeTest.walkThroughAllSections(SmokeTest.kt:758)
+... 65 trimmed
+Caused by: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:809)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:378)
+at app.wanki.SmokeTest.canvasTools(SmokeTest.kt:306)
+... 67 more
+</failure>
+    </testcase>
+    <testcase name="lessonFromTheShelfToPdf" classname="app.wanki.SmokeTest" time="36.559" />
+  </testsuite>
+  <testsuite name="app.wanki.data.MigrationTest" tests="16" failures="1" errors="0" skipped="0" time="2.474" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="migrate7To8AddsTypingTables" classname="app.wanki.data.MigrationTest" time="1.172" />
+    <testcase name="migrate12To13ShowsEveryNotebookAsAFeed" classname="app.wanki.data.MigrationTest" time="0.127" />
+    <testcase name="migrate11To12GivesNotebooksASectionAndAnEntry" classname="app.wanki.data.MigrationTest" time="0.127" />
+    <testcase name="migrate16To17AddsMarginsAndPageTexts" classname="app.wanki.data.MigrationTest" time="0.128">
+      <failure>java.lang.AssertionError: expected:&lt;[[p, page-a.pdf, 2, 1, 0.0, 0.0]]&gt; but was:&lt;[[p, page-a.pdf, 2, 1, 0, 0]]&gt;
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at app.wanki.data.MigrationTest.migrate16To17AddsMarginsAndPageTexts(MigrationTest.kt:416)
+</failure>
+    </testcase>
+    <testcase name="migrate5To6AddsTexts" classname="app.wanki.data.MigrationTest" time="0.077" />
+    <testcase name="migrate17To18AddsQuickNotesAndTimetables" classname="app.wanki.data.MigrationTest" time="0.101" />
+    <testcase name="migrate10To11AddsSourceRefs" classname="app.wanki.data.MigrationTest" time="0.127" />
+    <testcase name="migrate3To4AddsCatalogColumns" classname="app.wanki.data.MigrationTest" time="0.026" />
+    <testcase name="migrate9To10AddsObjectsLinesAndBackground" classname="app.wanki.data.MigrationTest" time="0.101" />
+    <testcase name="migrate2To3KeepsDataAndFillsCharScores" classname="app.wanki.data.MigrationTest" time="0.051" />
+    <testcase name="migrate13To14AddsBookmarksAndOutlineAndKeepsPages" classname="app.wanki.data.MigrationTest" time="0.077" />
+    <testcase name="migrate15To16KeepsTextBlocksPlain" classname="app.wanki.data.MigrationTest" time="0.102" />
+    <testcase name="migrate6To7AddsPageView" classname="app.wanki.data.MigrationTest" time="0.052" />
+    <testcase name="migrate4To5AddsNoteTypes" classname="app.wanki.data.MigrationTest" time="0.052" />
+    <testcase name="migrate14To15LeavesEverythingWritable" classname="app.wanki.data.MigrationTest" time="0.077" />
+    <testcase name="migrate8To9AddsTrashPinAndPageSettings" classname="app.wanki.data.MigrationTest" time="0.077" />
+  </testsuite>
+  <testsuite name="app.wanki.data.NotebookPagesTest" tests="19" failures="0" errors="0" skipped="0" time="0.854" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="paperChangesWithoutTouchingWhatIsOnIt" classname="app.wanki.data.NotebookPagesTest" time="0.027" />
+    <testcase name="anEntryAllPagesLeftGetsABlankOne" classname="app.wanki.data.NotebookPagesTest" time="0.027" />
+    <testcase name="insertAndUndo" classname="app.wanki.data.NotebookPagesTest" time="0.051" />
+    <testcase name="reorderAndUndo" classname="app.wanki.data.NotebookPagesTest" time="0.026" />
+    <testcase name="trashSeveralAndUndo" classname="app.wanki.data.NotebookPagesTest" time="0.076" />
+    <testcase name="aPageThatComesBackBringsItsItemsToTheirPlace" classname="app.wanki.data.NotebookPagesTest" time="0.027" />
+    <testcase name="outlineIsKeptInOrderAndEdited" classname="app.wanki.data.NotebookPagesTest" time="0.077" />
+    <testcase name="copyWithinTheEntry" classname="app.wanki.data.NotebookPagesTest" time="0.026" />
+    <testcase name="duplicateSeveral" classname="app.wanki.data.NotebookPagesTest" time="0.051" />
+    <testcase name="bookmarksOfTheWholeNotebookInReadingOrder" classname="app.wanki.data.NotebookPagesTest" time="0.052" />
+    <testcase name="onlyNotebookPagesHaveBookmarks" classname="app.wanki.data.NotebookPagesTest" time="0.027" />
+    <testcase name="paperThatCannotShowThePagesIsRefused" classname="app.wanki.data.NotebookPagesTest" time="0.051" />
+    <testcase name="endlessPagesAndUnreadableInkDoNotTurn" classname="app.wanki.data.NotebookPagesTest" time="0.026" />
+    <testcase name="turnTakesEverythingAlongAndUndoBringsItBack" classname="app.wanki.data.NotebookPagesTest" time="0.051" />
+    <testcase name="copyToAnotherNotebookLeavesCardsWithTheOriginal" classname="app.wanki.data.NotebookPagesTest" time="0.052" />
+    <testcase name="purgingAPageRemovesItsMarks" classname="app.wanki.data.NotebookPagesTest" time="0.027" />
+    <testcase name="undoneInsertKeepsWhatWasWrittenInTheTrash" classname="app.wanki.data.NotebookPagesTest" time="0.027" />
+    <testcase name="moveToAnotherNotebookKeepsSourcesMarksAndInk" classname="app.wanki.data.NotebookPagesTest" time="0.127" />
+    <testcase name="aCopiedNotebookHasItsMarks" classname="app.wanki.data.NotebookPagesTest" time="0.026" />
+  </testsuite>
+  <testsuite name="app.wanki.data.RepositoryTest" tests="66" failures="0" errors="0" skipped="0" time="3.821" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="duplicatePageInsertsAfter" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="saveOnRemovedDayPageDoesNotDuplicateTheDate" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="searchFindsByFieldTagAndCase" classname="app.wanki.data.RepositoryTest" time="0.001" />
+    <testcase name="movedStrokesFitInsideTarget" classname="app.wanki.data.RepositoryTest" time="0.052" />
+    <testcase name="inkRowOverCursorWindowReadsBack" classname="app.wanki.data.RepositoryTest" time="2.088" />
+    <testcase name="undecodableInkIsUnreadable" classname="app.wanki.data.RepositoryTest" time="0.0" />
+    <testcase name="diaryDayWithOnlyAnObjectIsTaken" classname="app.wanki.data.RepositoryTest" time="0.051" />
+    <testcase name="restoreSummaryCountsByKind" classname="app.wanki.data.RepositoryTest" time="0.052" />
+    <testcase name="installingFromTheCatalogBuildsThePathAndIsIdempotent" classname="app.wanki.data.RepositoryTest" time="0.029" />
+    <testcase name="restoreDiaryDayOverEmptyDay" classname="app.wanki.data.RepositoryTest" time="0.08" />
+    <testcase name="purgeRemovesObjectsAndLines" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="takeBackRemovesOnlyMoved" classname="app.wanki.data.RepositoryTest" time="0.051" />
+    <testcase name="openedDiaryDayIsNotMarked" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="firstInkSaveStoresAnUnsavedDiaryPage" classname="app.wanki.data.RepositoryTest" time="0.001" />
+    <testcase name="mediaGcKeepsTrashedReferences" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="setLineCorrectionNullResets" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="mediaGcKeepsNewFilesAndReportsFailedDeletes" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="duplicatePageCopiesObjectsAndLines" classname="app.wanki.data.RepositoryTest" time="0.0" />
+    <testcase name="hasContentCountsNotebookInk" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="maskDeleteSuspendsLinkedCard" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="insertPagesKeepsDenseIndices" classname="app.wanki.data.RepositoryTest" time="0.028" />
+    <testcase name="saveInkBlobNullDeletesRow" classname="app.wanki.data.RepositoryTest" time="0.001" />
+    <testcase name="deleteOpenNotebookThenRestore" classname="app.wanki.data.RepositoryTest" time="0.051" />
+    <testcase name="restoreDiaryDayRestoresItsDay" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="editingKeepsScheduleAndMovesCards" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="purgeOfLiveItemsChangesNothing" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="saveInkBlobRoundTrip" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="movePageKeepsDenseIndices" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="deletingLastPageIsRefused" classname="app.wanki.data.RepositoryTest" time="0.027" />
+    <testcase name="saveLinesWithNoLinesClearsText" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="moveToPageIsAtomic" classname="app.wanki.data.RepositoryTest" time="0.027" />
+    <testcase name="answeringNewCardsUsesUpTheDailyLimit" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="purgeExpiredRemovesOnlyOld" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="duplicateNotebookIsDeepCopy" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="pageOrderOperationsRefuseTheDiary" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="oneOffCardIsNotSuspended" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="saveLinesKeepsGivenSearchText" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="moveToPageAppendsAndRemoves" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="restoreIsIdempotent" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="emptiedDiaryDayIsNotMarked" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="searchHitHasKind" classname="app.wanki.data.RepositoryTest" time="0.027" />
+    <testcase name="duplicateNoteCopiesBlocks" classname="app.wanki.data.RepositoryTest" time="0.0" />
+    <testcase name="handwritingScoresAreStoredPerCharacterAndUndone" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="suspendedAndBuriedCardsAreNotStudied" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="restoreDiaryDayOverWrittenDayThrows" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="updatingKeepsSchedulesEditsAndDeletions" classname="app.wanki.data.RepositoryTest" time="0.053" />
+    <testcase name="insertPageUsesNotebookDefaults" classname="app.wanki.data.RepositoryTest" time="0.054" />
+    <testcase name="saveLinesWritesJoinedText" classname="app.wanki.data.RepositoryTest" time="0.025" />
+    <testcase name="duplicatePageDoesNotShareMaskRefs" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="linesSavedBeforeInkAreSearchableOnceInkExists" classname="app.wanki.data.RepositoryTest" time="0.001" />
+    <testcase name="restorePageRestoresNotebook" classname="app.wanki.data.RepositoryTest" time="0.051" />
+    <testcase name="pageViewSurvivesInkSaveAndTemplateChange" classname="app.wanki.data.RepositoryTest" time="0.001" />
+    <testcase name="addCardFromSourceStoresRef" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="setPageBackgroundStoresAndClears" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="moveToPageCarriesObjects" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="searchFiltersKind" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="purgePageDetachesRefs" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="maskBackUnsuspends" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="saveLinesWithoutInkRowReportsTextNotStored" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="newCardLimitsApplyThroughSubdecks" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="pinningAndRenaming" classname="app.wanki.data.RepositoryTest" time="0.027" />
+    <testcase name="pageObjectsRoundTrip" classname="app.wanki.data.RepositoryTest" time="0.001" />
+    <testcase name="hasContentCountsNotes" classname="app.wanki.data.RepositoryTest" time="0.027" />
+    <testcase name="emptyInkCleanupDeletesOnlyDecodableEmptyRows" classname="app.wanki.data.RepositoryTest" time="0.027" />
+    <testcase name="deckPathsAreReusedAndDeletingRemovesTheSubtree" classname="app.wanki.data.RepositoryTest" time="0.026" />
+    <testcase name="movedMaskKeepsItsCard" classname="app.wanki.data.RepositoryTest" time="0.026" />
+  </testsuite>
+  <testsuite name="app.wanki.data.StructureTest" tests="16" failures="0" errors="0" skipped="0" time="0.342" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="purgedSectionAndNotebookLeaveNothing" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="pagesStayWithinTheirEntry" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="lookAndCoverAreStored" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="newSubjectHasDefaultSectionsAndNoPages" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="orderOfSectionsAndEntries" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="searchByEntryTitles" classname="app.wanki.data.StructureTest" time="0.001" />
+    <testcase name="titleFollowsTheFirstLineUntilRenamed" classname="app.wanki.data.StructureTest" time="0.051" />
+    <testcase name="duplicateCopiesTheStructure" classname="app.wanki.data.StructureTest" time="0.027" />
+    <testcase name="moveEntryToAnotherNotebookTakesPagesAndSources" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="startLessonWithoutSectionsMakesLectures" classname="app.wanki.data.StructureTest" time="0.001" />
+    <testcase name="trashedEntryAndSectionTakeTheirPagesAlong" classname="app.wanki.data.StructureTest" time="0.051" />
+    <testcase name="timetableIsStoredAndOnlyLiveSubjectsRemind" classname="app.wanki.data.StructureTest" time="0.001" />
+    <testcase name="quickNotesGoToTheirOwnNotebookAndMoveToASubject" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="purgedEntryIsGoneAndDetachesCards" classname="app.wanki.data.StructureTest" time="0.026" />
+    <testcase name="endlessPagesDoNotMoveToSheets" classname="app.wanki.data.StructureTest" time="0.001" />
+    <testcase name="startLessonNumbersWithinItsSection" classname="app.wanki.data.StructureTest" time="0.001" />
+  </testsuite>
+  <testsuite name="app.wanki.data.TextRepositoryTest" tests="30" failures="0" errors="0" skipped="0" time="0.704" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="backupRunsWithOnlyTexts" classname="app.wanki.data.TextRepositoryTest" time="0.051" />
+    <testcase name="typedReviewLogsTypedMode" classname="app.wanki.data.TextRepositoryTest" time="0.001" />
+    <testcase name="missingWordsAreBackfilled" classname="app.wanki.data.TextRepositoryTest" time="0.027" />
+    <testcase name="splitPieceKeepsHistoryAcrossSwitch" classname="app.wanki.data.TextRepositoryTest" time="0.08" />
+    <testcase name="setReadingsNullsWordsOfPieceEditedMeanwhile" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="contentRoundTripsVerbatim" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="joinAndSplitKeepSchedule" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="hifzToFsrsReplaysOnlyRatedLogs" classname="app.wanki.data.TextRepositoryTest" time="0.027" />
+    <testcase name="setReadingsRecomputesAndResets" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="practiceDoesNotMoveSchedule" classname="app.wanki.data.TextRepositoryTest" time="0.001" />
+    <testcase name="wordsStoredOnCreate" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="saveTextCreatesANewTextInOneCall" classname="app.wanki.data.TextRepositoryTest" time="0.025" />
+    <testcase name="fsrsToHifzUsesRecency" classname="app.wanki.data.TextRepositoryTest" time="0.0" />
+    <testcase name="draftRoundTrip" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="sabqiSubmittedTwiceTheSameDayCountsOnce" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="hifzSabqiThenManzil" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="switchingTwiceKeepsHistory" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="saveTextKeepsReadingsSetMeanwhile" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="languageChangeRecomputesAllPieces" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="createTextRejectsEmpty" classname="app.wanki.data.TextRepositoryTest" time="0.0" />
+    <testcase name="languageChangeWithoutPiecesClearsWords" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="markLearnedHifzGoesStraightToManzil" classname="app.wanki.data.TextRepositoryTest" time="0.0" />
+    <testcase name="manzilSubmittedTwiceTheSameDayCountsOnce" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="editKeepsHistoryOfUnchangedPieces" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="manzilPointerAdvances" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="typedReviewWithWrongWordsLogsError" classname="app.wanki.data.TextRepositoryTest" time="0.026" />
+    <testcase name="weakPiecesCountWordHistory" classname="app.wanki.data.TextRepositoryTest" time="0.001" />
+    <testcase name="portionThenReviewByFsrs" classname="app.wanki.data.TextRepositoryTest" time="0.025" />
+    <testcase name="checkModeIsWrittenByEveryCompletion" classname="app.wanki.data.TextRepositoryTest" time="0.025" />
+    <testcase name="backfillDoesNotOverwriteFreshWords" classname="app.wanki.data.TextRepositoryTest" time="0.025" />
+  </testsuite>
+  <testsuite name="app.wanki.export.PdfExportTest" tests="8" failures="0" errors="0" skipped="0" time="1.142" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="wholeNotebookPageCount" classname="app.wanki.export.PdfExportTest" time="0.051" />
+    <testcase name="threeThousandStrokesUnderLimit" classname="app.wanki.export.PdfExportTest" time="0.858" />
+    <testcase name="a5Size" classname="app.wanki.export.PdfExportTest" time="0.026" />
+    <testcase name="outlineOfTheEntry" classname="app.wanki.export.PdfExportTest" time="0.077" />
+    <testcase name="shareIntentGrantsRead" classname="app.wanki.export.PdfExportTest" time="0.026" />
+    <testcase name="unreadableInkStillExportsThePaper" classname="app.wanki.export.PdfExportTest" time="0.026" />
+    <testcase name="endlessSplits" classname="app.wanki.export.PdfExportTest" time="0.052" />
+    <testcase name="inkOnlyPageIsVector" classname="app.wanki.export.PdfExportTest" time="0.026" />
+  </testsuite>
+  <testsuite name="app.wanki.importer.AnkiImportTest" tests="2" failures="0" errors="0" skipped="0" time="0.178" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="currentPackageWithZstdAndProtobuf" classname="app.wanki.importer.AnkiImportTest" time="0.076" />
+    <testcase name="legacyPackageKeepsTemplatesScheduleLimitsAndMedia" classname="app.wanki.importer.AnkiImportTest" time="0.102" />
+  </testsuite>
+  <testsuite name="app.wanki.importer.PageImportTest" tests="6" failures="0" errors="0" skipped="0" time="0.512" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="importPdfAddsPagesWithBackgrounds" classname="app.wanki.importer.PageImportTest" time="0.026" />
+    <testcase name="capAt300" classname="app.wanki.importer.PageImportTest" time="0.307" />
+    <testcase name="backgroundRenders" classname="app.wanki.importer.PageImportTest" time="0.026" />
+    <testcase name="backgroundCacheKeepsOneSizePerPage" classname="app.wanki.importer.PageImportTest" time="0.051" />
+    <testcase name="badInputsAddNothing" classname="app.wanki.importer.PageImportTest" time="0.076" />
+    <testcase name="importImages" classname="app.wanki.importer.PageImportTest" time="0.026" />
+  </testsuite>
+  <testsuite name="app.wanki.media.PictureImportTest" tests="4" failures="0" errors="0" skipped="0" time="0.48" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="hugeJpegIsDownscaled" classname="app.wanki.media.PictureImportTest" time="0.452" />
+    <testcase name="justImportedPictureSurvivesMediaCleanup" classname="app.wanki.media.PictureImportTest" time="0.001" />
+    <testcase name="textFileIsNotAPicture" classname="app.wanki.media.PictureImportTest" time="0.026" />
+    <testcase name="pngWithAlphaStaysPng" classname="app.wanki.media.PictureImportTest" time="0.001" />
+  </testsuite>
+  <testsuite name="app.wanki.texts.KuromojiOnDeviceTest" tests="1" failures="0" errors="0" skipped="0" time="1.008" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="loadsDictionary" classname="app.wanki.texts.KuromojiOnDeviceTest" time="1.008" />
+  </testsuite>
+  <testsuite name="app.wanki.texts.TextReadingsTest" tests="1" failures="0" errors="0" skipped="0" time="3.927" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="editReading" classname="app.wanki.texts.TextReadingsTest" time="3.927" />
+  </testsuite>
+  <testsuite name="app.wanki.texts.TextWordsTest" tests="2" failures="0" errors="0" skipped="0" time="0.181" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="russianUsesSpaces" classname="app.wanki.texts.TextWordsTest" time="0.0" />
+    <testcase name="japaneseIsSplitIntoWords" classname="app.wanki.texts.TextWordsTest" time="0.181" />
+  </testsuite>
+  <testsuite name="app.wanki.texts.TypingScreenTest" tests="7" failures="0" errors="0" skipped="0" time="39.786" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="typoShowsWrongWord" classname="app.wanki.texts.TypingScreenTest" time="5.311" />
+    <testcase name="arabicWordNodesFollowTheText" classname="app.wanki.texts.TypingScreenTest" time="5.324" />
+    <testcase name="draftSurvivesRecreate" classname="app.wanki.texts.TypingScreenTest" time="8.597" />
+    <testcase name="reviewTypedRatingApplied" classname="app.wanki.texts.TypingScreenTest" time="4.454" />
+    <testcase name="typePieceCleanly" classname="app.wanki.texts.TypingScreenTest" time="4.014" />
+    <testcase name="fitsPhone" classname="app.wanki.texts.TypingScreenTest" time="7.301" />
+    <testcase name="rotationKeepsTypingMode" classname="app.wanki.texts.TypingScreenTest" time="4.785" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.CanvasPerfTest" tests="12" failures="4" errors="0" skipped="0" time="109.586" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="openInLongEntryShowsInkQuickly" classname="app.wanki.ui.CanvasPerfTest" time="6.063">
+      <failure>java.lang.AssertionError: page open (feed of 100 pages) took 3099 ms
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at app.wanki.ui.CanvasPerfTest.openAndMeasure(CanvasPerfTest.kt:173)
+at app.wanki.ui.CanvasPerfTest.openTraced(CanvasPerfTest.kt:153)
+at app.wanki.ui.CanvasPerfTest.openInLongEntryShowsInkQuickly(CanvasPerfTest.kt:140)
+</failure>
+    </testcase>
+    <testcase name="openPageShowsInkQuickly" classname="app.wanki.ui.CanvasPerfTest" time="4.128">
+      <failure>java.lang.AssertionError: page open (feed) took 2194 ms
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at app.wanki.ui.CanvasPerfTest.openAndMeasure(CanvasPerfTest.kt:173)
+at app.wanki.ui.CanvasPerfTest.openTraced(CanvasPerfTest.kt:153)
+at app.wanki.ui.CanvasPerfTest.openTraced$default(CanvasPerfTest.kt:148)
+at app.wanki.ui.CanvasPerfTest.openPageShowsInkQuickly(CanvasPerfTest.kt:130)
+</failure>
+    </testcase>
+    <testcase name="eraserWholeStepIsCheap" classname="app.wanki.ui.CanvasPerfTest" time="5.263" />
+    <testcase name="feedScrollEmptyReference" classname="app.wanki.ui.CanvasPerfTest" time="18.806" />
+    <testcase name="openSinglePageShowsInkQuickly" classname="app.wanki.ui.CanvasPerfTest" time="5.246">
+      <failure>java.lang.AssertionError: page open (single) took 2934 ms
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at app.wanki.ui.CanvasPerfTest.openAndMeasure(CanvasPerfTest.kt:173)
+at app.wanki.ui.CanvasPerfTest.openTraced(CanvasPerfTest.kt:153)
+at app.wanki.ui.CanvasPerfTest.openTraced$default(CanvasPerfTest.kt:148)
+at app.wanki.ui.CanvasPerfTest.openSinglePageShowsInkQuickly(CanvasPerfTest.kt:134)
+</failure>
+    </testcase>
+    <testcase name="newStrokeShowsWithinOneFrameBudget" classname="app.wanki.ui.CanvasPerfTest" time="5.653" />
+    <testcase name="panFramesStayFast" classname="app.wanki.ui.CanvasPerfTest" time="11.446" />
+    <testcase name="eraserStepIsCheap" classname="app.wanki.ui.CanvasPerfTest" time="6.659" />
+    <testcase name="panEmptyPageReference" classname="app.wanki.ui.CanvasPerfTest" time="8.319" />
+    <testcase name="undoAfterEraseIsLogged" classname="app.wanki.ui.CanvasPerfTest" time="6.192" />
+    <testcase name="feedScrollFramesStayFast" classname="app.wanki.ui.CanvasPerfTest" time="25.446">
+      <failure>java.lang.AssertionError: feed scroll app work p90 32.227539 ms
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at app.wanki.ui.CanvasPerfTest.feedScrollFramesStayFast(CanvasPerfTest.kt:214)
+</failure>
+    </testcase>
+    <testcase name="saveAfterOneStrokeIsCheap" classname="app.wanki.ui.CanvasPerfTest" time="6.365" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.CardFromSelectionTest" tests="4" failures="0" errors="0" skipped="0" time="44.633" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="cardKeepsPageAndBounds" classname="app.wanki.ui.CardFromSelectionTest" time="11.207" />
+    <testcase name="addMoreUsesCurrentSelection" classname="app.wanki.ui.CardFromSelectionTest" time="11.657" />
+    <testcase name="textDialogSeedsEditedText" classname="app.wanki.ui.CardFromSelectionTest" time="11.379" />
+    <testcase name="uncheckedPictureIsNotAttached" classname="app.wanki.ui.CardFromSelectionTest" time="10.39" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.EraserTest" tests="3" failures="0" errors="0" skipped="0" time="24.391" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="partialEraseSplitsStroke" classname="app.wanki.ui.EraserTest" time="9.205" />
+    <testcase name="eraserPopupChoosesModeAndSize" classname="app.wanki.ui.EraserTest" time="7.797" />
+    <testcase name="wholeEraseRemovesTheStroke" classname="app.wanki.ui.EraserTest" time="7.389" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.FeedTest" tests="9" failures="0" errors="0" skipped="0" time="92.349" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="sourceAreaIsScrolledTo" classname="app.wanki.ui.FeedTest" time="2.833" />
+    <testcase name="anEndlessPageOpensWhereItWasLeft" classname="app.wanki.ui.FeedTest" time="4.412" />
+    <testcase name="endlessPageGrows" classname="app.wanki.ui.FeedTest" time="11.486" />
+    <testcase name="modeIsKeptForTheNotebook" classname="app.wanki.ui.FeedTest" time="5.115" />
+    <testcase name="penWritesOnTheVisiblePageAndUndoGoesAcrossPages" classname="app.wanki.ui.FeedTest" time="6.199" />
+    <testcase name="theThumbScrollsAndOffersTheWayBack" classname="app.wanki.ui.FeedTest" time="5.924" />
+    <testcase name="pullingPastTheEndAddsAPage" classname="app.wanki.ui.FeedTest" time="9.978" />
+    <testcase name="writingAtTheBottomAddsOnePage" classname="app.wanki.ui.FeedTest" time="10.163" />
+    <testcase name="farPagesAreUnloaded" classname="app.wanki.ui.FeedTest" time="36.239" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.FloatingToolbarTest" tests="10" failures="0" errors="0" skipped="0" time="39.294" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="doubleTapCallsTheHiddenBarThereAndLeavesNoDots" classname="app.wanki.ui.FloatingToolbarTest" time="4.225" />
+    <testcase name="oneDotFarDotsAndShortStrokesStay" classname="app.wanki.ui.FloatingToolbarTest" time="5.417" />
+    <testcase name="theBarIsDraggedToTheEdgeAndStandsThere" classname="app.wanki.ui.FloatingToolbarTest" time="3.8" />
+    <testcase name="theTextToolWritesWhereItTaps" classname="app.wanki.ui.FloatingToolbarTest" time="3.214" />
+    <testcase name="fourFingersLeaveOnlyThePaper" classname="app.wanki.ui.FloatingToolbarTest" time="3.152" />
+    <testcase name="quickColoursAndTools" classname="app.wanki.ui.FloatingToolbarTest" time="2.714" />
+    <testcase name="aDoubleTapWithTheEraserErasesNothing" classname="app.wanki.ui.FloatingToolbarTest" time="5.253" />
+    <testcase name="readingWritesNothingAndOpensTape" classname="app.wanki.ui.FloatingToolbarTest" time="5.281" />
+    <testcase name="aDotThenAStrokeKeepTheirOrder" classname="app.wanki.ui.FloatingToolbarTest" time="3.457" />
+    <testcase name="doubleTapOffWritesTwoDots" classname="app.wanki.ui.FloatingToolbarTest" time="2.781" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.GestureToolsTest" tests="8" failures="1" errors="0" skipped="0" time="73.249" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="aSnapshotGoesOntoThePage" classname="app.wanki.ui.GestureToolsTest" time="18.557" />
+    <testcase name="whatDoesNotFitGoesToANewPageAndComesBack" classname="app.wanki.ui.GestureToolsTest" time="3.182" />
+    <testcase name="theLassoIsARectangleAndTakesWhatIsChosen" classname="app.wanki.ui.GestureToolsTest" time="12.308" />
+    <testcase name="placeIsInsertedAndTakenAway" classname="app.wanki.ui.GestureToolsTest" time="10.932" />
+    <testcase name="aHeldDrawingBecomesAShapeAndIsResized" classname="app.wanki.ui.GestureToolsTest" time="12.141" />
+    <testcase name="inTheZoomBoxOneWritesSmall" classname="app.wanki.ui.GestureToolsTest" time="5.775">
+      <failure>java.lang.AssertionError
+at org.junit.Assert.fail(Assert.java:87)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at org.junit.Assert.assertTrue(Assert.java:53)
+at app.wanki.ui.GestureToolsTest.inTheZoomBoxOneWritesSmall(GestureToolsTest.kt:341)
+</failure>
+    </testcase>
+    <testcase name="aZigzagErasesAndUndoBringsItBack" classname="app.wanki.ui.GestureToolsTest" time="7.375" />
+    <testcase name="whatDoesNotFitGoesToTheNextPageOfTheFeed" classname="app.wanki.ui.GestureToolsTest" time="2.979" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.GuardedBackTest" tests="3" failures="0" errors="0" skipped="0" time="6.927" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="backDuringFirstFailingSaveAsks" classname="app.wanki.ui.GuardedBackTest" time="2.446" />
+    <testcase name="backDuringSucceedingSaveLeavesAfterIt" classname="app.wanki.ui.GuardedBackTest" time="2.126" />
+    <testcase name="questionClosesWhenALaterSaveSucceeds" classname="app.wanki.ui.GuardedBackTest" time="2.355" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.InkTilesTest" tests="2" failures="0" errors="0" skipped="0" time="27.696" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="undoAndEraseLeaveNoStaleInk" classname="app.wanki.ui.InkTilesTest" time="18.061" />
+    <testcase name="panAndZoomShowTheSameInk" classname="app.wanki.ui.InkTilesTest" time="9.635" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.LassoTest" tests="6" failures="0" errors="0" skipped="0" time="36.222" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="customGrey" classname="app.wanki.ui.LassoTest" time="4.887" />
+    <testcase name="offEdgePrompt" classname="app.wanki.ui.LassoTest" time="6.183" />
+    <testcase name="scaleHandleDrag" classname="app.wanki.ui.LassoTest" time="5.115" />
+    <testcase name="moveToNewPageWithUndo" classname="app.wanki.ui.LassoTest" time="6.77" />
+    <testcase name="recolorFromMenu" classname="app.wanki.ui.LassoTest" time="6.593" />
+    <testcase name="copyPasteOnAnotherPage" classname="app.wanki.ui.LassoTest" time="6.674" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.ListsTest" tests="7" failures="0" errors="0" skipped="0" time="25.926" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="renameFromMenu" classname="app.wanki.ui.ListsTest" time="4.377" />
+    <testcase name="pinMovesToTop" classname="app.wanki.ui.ListsTest" time="3.889" />
+    <testcase name="notebookMenuHasSettings" classname="app.wanki.ui.ListsTest" time="3.55" />
+    <testcase name="deleteShowsUndoAndRestores" classname="app.wanki.ui.ListsTest" time="3.486" />
+    <testcase name="emptyListHasOneNewButton" classname="app.wanki.ui.ListsTest" time="3.188" />
+    <testcase name="sortByTitlePersists" classname="app.wanki.ui.ListsTest" time="4.075" />
+    <testcase name="duplicateAddsCopy" classname="app.wanki.ui.ListsTest" time="3.361" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.MaskCardsTest" tests="4" failures="0" errors="0" skipped="0" time="12.778" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="reviewShowsClosedThenOpenAndFollowsEdits" classname="app.wanki.ui.MaskCardsTest" time="3.492" />
+    <testcase name="maskCardWithPurgedPageShowsPlaceholder" classname="app.wanki.ui.MaskCardsTest" time="1.95" />
+    <testcase name="maskBelowThumbnailCutIsCropped" classname="app.wanki.ui.MaskCardsTest" time="1.917" />
+    <testcase name="cardsFromTapeOncePerMask" classname="app.wanki.ui.MaskCardsTest" time="5.419" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.MaskToolTest" tests="3" failures="0" errors="0" skipped="0" time="17.189" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="masksSurviveReopenClosed" classname="app.wanki.ui.MaskToolTest" time="6.212" />
+    <testcase name="tapeHidesInkAndOpens" classname="app.wanki.ui.MaskToolTest" time="6.897" />
+    <testcase name="undoMaskDeleteRestoresCard" classname="app.wanki.ui.MaskToolTest" time="4.08" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.MoveUndoWhileLoadingTest" tests="1" failures="1" errors="0" skipped="0" time="5.244" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="undoWhileSourceLoadsKeepsStrokesOnce" classname="app.wanki.ui.MoveUndoWhileLoadingTest" time="5.244">
+      <failure>java.lang.AssertionError: the source page had loaded before «Отменить» (no race to test)
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at app.wanki.ui.MoveUndoWhileLoadingTest.undoWhileSourceLoadsKeepsStrokesOnce(MoveUndoWhileLoadingTest.kt:110)
+</failure>
+    </testcase>
+  </testsuite>
+  <testsuite name="app.wanki.ui.MultiTouchTest" tests="2" failures="0" errors="0" skipped="0" time="10.242" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="twoFingerTapUndoesAndThreeFingerTapRedoes" classname="app.wanki.ui.MultiTouchTest" time="5.021" />
+    <testcase name="twoFingerDragPansWithoutDrawing" classname="app.wanki.ui.MultiTouchTest" time="5.221" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.NotebookSettingsTest" tests="4" failures="0" errors="0" skipped="0" time="33.878" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="landscapeNewPages" classname="app.wanki.ui.NotebookSettingsTest" time="7.779" />
+    <testcase name="languageChangeKeepsFreshInk" classname="app.wanki.ui.NotebookSettingsTest" time="12.396" />
+    <testcase name="changeLanguageAndPaper" classname="app.wanki.ui.NotebookSettingsTest" time="8.22" />
+    <testcase name="toggleCurrentPageOrientation" classname="app.wanki.ui.NotebookSettingsTest" time="5.483" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.PageEditorStateTest" tests="6" failures="0" errors="0" skipped="0" time="1.822" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="viewSavedAfterPan" classname="app.wanki.ui.PageEditorStateTest" time="1.691" />
+    <testcase name="readableInkIsSavedIncrementally" classname="app.wanki.ui.PageEditorStateTest" time="0.026" />
+    <testcase name="preloadOfAnotherPageIsDroppedAndStopsConverting" classname="app.wanki.ui.PageEditorStateTest" time="0.051" />
+    <testcase name="preloadWhoseReadFailsLeavesTheScreenWorkingAndTheEditorReads" classname="app.wanki.ui.PageEditorStateTest" time="0.001" />
+    <testcase name="saveDuringEraseDragThenCancelStoresRestoredStrokes" classname="app.wanki.ui.PageEditorStateTest" time="0.026" />
+    <testcase name="unreadableInkIsNeverOverwritten" classname="app.wanki.ui.PageEditorStateTest" time="0.027" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.PageGridTest" tests="10" failures="0" errors="0" skipped="0" time="57.706" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="severalPagesAreDeletedTogetherAndComeBack" classname="app.wanki.ui.PageGridTest" time="5.529" />
+    <testcase name="dragReorderPersists" classname="app.wanki.ui.PageGridTest" time="5.826" />
+    <testcase name="insertBeforeAndAfter" classname="app.wanki.ui.PageGridTest" time="6.149" />
+    <testcase name="duplicatePage" classname="app.wanki.ui.PageGridTest" time="5.811" />
+    <testcase name="turnPaperAndTheirUndo" classname="app.wanki.ui.PageGridTest" time="6.925" />
+    <testcase name="cancelledDragStoresNothing" classname="app.wanki.ui.PageGridTest" time="5.564" />
+    <testcase name="pagesMoveToAnotherNotebook" classname="app.wanki.ui.PageGridTest" time="6.961" />
+    <testcase name="openPageFromGrid" classname="app.wanki.ui.PageGridTest" time="4.471" />
+    <testcase name="deletePageWithUndo" classname="app.wanki.ui.PageGridTest" time="5.024" />
+    <testcase name="lastPageCannotBeDeleted" classname="app.wanki.ui.PageGridTest" time="5.446" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.PageObjectsUiTest" tests="7" failures="0" errors="0" skipped="0" time="40.484" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="boardHasNoInsertItems" classname="app.wanki.ui.PageObjectsUiTest" time="3.162" />
+    <testcase name="missingPictureShowsPlaceholder" classname="app.wanki.ui.PageObjectsUiTest" time="5.539" />
+    <testcase name="undoRemovesInsertedBlock" classname="app.wanki.ui.PageObjectsUiTest" time="5.367" />
+    <testcase name="insertPictureFromGallery" classname="app.wanki.ui.PageObjectsUiTest" time="8.675" />
+    <testcase name="insertTextBlock" classname="app.wanki.ui.PageObjectsUiTest" time="5.383" />
+    <testcase name="editTextBlockFromLasso" classname="app.wanki.ui.PageObjectsUiTest" time="5.654" />
+    <testcase name="consecutiveInsertsDoNotStack" classname="app.wanki.ui.PageObjectsUiTest" time="6.704" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.PageThumbnailTest" tests="5" failures="0" errors="0" skipped="0" time="10.349" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="strokeShowsAsDarkPixels" classname="app.wanki.ui.PageThumbnailTest" time="1.842" />
+    <testcase name="landscapePageKeepsItsAspect" classname="app.wanki.ui.PageThumbnailTest" time="2.194" />
+    <testcase name="emptyPageHasOnlyPaperColours" classname="app.wanki.ui.PageThumbnailTest" time="2.204" />
+    <testcase name="strokeKeepsItsPositionOnThePage" classname="app.wanki.ui.PageThumbnailTest" time="2.084" />
+    <testcase name="unknownTemplateKeepsPlainPaper" classname="app.wanki.ui.PageThumbnailTest" time="2.025" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.PaperTest" tests="8" failures="0" errors="0" skipped="0" time="31.667" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="settingsOfferEndless" classname="app.wanki.ui.PaperTest" time="7.421" />
+    <testcase name="endlessPageGrowsWhileWriting" classname="app.wanki.ui.PaperTest" time="5.037" />
+    <testcase name="arabicBaselineOnRightMargin" classname="app.wanki.ui.PaperTest" time="2.171" />
+    <testcase name="cornellCueAndSummary" classname="app.wanki.ui.PaperTest" time="2.397" />
+    <testcase name="verticalGenkouColumnsFromRight" classname="app.wanki.ui.PaperTest" time="1.998" />
+    <testcase name="templatesFillTheWholeGrownHeight" classname="app.wanki.ui.PaperTest" time="2.354" />
+    <testcase name="mizigeHasDiagonals" classname="app.wanki.ui.PaperTest" time="2.016" />
+    <testcase name="newPapersOnScreen" classname="app.wanki.ui.PaperTest" time="8.273" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.PdfUiTest" tests="3" failures="1" errors="0" skipped="0" time="20.931" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="exportDialogMakesTheFile" classname="app.wanki.ui.PdfUiTest" time="12.747" />
+    <testcase name="importPdfFromMenuAndWriteOverIt" classname="app.wanki.ui.PdfUiTest" time="4.175">
+      <failure>java.lang.AssertionError: expected:&lt;[application/pdf, image/*]&gt; but was:&lt;[application/pdf, image/*, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/vnd.ms-powerpoint, application/vnd.openxmlformats-officedocument.presentationml.presentation, application/vnd.oasis.opendocument.text, application/vnd.oasis.opendocument.presentation]&gt;
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at app.wanki.ui.PdfUiTest$importPdfFromMenuAndWriteOverIt$1.onLaunch(PdfUiTest.kt:111)
+at androidx.activity.result.ActivityResultRegistry$register$3.launch(ActivityResultRegistry.kt:191)
+at androidx.activity.compose.ActivityResultLauncherHolder.launch(ActivityResultRegistry.kt:150)
+at androidx.activity.compose.ManagedActivityResultLauncher.launch(ActivityResultRegistry.kt:139)
+at androidx.activity.result.ActivityResultLauncher.launch(ActivityResultLauncher.kt:40)
+at app.wanki.ui.notebooks.NotebooksScreenKt.rememberDocumentsPicker$lambda$1$1$0(NotebooksScreen.kt:310)
+at app.wanki.ui.notebooks.NotebooksScreenKt.$r8$lambda$KsdgCa3SYyCVqmqY-NirmM0She0(Unknown Source:0)
+at app.wanki.ui.notebooks.NotebooksScreenKt$$ExternalSyntheticLambda103.invoke(D8$$SyntheticClass:0)
+at app.wanki.ui.notebooks.NotebooksScreenKt.NotebookScreen$lambda$103$19$0$0(NotebooksScreen.kt:639)
+at app.wanki.ui.notebooks.NotebooksScreenKt.$r8$lambda$KcLg0zg9EDsHkl2fc64VZ_tmgrA(Unknown Source:0)
+at app.wanki.ui.notebooks.NotebooksScreenKt$$ExternalSyntheticLambda70.invoke(D8$$SyntheticClass:0)
+at app.wanki.ui.common.HeaderKt.OverflowMenu$lambda$3$2$0$3$0(Header.kt:100)
+at app.wanki.ui.common.HeaderKt.$r8$lambda$43TQswVIKtGWIuzgfkkjY9L_My0(Unknown Source:0)
+at app.wanki.ui.common.HeaderKt$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+at androidx.compose.foundation.ClickableNode.onPointerEvent-H0pRuoY(Clickable.kt:935)
+at androidx.compose.ui.input.pointer.Node.dispatchMainEventPass(HitPathTracker.kt:446)
+at androidx.compose.ui.input.pointer.Node.dispatchMainEventPass(HitPathTracker.kt:432)
+at androidx.compose.ui.input.pointer.Node.dispatchMainEventPass(HitPathTracker.kt:432)
+at androidx.compose.ui.input.pointer.NodeParent.dispatchMainEventPass(HitPathTracker.kt:285)
+at androidx.compose.ui.input.pointer.HitPathTracker.dispatchChanges(HitPathTracker.kt:181)
+at androidx.compose.ui.input.pointer.PointerInputEventProcessor.process-BIzXfog(PointerInputEventProcessor.kt:118)
+at androidx.compose.ui.platform.AndroidComposeView.sendMotionEvent-8iAsVTc(AndroidComposeView.android.kt:2685)
+at androidx.compose.ui.platform.AndroidComposeView.handleMotionEvent-8iAsVTc(AndroidComposeView.android.kt:2629)
+at androidx.compose.ui.platform.AndroidComposeView.dispatchTouchEvent(AndroidComposeView.android.kt:2467)
+at androidx.compose.ui.test.AndroidInputDispatcher_androidKt.createInputDispatcher$lambda$1(AndroidInputDispatcher.android.kt:72)
+at androidx.compose.ui.test.AndroidInputDispatcher_androidKt$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+at androidx.compose.ui.test.AndroidInputDispatcher.sendAndRecycleEvent(AndroidInputDispatcher.android.kt:670)
+at androidx.compose.ui.test.AndroidInputDispatcher.flush$lambda$0(AndroidInputDispatcher.android.kt:639)
+at androidx.compose.ui.test.AndroidInputDispatcher$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+at androidx.compose.ui.test.AndroidSynchronization_androidKt.runOnUiThread$lambda$0(AndroidSynchronization.android.kt:39)
+at androidx.compose.ui.test.AndroidSynchronization_androidKt$$ExternalSyntheticLambda0.call(D8$$SyntheticClass:0)
+at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2420)
+at android.os.Handler.handleCallback(Handler.java:958)
+at android.os.Handler.dispatchMessage(Handler.java:99)
+at android.os.Looper.loopOnce(Looper.java:205)
+at android.os.Looper.loop(Looper.java:294)
+at android.app.ActivityThread.main(ActivityThread.java:8177)
+at java.lang.reflect.Method.invoke(Native Method)
+at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+Suppressed: java.util.concurrent.ExecutionException: An Exception occurred on the UI thread during runOnUiThread()
+at androidx.compose.ui.test.AndroidSynchronization_androidKt.runOnUiThread(AndroidSynchronization.android.kt:50)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.runOnUiThread(ComposeUiTest.android.kt:757)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidTestOwner.runOnUiThread(ComposeUiTest.android.kt:871)
+at androidx.compose.ui.test.AndroidInputDispatcher.flush(AndroidInputDispatcher.android.kt:624)
+at androidx.compose.ui.test.MultiModalInjectionScopeImpl.dispose$ui_test(MultiModalInjectionScope.kt:132)
+at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:407)
+at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+at app.wanki.ui.PdfUiTest.menu(PdfUiTest.kt:73)
+at app.wanki.ui.PdfUiTest.importPdfFromMenuAndWriteOverIt(PdfUiTest.kt:118)
+at java.lang.reflect.Method.invoke(Native Method)
+at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+at androidx.test.internal.runner.junit4.statement.RunBefores.evaluate(RunBefores.java:80)
+at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:322)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:334)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:8)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:4)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:605)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:8)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:2)
+at androidx.compose.ui.test.EspressoLink.withStrategy(EspressoLink.android.kt:69)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invokeSuspend(ComposeUiTest.android.kt:602)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:8)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:4)
+at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+at kotlinx.coroutines.test.TestDispatcher.processEvent$kotlinx_coroutines_test(TestDispatcher.kt:24)
+at kotlinx.coroutines.test.TestCoroutineScheduler.tryRunNextTaskUnless$kotlinx_coroutines_test(TestCoroutineScheduler.kt:99)
+at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$workRunner$1.invokeSuspend(TestBuilders.kt:326)
+at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+at kotlinx.coroutines.test.TestBuildersJvmKt.createTestResult(TestBuildersJvm.kt:10)
+at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:309)
+at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:167)
+at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:585)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:334)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runners.Suite.runChild(Suite.java:128)
+at org.junit.runners.Suite.runChild(Suite.java:27)
+at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+</failure>
+    </testcase>
+    <testcase name="missingBackgroundSaysSo" classname="app.wanki.ui.PdfUiTest" time="4.009" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.PenToolsTest" tests="12" failures="0" errors="0" skipped="0" time="81.153" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="aFavouriteIsTakenWithATap" classname="app.wanki.ui.PenToolsTest" time="5.61" />
+    <testcase name="aPenIsChosenSetAndKeptAsAFavourite" classname="app.wanki.ui.PenToolsTest" time="7.258" />
+    <testcase name="theButtonUndoesOnce" classname="app.wanki.ui.PenToolsTest" time="4.465" />
+    <testcase name="quickColoursOfOnePen" classname="app.wanki.ui.PenToolsTest" time="5.06" />
+    <testcase name="aFingerOnlyMovesThePageUnlessToldTo" classname="app.wanki.ui.PenToolsTest" time="4.017" />
+    <testcase name="thePageIsClearedAndPutBack" classname="app.wanki.ui.PenToolsTest" time="6.845" />
+    <testcase name="theEraserGivesWayToThePen" classname="app.wanki.ui.PenToolsTest" time="16.205" />
+    <testcase name="theButtonSentAsAKeyDoesNotStickWhenTheWindowLosesTheFocus" classname="app.wanki.ui.PenToolsTest" time="6.634" />
+    <testcase name="theButtonHeldErasesAndThePenIsBackAfterIt" classname="app.wanki.ui.PenToolsTest" time="10.433" />
+    <testcase name="theHandBesideThePenDoesNotMoveThePage" classname="app.wanki.ui.PenToolsTest" time="2.406" />
+    <testcase name="thePipetteTakesATouchAndIsPutAway" classname="app.wanki.ui.PenToolsTest" time="3.873" />
+    <testcase name="theButtonCircles" classname="app.wanki.ui.PenToolsTest" time="8.347" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.RecognizedLinesTest" tests="7" failures="0" errors="0" skipped="0" time="58.472" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="resetCorrection" classname="app.wanki.ui.RecognizedLinesTest" time="7.969" />
+    <testcase name="searchHitHighlightsLine" classname="app.wanki.ui.RecognizedLinesTest" time="8.377" />
+    <testcase name="correctionSurvivesRecognition" classname="app.wanki.ui.RecognizedLinesTest" time="10.145" />
+    <testcase name="oneFailedLineKeepsOthers" classname="app.wanki.ui.RecognizedLinesTest" time="6.736" />
+    <testcase name="legacyPageHitGetsHighlight" classname="app.wanki.ui.RecognizedLinesTest" time="4.935" />
+    <testcase name="onlyChangedLineIsSentAgain" classname="app.wanki.ui.RecognizedLinesTest" time="12.412" />
+    <testcase name="failedFirstRecognitionKeepsLegacyText" classname="app.wanki.ui.RecognizedLinesTest" time="7.898" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.SearchOpenTest" tests="3" failures="0" errors="0" skipped="0" time="7.932" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="boardAndNotebookHitRoutes" classname="app.wanki.ui.SearchOpenTest" time="1.748" />
+    <testcase name="diaryHitRoute" classname="app.wanki.ui.SearchOpenTest" time="2.02" />
+    <testcase name="hitOpensItsPage" classname="app.wanki.ui.SearchOpenTest" time="4.164" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.SidePanelTest" tests="12" failures="0" errors="0" skipped="0" time="55.986" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="aPageIsAddedToTheOutlineFromThePanel" classname="app.wanki.ui.SidePanelTest" time="5.638" />
+    <testcase name="theOpenPageChangesItsPaper" classname="app.wanki.ui.SidePanelTest" time="4.616" />
+    <testcase name="aSelectionGoesToTheOutline" classname="app.wanki.ui.SidePanelTest" time="4.727" />
+    <testcase name="bookmarkIsSetShownRemovedAndBack" classname="app.wanki.ui.SidePanelTest" time="7.005" />
+    <testcase name="aThumbnailShowsItsPageAndTheCurrentOneIsMarked" classname="app.wanki.ui.SidePanelTest" time="3.37" />
+    <testcase name="worksOnePageAtATimeToo" classname="app.wanki.ui.SidePanelTest" time="5.134" />
+    <testcase name="outlineItemsFoldOpenTheirPlaceAndChange" classname="app.wanki.ui.SidePanelTest" time="5.47" />
+    <testcase name="theOpenPageTurns" classname="app.wanki.ui.SidePanelTest" time="4.969" />
+    <testcase name="outlineItemsAreDragged" classname="app.wanki.ui.SidePanelTest" time="3.616" />
+    <testcase name="swipesFromTheEdgeAndBack" classname="app.wanki.ui.SidePanelTest" time="3.659" />
+    <testcase name="aPinnedPanelStays" classname="app.wanki.ui.SidePanelTest" time="4.51" />
+    <testcase name="aBookmarkOpensAnotherEntry" classname="app.wanki.ui.SidePanelTest" time="3.272" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.SourceLinksTest" tests="3" failures="1" errors="0" skipped="0" time="19.701" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="cardsFromHereListsPageCards" classname="app.wanki.ui.SourceLinksTest" time="12.985">
+      <failure>androidx.compose.ui.test.ComposeTimeoutException: Condition (at least one node matches (Text + InputText + EditableText contains 'second1396641449716' (ignoreCase: false))) still not satisfied after 10000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:809)
+at androidx.compose.ui.test.ComposeUiTestKt.waitUntilAtLeastOneExists(ComposeUiTest.kt:234)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntilAtLeastOneExists(AndroidComposeTestRule.android.kt:394)
+at app.wanki.ui.SourceLinksTest.cardsFromHereListsPageCards(SourceLinksTest.kt:97)
+</failure>
+    </testcase>
+    <testcase name="reviewOpensSourceWithArea" classname="app.wanki.ui.SourceLinksTest" time="3.165" />
+    <testcase name="trashedSourceIsRestoredAndOpened" classname="app.wanki.ui.SourceLinksTest" time="3.551" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.StraightLineTest" tests="6" failures="1" errors="0" skipped="0" time="36.266" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="tapPageNumberJumps" classname="app.wanki.ui.StraightLineTest" time="5.547" />
+    <testcase name="liftingEarlyKeepsStroke" classname="app.wanki.ui.StraightLineTest" time="6.585" />
+    <testcase name="penSwipeAtEdgeDoesNotTurn" classname="app.wanki.ui.StraightLineTest" time="4.578" />
+    <testcase name="jitteringPenStillStraightens" classname="app.wanki.ui.StraightLineTest" time="5.626">
+      <failure>java.lang.AssertionError: a straight line: 0.8333435
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at app.wanki.ui.StraightLineTest.jitteringPenStillStraightens(StraightLineTest.kt:143)
+</failure>
+    </testcase>
+    <testcase name="holdingStraightens" classname="app.wanki.ui.StraightLineTest" time="7.01" />
+    <testcase name="swipeTurnsPage" classname="app.wanki.ui.StraightLineTest" time="6.92" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.StyleMatrixTest" tests="1" failures="0" errors="0" skipped="0" time="42.392" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="coreScreensInEveryStyleAndMode" classname="app.wanki.ui.StyleMatrixTest" time="42.392" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.TextBlocksTest" tests="8" failures="0" errors="0" skipped="0" time="31.367" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="aCheckboxOnThePageTicks" classname="app.wanki.ui.TextBlocksTest" time="2.041" />
+    <testcase name="keyboardShortcuts" classname="app.wanki.ui.TextBlocksTest" time="3.579" />
+    <testcase name="aFieldOfTheScreenKeepsItsKeys" classname="app.wanki.ui.TextBlocksTest" time="2.379" />
+    <testcase name="theToolComesBackUnlessPinned" classname="app.wanki.ui.TextBlocksTest" time="5.615" />
+    <testcase name="boldButtonAndKeys" classname="app.wanki.ui.TextBlocksTest" time="3.386" />
+    <testcase name="aTickOnTheBlockBeingTypedStays" classname="app.wanki.ui.TextBlocksTest" time="4.648" />
+    <testcase name="markdownWhileTyping" classname="app.wanki.ui.TextBlocksTest" time="5.936" />
+    <testcase name="aTypedPageGoesOnToTheNext" classname="app.wanki.ui.TextBlocksTest" time="3.783" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.TrashTest" tests="11" failures="0" errors="0" skipped="0" time="37.971" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="diaryUndoOnTakenDayShowsMessage" classname="app.wanki.ui.TrashTest" time="3.821" />
+    <testcase name="deletedPageShowsNotebookAndNumber" classname="app.wanki.ui.TrashTest" time="3.155" />
+    <testcase name="emptyTrash" classname="app.wanki.ui.TrashTest" time="3.288" />
+    <testcase name="deletedNotebookAppearsAndRestores" classname="app.wanki.ui.TrashTest" time="2.879" />
+    <testcase name="diaryMenuDeletesDayWithUndo" classname="app.wanki.ui.TrashTest" time="3.717" />
+    <testcase name="daysLeftShown" classname="app.wanki.ui.TrashTest" time="2.656" />
+    <testcase name="diaryDayDeleteAndRestore" classname="app.wanki.ui.TrashTest" time="3.025" />
+    <testcase name="purgeForeverAsksAndRemoves" classname="app.wanki.ui.TrashTest" time="4.314" />
+    <testcase name="deletedEntryIsRestoredFromTheTrash" classname="app.wanki.ui.TrashTest" time="2.65" />
+    <testcase name="diaryUndoOverReopenedDayShowsRestoredPage" classname="app.wanki.ui.TrashTest" time="5.706" />
+    <testcase name="restoreOfTakenDayShowsMessage" classname="app.wanki.ui.TrashTest" time="2.76" />
+  </testsuite>
+  <testsuite name="app.wanki.ui.UndoSnackbarTest" tests="1" failures="0" errors="0" skipped="0" time="2.281" timestamp="2026-12-04T19:26:05" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="deleteShowsSnackbarAndUndoRestores" classname="app.wanki.ui.UndoSnackbarTest" time="2.281" />
+  </testsuite>
+</testsuites>
