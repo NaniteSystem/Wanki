@@ -35,7 +35,7 @@ abstract class WankiDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "wanki.db"
-        const val VERSION = 17
+        const val VERSION = 18
 
         fun create(context: Context): WankiDatabase =
             Room.databaseBuilder(context, WankiDatabase::class.java, NAME)
@@ -296,6 +296,14 @@ abstract class WankiDatabase : RoomDatabase() {
             }
         }
 
+        /** v18: the quick notes' notebook and the subjects' lesson timetables. */
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notebooks` ADD COLUMN `quick` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `notebooks` ADD COLUMN `schedule` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         private val STRUCTURE_SQL = listOf(
             "ALTER TABLE `notebooks` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE `notebooks` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''",
@@ -316,7 +324,7 @@ abstract class WankiDatabase : RoomDatabase() {
         val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
             MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
+            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18,
         )
     }
 }

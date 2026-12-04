@@ -1,5 +1,7 @@
 package app.wanki.ui.notebooks
 
+import androidx.compose.foundation.background
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -57,6 +59,7 @@ import app.wanki.ui.common.PageRows
 import app.wanki.ui.common.UndoRedo
 import app.wanki.ui.common.drawPage
 import app.wanki.ui.theme.AppTheme
+import app.wanki.ui.theme.underInversion
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -160,7 +163,9 @@ internal class ZoomBoxState(val page: PageEditorState, private val settings: Set
 internal fun ZoomBox(zoom: ZoomBoxState, history: UndoRedo, height: Dp, onUsed: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val state = zoom.page
     val scope = rememberCoroutineScope()
-    val paint = AppTheme.tokens.page
+    val inverted = app.wanki.ui.theme.paperInverted()
+    val paint = AppTheme.tokens.page.let { if (inverted) it.underInversion() else it }
+    val desk = AppTheme.tokens.page.desk
     val zoneColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
     val settings = LocalContext.current.graph.settings
     var waiting by remember(zoom) { mutableStateOf<Job?>(null) }
@@ -190,6 +195,8 @@ internal fun ZoomBox(zoom: ZoomBoxState, history: UndoRedo, height: Dp, onUsed: 
             }
         }
         InkSurface(
+            inverted = inverted,
+            inkColor = app.wanki.ui.theme.PaperInversion::invert,
             layer = state.layer,
             tool = state.tool,
             viewport = zoom.viewport,
@@ -219,7 +226,7 @@ internal fun ZoomBox(zoom: ZoomBoxState, history: UndoRedo, height: Dp, onUsed: 
                 }
                 seen = last
             },
-            modifier = Modifier.fillMaxWidth().height(height).testTag("zoom-canvas"),
+            modifier = Modifier.fillMaxWidth().height(height).then(if (inverted) Modifier.background(desk) else Modifier).testTag("zoom-canvas"),
             background = {
                 drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, zoom.viewport.visibleWorld(), paint, state.page.marginRight, state.page.marginBottom)
                 state.background?.let { b ->

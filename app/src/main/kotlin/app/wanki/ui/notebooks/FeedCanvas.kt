@@ -62,6 +62,9 @@ import app.wanki.input.drawShapePreview
 import app.wanki.ui.common.drawSheet
 import app.wanki.ui.theme.AppTheme
 import app.wanki.ui.theme.PagePaint
+import app.wanki.ui.theme.PaperInversion
+import app.wanki.ui.theme.invertedPaper
+import app.wanki.ui.theme.underInversion
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -77,7 +80,10 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
     val media = graph.media
     val prefs = graph.settings.pageInput
     val painter = remember(media) { PageObjectPainter(media, scope) }
-    val paint = AppTheme.tokens.page
+    // «Инвертированная» paper: the sheets and the ink go through the inversion, the desk behind them stays the style's
+    val inverted = app.wanki.ui.theme.paperInverted()
+    val desk = AppTheme.tokens.page.desk
+    val paint = AppTheme.tokens.page.let { if (inverted) it.underInversion() else it }
     val cursorColor = MaterialTheme.colorScheme.onSurfaceVariant
     val scaleIcon = painterResource(R.drawable.ic_open_in_full)
     val rotateIcon = painterResource(R.drawable.ic_rotate_right)
@@ -98,7 +104,8 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
     }
     DisposableEffect(feed) { onDispose { feed.dispose() } }
 
-    Box(modifier.clipToBounds().onSizeChanged { feed.viewport.onScreenSize(it.width.toFloat(), it.height.toFloat()) }) {
+    Box(modifier.clipToBounds().background(desk).onSizeChanged { feed.viewport.onScreenSize(it.width.toFloat(), it.height.toFloat()) }) {
+        Box(Modifier.fillMaxSize().invertedPaper(inverted)) {
         Canvas(Modifier.fillMaxSize()) {
             OpenTrace.mark("feed: first draw")
             drawRect(paint.desk)
@@ -147,9 +154,11 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
                     it.onEraserCursor = { c -> cursor = c }
                     it.onShapePreview = { p -> feed.held = p }
                     it.lasso = feed.tools.lasso
+                    it.inkColor = if (inverted) PaperInversion::invert else null
                 }
             },
         )
+        }
         for (p in feed.loaded.values.toList()) key(p) {
             PageBookmark(p.state, bookmarks[p.state.page.id])
             HighlightBoxes(p.state)

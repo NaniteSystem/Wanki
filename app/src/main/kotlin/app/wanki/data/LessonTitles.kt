@@ -15,6 +15,10 @@ object LessonTitles {
     /** The section all pages of an older notebook went to. */
     const val MIGRATED_SECTION = "Записи"
 
+    /** The notebook quick notes go to, and its one section. */
+    const val QUICK_NOTEBOOK = "Быстрые заметки"
+    const val QUICK_SECTION = "Заметки"
+
     private const val PLAIN = "Запись"
     private const val MAX_TITLE = 80
     private val ru = Locale.forLanguageTag("ru")
@@ -40,6 +44,9 @@ object LessonTitles {
 
     /** «Лекция 3 · 5 декабря». */
     fun lesson(section: String, number: Int, date: LocalDate): String = "${noun(section)} $number · ${date.format(day)}"
+
+    /** «Заметка · 5 декабря, 14:05»: a quick note. */
+    fun quick(at: java.time.LocalDateTime): String = "Заметка · ${at.format(day)}, ${"%02d:%02d".format(at.hour, at.minute)}"
 
     /** «Запись · 5 декабря»: an entry made without a number. */
     fun plain(date: LocalDate): String = "$PLAIN · ${date.format(day)}"

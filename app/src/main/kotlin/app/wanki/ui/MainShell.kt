@@ -207,6 +207,7 @@ fun MainShell() {
     val focus = LocalFocusMode.current
     val uiScope = rememberUiScope()
     val undo = remember { Undo(graph.repository, snackbar, uiScope) }
+    CarryOutLaunches(nav, snackbar)
 
     // composed once and placed in either layout: a rotation across 600 dp keeps every screen's state
     // lists have a floating button and editors keep their tools at the bottom: lift the snackbar above them

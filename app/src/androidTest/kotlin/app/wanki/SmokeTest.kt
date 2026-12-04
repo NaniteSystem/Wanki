@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.up
@@ -334,6 +335,167 @@ class SmokeTest {
         repeat(4) { if (rule.onAllNodes(hasTestTag("notebook-$nb")).fetchSemanticsNodes().isEmpty()) back() }
         rule.waitUntilAtLeastOneExists(hasTestTag("notebook-$nb"), 10_000)
         rule.activity.graph.settings.setEraser(InkSection.NOTEBOOK, EraserSettings())
+    }
+
+    /** The view of a page screen that takes the touches (androidx.ink's surface). */
+    private fun inkView(): android.view.View? {
+        fun find(v: android.view.View): android.view.View? = when (v) {
+            is androidx.ink.authoring.InProgressStrokesView -> v
+            is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+            else -> null
+        }
+        return rule.runOnUiThread { find(rule.activity.window.decorView) }
+    }
+
+    /** A touch along [path] (the ink view's px) with [tool]; it rests at its end, so a scroll does not fling. */
+    private fun touchInk(tool: Int, path: List<Offset>) {
+        val v = inkView()!!
+        val t0 = SystemClock.uptimeMillis()
+        fun send(action: Int, p: Offset) {
+            val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = tool })
+            val coords = arrayOf(MotionEvent.PointerCoords().apply { x = p.x; y = p.y; pressure = 0.5f; size = 0.05f })
+            val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN
+            val e = MotionEvent.obtain(t0, SystemClock.uptimeMillis(), action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, source, 0)
+            rule.runOnUiThread { v.dispatchTouchEvent(e) }
+            e.recycle()
+            SystemClock.sleep(10)
+        }
+        send(MotionEvent.ACTION_DOWN, path.first())
+        path.drop(1).forEach { send(MotionEvent.ACTION_MOVE, it) }
+        if (tool == MotionEvent.TOOL_TYPE_FINGER) {
+            SystemClock.sleep(200)
+            repeat(3) { send(MotionEvent.ACTION_MOVE, path.last()) }
+        }
+        send(MotionEvent.ACTION_UP, path.last())
+        rule.waitForIdle()
+    }
+
+    /**
+     * The way a lecture goes (Ядро 10/10): shelf → a new subject → its timetable → «Начать пару» → writing with the pen → a page
+     * added by itself → a bookmark → an outline item → PDF export (with the outline as PDF bookmarks); then «Начать пару» and
+     * «Быстрая заметка» as a shortcut or a notification start them.
+     */
+    @Test
+    fun lessonFromTheShelfToPdf() {
+        val repo = rule.activity.graph.repository
+        val title = "Матанализ ${System.currentTimeMillis() % 100000}"
+        // saving a timetable asks for notifications (Android 13+): granted beforehand, so no system dialog covers the app
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(rule.activity.packageName, "android.permission.POST_NOTIFICATIONS")
+        }
+        rule.waitUntilAtLeastOneExists(hasTestTag("tab-Тетради"), 15_000)
+        tab("Тетради")
+        clickNew("+ Тетрадь", "notebooks-empty-new")
+        rule.waitUntilAtLeastOneExists(hasTestTag("settings-title"), 10_000)
+        rule.onNode(hasTestTag("settings-title")).performTextReplacement(title)
+        rule.onNode(hasText("Создать")).performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("start-lesson-empty"), 10_000)
+        val nb = runBlocking { repo.observeNotebooks(NotebookKind.NOTEBOOK).first().first { it.notebook.title == title }.notebook.id }
+        shot("30-subject")
+
+        // the timetable: one lesson on Monday at 8:30 (to 10:00, typed)
+        rule.onNode(hasTestTag("menu")).performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("menu-schedule"), 5_000)
+        rule.onNode(hasTestTag("menu-schedule")).performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("slot-add"), 5_000)
+        rule.onNode(hasTestTag("slot-add")).performClick()
+        rule.onNode(hasTestTag("slot-0-start")).performTextReplacement("8:30")
+        rule.onNode(hasTestTag("slot-0-end")).performTextReplacement("10:00")
+        shot("31-schedule")
+        rule.onNode(hasTestTag("schedule-save")).performClick()
+        rule.waitUntil(10_000) { runBlocking { repo.notebook(nb)!!.schedule } == "1 08:30 10:00" }
+        rule.waitUntilAtLeastOneExists(hasText("Пн 08:30", substring = true), 10_000)
+        // «Начать пару»: «Лекция 1 · <date>» opens at its page
+        startLesson()
+        rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
+        rule.waitUntil(15_000) { inkView() != null }
+        val entry = runBlocking { repo.pages(nb).single().entryId!! }
+        val w = inkView()!!.width.toFloat()
+        val h = inkView()!!.height.toFloat()
+        val density = rule.activity.resources.displayMetrics.density
+        fun pen(y: Float) = touchInk(MotionEvent.TOOL_TYPE_STYLUS, (0..10).map { Offset(w * 0.25f + w * 0.03f * it, y) })
+        pen(h * 0.2f)
+        pen(h * 0.25f)
+        rule.waitUntil(10_000) { runBlocking { repo.loadInk(repo.pages(nb).single().id).size } == 2 }
+        shot("32-lesson-written")
+
+        // a page comes by itself: writing at the bottom of the last sheet, or a pull past its end
+        repeat(8) {
+            if (runBlocking { repo.pages(nb).size } == 1) touchInk(MotionEvent.TOOL_TYPE_FINGER, (0..10).map { Offset(w / 2, h * (0.95f - 0.09f * it)) })
+        }
+        if (runBlocking { repo.pages(nb).size } == 1) pen(h * 0.75f - 40 * density)
+        rule.waitUntil(10_000) { runBlocking { repo.pages(nb).size } == 2 }
+        rule.waitUntilAtLeastOneExists(hasText("из 2", substring = true), 10_000)
+        shot("33-auto-page")
+
+        // a bookmark on the page on screen
+        rule.headerMenu("bookmark")
+        rule.waitUntilAtLeastOneExists(hasTestTag("bookmark-title"), 5_000)
+        rule.onNode(hasTestTag("bookmark-title")).performTextReplacement("Определение")
+        rule.onNode(hasTestTag("bookmark-save")).performClick()
+        rule.waitUntil(10_000) { runBlocking { repo.pages(nb).any { repo.notebookPages.bookmark(it.id)?.title == "Определение" } } }
+        shot("34-bookmark")
+
+        // an outline item from the side panel
+        rule.onNode(hasTestTag("side-panel-button")).performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("panel-tab-OUTLINE"), 5_000)
+        rule.onNode(hasTestTag("panel-tab-OUTLINE")).performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("outline-add"), 5_000)
+        rule.onNode(hasTestTag("outline-add")).performClick()
+        rule.waitUntilAtLeastOneExists(hasTestTag("outline-title"), 5_000)
+        rule.onNode(hasTestTag("outline-title")).performTextReplacement("Пределы")
+        rule.onNode(hasTestTag("outline-save")).performClick()
+        rule.waitUntil(10_000) { runBlocking { repo.notebookPages.outline(entry).map { it.item.title } } == listOf("Пределы") }
+        rule.waitUntilAtLeastOneExists(hasText("Пределы"), 5_000)
+        shot("35-outline")
+        if (rule.onAllNodes(hasTestTag("panel-close")).fetchSemanticsNodes().isNotEmpty()) rule.onNode(hasTestTag("panel-close")).performClick()
+        else rule.onNode(hasTestTag("side-panel-button")).performClick()
+        rule.waitForIdle()
+
+        // PDF of the whole lecture, with the outline and bookmarks
+        rule.headerMenu("menu-export-pdf")
+        rule.waitUntilAtLeastOneExists(hasTestTag("export-all"), 5_000)
+        shot("36-export")
+        val exports = File(rule.activity.cacheDir, app.wanki.export.PdfExporter.DIR)
+        fun made() = exports.listFiles().orEmpty().filter { it.name.startsWith(app.wanki.export.PdfExporter.safe(title)) && it.name.endsWith(".pdf") }
+        made().forEach { it.delete() }
+        rule.onNode(hasTestTag("export-all")).performClick()
+        rule.onNode(hasTestTag("export-send")).performClick()
+        rule.waitUntil(20_000) { made().isNotEmpty() }
+        Thread.sleep(1500)
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        val pdf = made().single()
+        android.os.ParcelFileDescriptor.open(pdf, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+            android.graphics.pdf.PdfRenderer(fd).use { r -> assertEquals(2, r.pageCount) }
+        }
+        assertTrue("the outline goes into the PDF", String(pdf.readBytes(), Charsets.ISO_8859_1).contains("/Outlines"))
+        rule.waitForIdle()
+
+        // «Начать пару» from the lesson's notification: the next lecture of the same subject
+        rule.runOnUiThread { app.wanki.launch.Launch.post(app.wanki.launch.Launch.startLesson(rule.activity, nb)) }
+        rule.waitUntil(15_000) { runBlocking { repo.pages(nb).size } == 3 }
+        rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
+        shot("37-lesson-2")
+
+        // «Быстрая заметка» from the icon's shortcut: a new entry in «Быстрые заметки», made by itself
+        rule.runOnUiThread { app.wanki.launch.Launch.post(app.wanki.launch.Launch.quickNote(rule.activity)) }
+        rule.waitUntil(15_000) {
+            runBlocking { repo.observeNotebooks(NotebookKind.NOTEBOOK).first().any { it.notebook.quick && it.notebook.title == "Быстрые заметки" } }
+        }
+        rule.waitUntilAtLeastOneExists(hasTestTag("page-canvas"), 10_000)
+        rule.waitUntil(15_000) { inkView() != null }
+        pen(h * 0.3f)
+        // the stroke lands on the quick note's own page, so the request was carried out to the end
+        rule.waitUntil(15_000) {
+            runBlocking {
+                val quick = repo.observeNotebooks(NotebookKind.NOTEBOOK).first().first { it.notebook.quick }.notebook.id
+                repo.pages(quick).any { repo.loadInk(it.id).isNotEmpty() }
+            }
+        }
+        shot("38-quick-note")
+        back()
+        rule.waitUntilAtLeastOneExists(hasTestTag("entries"), 10_000)
+        shot("39-quick-notes")
     }
 
     @Test

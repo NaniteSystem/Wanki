@@ -29,6 +29,7 @@ import app.wanki.ink.InkAffine
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.ink.authoring.InProgressStrokesView
+import app.wanki.ui.theme.invertedPaper
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 
 /**
@@ -77,6 +78,9 @@ fun InkSurface(
     /** A two- or three-finger tap; null: undo and redo on the [layer]. */
     onTap: ((Tap) -> Unit)? = null,
     overlay: DrawScope.() -> Unit = {},
+    /** The page is drawn inverted (`PaperInversion`): the canvas through its filter, the stroke being written in [inkColor]. */
+    inverted: Boolean = false,
+    inkColor: ((Int) -> Int)? = null,
 ) {
     // made at first use: canvases with tiles never draw strokes one by one
     val renderer = remember { lazy { CanvasStrokeRenderer.create(InkTextures) } }
@@ -105,6 +109,7 @@ fun InkSurface(
 
     // clip: page backgrounds are drawn far beyond the visible area
     Box(modifier.clipToBounds().onSizeChanged { viewport?.onScreenSize(it.width.toFloat(), it.height.toFloat()) }) {
+        Box(Modifier.fillMaxSize().then(if (inverted) Modifier.invertedPaper(true) else Modifier)) {
         Canvas(Modifier.fillMaxSize()) {
             val vp = viewport
             val scale = vp?.scale ?: 1f
@@ -174,9 +179,11 @@ fun InkSurface(
                     it.onReadTap = { p -> readTapped?.invoke(p) }
                     calls?.let(it::setCalls)
                     it.onPageSwipe = if (onPageSwipe != null) ({ dir -> swiped?.invoke(dir) }) else null
+                    it.inkColor = if (inverted) inkColor else null
                 }
             },
         )
+        }
     }
 }
 

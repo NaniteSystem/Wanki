@@ -1,6 +1,9 @@
 package app.wanki
 
+import android.content.Intent
 import android.view.KeyEvent
+import app.wanki.launch.Launch
+import app.wanki.launch.LaunchRequest
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.view.WindowCompat
@@ -33,6 +36,9 @@ import app.wanki.ui.theme.rememberAppTokens
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // a shortcut, the tile or a notification: the shell carries it out (not again when the activity is made anew or the task
+        // comes back from «Недавние» with the intent that began it)
+        if (LaunchRequest.freshLaunch(savedInstanceState != null, intent?.flags ?: 0)) Launch.post(intent)
         enableEdgeToEdge()
         setContent {
             val style = currentStyle()
@@ -64,6 +70,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Launch.post(intent)
     }
 
     /**

@@ -64,6 +64,47 @@ class StructureTest {
     }
 
     @Test
+    fun quickNotesGoToTheirOwnNotebookAndMoveToASubject() = runBlocking {
+        val at = java.time.LocalDateTime.of(2026, 12, 5, 14, 5)
+        val (first, page) = repo.quickNote(at)
+        assertEquals("Заметка · 5 декабря, 14:05", first.title)
+        val quick = repo.notebook(page.notebookId)!!
+        assertTrue(quick.quick)
+        assertEquals(LessonTitles.QUICK_NOTEBOOK, quick.title)
+        assertEquals(listOf(LessonTitles.QUICK_SECTION), repo.sections(quick.id).map { it.title })
+        // the same notebook next time
+        val (second, _) = repo.quickNote(at.plusMinutes(1))
+        assertEquals(first.sectionId, second.sectionId)
+        // moved to a subject with its page
+        val nb = subject()
+        repo.moveEntry(second.id, section(nb, "Лекции").id)
+        assertEquals(1, repo.pages(nb.id).size)
+        // once the notebook is in the trash, a new one is made
+        repo.delete(TrashKind.NOTEBOOK, quick.id)
+        val (third, p3) = repo.quickNote(at)
+        assertFalse(p3.notebookId == quick.id)
+        assertTrue(repo.notebook(p3.notebookId)!!.quick)
+        assertEquals(third.id, p3.entryId)
+    }
+
+    @Test
+    fun timetableIsStoredAndOnlyLiveSubjectsRemind() = runBlocking {
+        val nb = subject()
+        val other = subject("Физика")
+        val slots = listOf(LessonSlot(java.time.DayOfWeek.MONDAY, 510, 600), LessonSlot(java.time.DayOfWeek.THURSDAY, 615, 705, section(nb, "Семинары").id))
+        repo.setSchedule(nb.id, slots)
+        repo.setSchedule(other.id, slots.take(1))
+        assertEquals(slots, LessonSchedule.decode(repo.notebook(nb.id)!!.schedule))
+        assertEquals(setOf(nb.id, other.id), repo.schedules().map { it.id }.toSet())
+        repo.setArchived(other.id, true)
+        assertEquals(listOf(nb.id), repo.schedules().map { it.id })
+        repo.delete(TrashKind.NOTEBOOK, nb.id)
+        assertTrue(repo.schedules().isEmpty())
+        repo.setSchedule(other.id, emptyList())
+        assertEquals("", repo.notebook(other.id)!!.schedule)
+    }
+
+    @Test
     fun startLessonWithoutSectionsMakesLectures() = runBlocking {
         val nb = subject()
         repo.sections(nb.id).forEach { repo.delete(TrashKind.SECTION, it.id) }
