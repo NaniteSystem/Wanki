@@ -393,7 +393,39 @@ class MigrationTest {
         assertEquals(listOf(listOf("p", "m1")), rows("SELECT sourceId, objectId FROM source_refs"))
     }
 
+    @Test
+    fun migrate16To17AddsMarginsAndPageTexts() {
+        helper.createDatabase(DB17, 16).apply {
+            execSQL(
+                "INSERT INTO notebooks (id, title, kind, language, template, updatedAt, deleted, pinned, createdAt, deletedAt, pageSize, landscape, color, icon, cover, term, archived, pageMode, readOnly) " +
+                    "VALUES ('nb', 'Матан', 'NOTEBOOK', 'ru', 'GRID', 900, 0, 1, 800, NULL, 'A4', 0, 'BLUE', 'BOOK', '', '1 курс', 0, 'FEED', 0)",
+            )
+            execSQL(
+                "INSERT INTO pages (id, notebookId, pageIndex, template, updatedAt, deleted, landscape, entryId, viewScale, viewX, viewY, backgroundTurn, backgroundMedia, backgroundPage) " +
+                    "VALUES ('p', 'nb', 0, 'BLANK', 5, 0, 0, NULL, 1, 0, 0, 1, 'page-a.pdf', 2)",
+            )
+            execSQL("INSERT INTO page_ink (pageId, strokes, recognizedText, recognizedAt, updatedAt) VALUES ('p', X'010203', 'предел', 7, 8)")
+            execSQL("INSERT INTO page_objects (id, pageId, kind, x, y, w, h, rotation, z, text, color, textSize, media, updatedAt, rich) VALUES ('m1', 'p', 'MASK', 1, 2, 3, 4, 0, 1, '', 0, 32, NULL, 9, NULL)")
+            execSQL("INSERT INTO source_refs (id, noteId, kind, sourceId, objectId, linked, detached, createdAt, suspendedByDetach) VALUES ('r', 'n', 'PAGE', 'p', 'm1', 1, 0, 5, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB17, 17, true, WankiDatabase.MIGRATION_16_17)
+        fun rows(sql: String): List<List<String?>> = db.query(sql).use { c ->
+            buildList { while (c.moveToNext()) add((0 until c.columnCount).map { c.getString(it) }) }
+        }
+        assertEquals(
+            listOf(listOf("p", "page-a.pdf", "2", "1", "0.0", "0.0")),
+            rows("SELECT id, backgroundMedia, backgroundPage, backgroundTurn, marginRight, marginBottom FROM pages"),
+        )
+        assertEquals(listOf(listOf("3", "предел")), rows("SELECT length(strokes), recognizedText FROM page_ink"))
+        assertEquals(listOf(listOf("p", "m1")), rows("SELECT sourceId, objectId FROM source_refs"))
+        assertEquals(listOf(listOf("0")), rows("SELECT COUNT(*) FROM page_texts"))
+        db.execSQL("INSERT INTO page_texts (pageId, source, media, mediaPage, method, lines, text, updatedAt) VALUES ('p', 'bg', 'page-a.pdf', 2, 'PDF', '1', 'Лемма', 1)")
+        assertEquals(listOf(listOf("Лемма")), rows("SELECT text FROM page_texts WHERE pageId = 'p'"))
+    }
+
     private companion object {
+        const val DB17 = "migration-test-17"
         const val DB16 = "migration-test-16"
         const val DB15 = "migration-test-15"
         const val DB14 = "migration-test-14"

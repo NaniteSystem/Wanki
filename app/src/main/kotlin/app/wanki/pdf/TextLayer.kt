@@ -24,9 +24,13 @@ object TextLayer {
     /** The searchable text: the lines in order, one per row. */
     fun text(lines: List<TextLine>): String = lines.joinToString("\n") { it.text }
 
-    /** `1` then one row per line: `left top right bottom<TAB>text`, the text with `\`, tab and line breaks escaped. */
-    fun encode(lines: List<TextLine>): String = buildString {
+    /**
+     * `1` (and ` <aspect>`, the read page's width / height, when known) then one row per line: `left top right bottom<TAB>text`,
+     * the text with `\`, tab and line breaks escaped.
+     */
+    fun encode(lines: List<TextLine>, aspect: Float = 0f): String = buildString {
         append(VERSION)
+        if (aspect > 0f) append(' ').append(num(aspect))
         for (l in lines) {
             append('\n')
             append(num(l.left)).append(' ').append(num(l.top)).append(' ').append(num(l.right)).append(' ').append(num(l.bottom))
@@ -38,7 +42,7 @@ object TextLayer {
     fun decode(s: String?): List<TextLine> {
         if (s.isNullOrEmpty()) return emptyList()
         val rows = s.split('\n')
-        if (rows.first() != VERSION) return emptyList()
+        if (rows.first().substringBefore(' ') != VERSION) return emptyList()
         return rows.drop(1).mapNotNull { row ->
             val tab = row.indexOf('\t')
             if (tab < 0) return@mapNotNull null
@@ -46,6 +50,13 @@ object TextLayer {
             if (n.size != 4) return@mapNotNull null
             TextLine(unescape(row.substring(tab + 1)), n[0], n[1], n[2], n[3])
         }
+    }
+
+    /** The aspect [encode] stored, or null. */
+    fun aspect(s: String?): Float? {
+        val head = s?.substringBefore('\n') ?: return null
+        if (head.substringBefore(' ') != VERSION) return null
+        return head.substringAfter(' ', "").toFloatOrNull()?.takeIf { it > 0f }
     }
 
     private fun num(f: Float): String = ((f * 10000).roundToInt() / 10000f).toString()
@@ -73,8 +84,10 @@ object TextLayer {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     /**
-     * The lines of a PDF page from its text and the boxes of its lines ([pageW] × [pageH] points). The text has one row
-     * per box when the PDF says so; otherwise its words are dealt out to the boxes by their widths, in reading order.
+     * The lines of a PDF page from its text and the boxes the PDF gives for it ([pageW] × [pageH] points), whatever they
+     * are: one box per row of the text (zipped), one per character (with or without the spaces: the characters are put
+     * together into lines), or any other pieces (merged into lines, the text's words dealt out to them by their widths, in
+     * reading order).
      */
     fun fromPdf(text: String, boxes: List<Box>, pageW: Float, pageH: Float): List<TextLine> {
         if (pageW <= 0f || pageH <= 0f || boxes.isEmpty()) return emptyList()
@@ -85,20 +98,85 @@ object TextLayer {
             (b.right / pageW).coerceIn(0f, 1f), (b.bottom / pageH).coerceIn(0f, 1f),
         )
         val rows = text.split(Regex("\r\n|\n|\r")).filter { it.isNotBlank() }
-        if (rows.size == usable.size) return rows.zip(usable).map { (t, b) -> line(t, b) }
+        if (rows.size == usable.size) return rows.zip(usable).map { (t, b) -> line(t, b) }.filter { it.text.isNotEmpty() }
+        if (boxes.size == text.length) return byCharacters(text.toList(), boxes).map { (t, b) -> line(t, b) }
+        val visible = text.filterNot { it.isWhitespace() }
+        if (boxes.size == visible.length) return byCharacters(visible.toList(), boxes).map { (t, b) -> line(t, b) }
+        val merged = mergeBoxes(usable)
+        if (rows.size == merged.size) return rows.zip(merged).map { (t, b) -> line(t, b) }
         val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
-        val total = usable.sumOf { (it.right - it.left).toDouble() }
+        val total = merged.sumOf { (it.right - it.left).toDouble() }
         val out = ArrayList<TextLine>()
         var from = 0
         var acc = 0.0
-        usable.forEachIndexed { i, b ->
+        merged.forEachIndexed { i, b ->
             acc += b.right - b.left
-            val to = if (i == usable.lastIndex) words.size else (words.size * acc / total).roundToInt().coerceIn(from, words.size)
+            val to = if (i == merged.lastIndex) words.size else (words.size * acc / total).roundToInt().coerceIn(from, words.size)
             if (to > from) out += line(words.subList(from, to).joinToString(" "), b)
             from = to
         }
         return out
+    }
+
+    /** Whether [b] goes on the line [line] so far: they share most of their height and [b] starts near its end. */
+    private fun sameLine(line: Box, b: Box): Boolean {
+        val h = min(line.bottom - line.top, b.bottom - b.top)
+        if (h <= 0f) return false
+        val overlap = min(line.bottom, b.bottom) - max(line.top, b.top)
+        return overlap >= h * 0.5f && b.left >= line.left - h && b.left - line.right <= h * 2.5f
+    }
+
+    private fun join(a: Box, b: Box) = Box(min(a.left, b.left), min(a.top, b.top), max(a.right, b.right), max(a.bottom, b.bottom))
+
+    /** Pieces of text (characters, words, runs) in reading order merged into the boxes of their lines. */
+    fun mergeBoxes(boxes: List<Box>): List<Box> {
+        val out = ArrayList<Box>()
+        for (b in boxes) {
+            if (b.right <= b.left || b.bottom <= b.top) continue
+            val last = out.lastOrNull()
+            if (last != null && sameLine(last, b)) out[out.lastIndex] = join(last, b) else out += b
+        }
+        return out
+    }
+
+    /** One box per character: characters on the same line become one line; empty boxes (spaces) join the line they are in. */
+    private fun byCharacters(chars: List<Char>, boxes: List<Box>): List<Pair<String, Box>> {
+        val out = ArrayList<Pair<String, Box>>()
+        var text = StringBuilder()
+        var box: Box? = null
+        chars.zip(boxes).forEach { (c, b) ->
+            if (c == '\n' || c == '\r') {
+                box?.let { out += text.toString() to it }
+                text = StringBuilder(); box = null
+                return@forEach
+            }
+            val empty = b.right <= b.left || b.bottom <= b.top
+            val cur = box
+            when {
+                empty -> if (cur != null) text.append(c)
+                cur == null -> { text.append(c); box = b }
+                sameLine(cur, b) -> { text.append(c); box = join(cur, b) }
+                else -> { out += text.toString() to cur; text = StringBuilder().append(c); box = b }
+            }
+        }
+        box?.let { out += text.toString() to it }
+        return out.filter { it.first.isNotBlank() }
+    }
+
+    /**
+     * Lines read by OCR: each row's text and box in the picture's pixels ([w] × [h]), in the recogniser's (reading) order;
+     * blank rows and empty boxes are left out.
+     */
+    fun fromBoxes(rows: List<Pair<String, Box>>, w: Float, h: Float): List<TextLine> {
+        if (w <= 0f || h <= 0f) return emptyList()
+        return rows.filter { (t, b) -> t.isNotBlank() && b.right > b.left && b.bottom > b.top }
+            .map { (t, b) ->
+                TextLine(
+                    t.trim(), (b.left / w).coerceIn(0f, 1f), (b.top / h).coerceIn(0f, 1f),
+                    (b.right / w).coerceIn(0f, 1f), (b.bottom / h).coerceIn(0f, 1f),
+                )
+            }
     }
 
     /**

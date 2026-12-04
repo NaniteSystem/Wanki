@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import app.wanki.R
 import app.wanki.data.BookmarkEntity
 import app.wanki.data.EntryChoice
+import app.wanki.data.NotebookEntity
 import app.wanki.data.PageEntity
 import app.wanki.data.PageOrder
 import app.wanki.data.PageSize
@@ -206,6 +207,8 @@ private fun PageSelectionBar(
 ) {
     var menu by remember { mutableStateOf(false) }
     var paper by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf<Set<String>?>(null) }
+    val repository = LocalContext.current.graph.repository
     // what a page goes to another entry as
     var target by remember { mutableStateOf<PageTarget?>(null) }
     val all = chosen.size == pages.size
@@ -222,6 +225,7 @@ private fun PageSelectionBar(
         HeaderAction(R.drawable.ic_move_item, "Перенести в запись…", "move") { target = PageTarget.MOVE },
         HeaderAction(R.drawable.ic_content_paste, "Копировать в запись…", "copy") { target = PageTarget.COPY },
         chosen.singleOrNull()?.let { id -> HeaderAction(R.drawable.ic_bookmark, "Закладка…", "bookmark") { act { onBookmark(id) } } },
+        HeaderAction(R.drawable.ic_picture_as_pdf, "Экспорт и печать…", "export") { exporting = chosen.toSet() },
         HeaderAction(R.drawable.ic_check, "Выбрать все", "all", enabled = !all) { onAll() },
         // the last page of an entry stays
         HeaderAction(R.drawable.ic_delete, "Удалить", "delete", enabled = !all) { act { actions.trash(chosen) } },
@@ -252,6 +256,17 @@ private fun PageSelectionBar(
                 }
             }
         }
+    }
+    exporting?.let { ids ->
+        val first = pages.firstOrNull { it.id in ids }
+        val notebook by produceState<NotebookEntity?>(null, first?.notebookId) { value = first?.let { repository.notebook(it.notebookId) } }
+        val nb = notebook
+        if (first == null) exporting = null
+        else if (nb != null) ExportDialog(
+            nb, first, allPages = { repository.pages(nb.id) }, entryPages = { repository.entryPages(entryId) }, selected = ids,
+            beforeExport = { actions.store(ids) },
+            onDismiss = { exporting = null; onClear() },
+        )
     }
     if (paper) PaperDialog(
         pages.filter { it.id in chosen }.map { it.template }.distinct().singleOrNull(),

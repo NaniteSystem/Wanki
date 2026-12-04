@@ -717,10 +717,17 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         return items.size + objs.size
     }
 
+    /**
+     * What a finished stroke becomes before it is added (the smart highlighter: bars on the lines of a PDF's text); null
+     * from it, or no function, keeps the stroke as drawn. Main thread.
+     */
+    var snapStroke: ((InkStroke) -> List<InkStroke>?)? = null
+
     fun add(s: InkStroke) { outsideErase {
-        insertAt(strokes.size, s)
-        push(Edit.Added(listOf(s)))
-        onWritten?.invoke(s)
+        val list = snapStroke?.invoke(s)?.takeIf { it.isNotEmpty() } ?: listOf(s)
+        for (x in list) insertAt(strokes.size, x)
+        push(Edit.Added(list))
+        onWritten?.invoke(list.first())
     } }
 
     /**

@@ -121,7 +121,8 @@ sealed interface Route {
     data object Stats : Route
     data object WritingLab : Route
     /** The app-wide search; [query] is kept here so it is back after a result was opened. */
-    data class Search(val query: String = "") : Route
+    /** [pageId]: the page the search was opened from, for searching only it, its entry or its notebook ([scope], a `SearchScope` name). */
+    data class Search(val query: String = "", val pageId: String? = null, val scope: String? = null) : Route
 }
 
 private data class Tab(val route: Route, @DrawableRes val icon: Int, val label: String)
@@ -338,7 +339,7 @@ internal fun Content(nav: Navigator) {
             onGrid = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.PageGrid(r.id, page)) },
             onOpenCard = { nav.open(Route.CardEditor(it)) },
             onOpenPage = { nav.replaceTop(Route.Notebook(r.id, it)) },
-            onSearch = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.Search()) },
+            onSearch = { page -> nav.replaceTop(Route.Notebook(r.id, page)); nav.open(Route.Search(pageId = page)) },
         ) }
         is Route.PageGrid -> PageGridScreen(
             r.notebookId, r.pageId, onBack = { nav.back() },
@@ -362,7 +363,8 @@ internal fun Content(nav: Navigator) {
         is Route.Search -> SearchScreen(
             r.query,
             onBack = { nav.back() },
-            onQuery = { q -> if (nav.current is Route.Search) nav.replaceTop(Route.Search(q)) },
+            onQuery = { q, scope -> if (nav.current is Route.Search) nav.replaceTop(r.copy(query = q, scope = scope)) },
+            pageId = r.pageId, initialScope = r.scope,
             onOpen = { hit, q -> nav.openSearchTarget(hit.target, q) },
         )
     }

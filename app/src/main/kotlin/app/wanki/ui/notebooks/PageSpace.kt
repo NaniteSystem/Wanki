@@ -170,7 +170,7 @@ private suspend fun storedBox(graph: AppGraph, page: PageEntity): Box? = withCon
 }
 
 private fun sheetOf(page: PageEntity, notebook: NotebookEntity): InkRect =
-    PageGeometry.bounds(page.landscape, runCatching { PageSize.valueOf(notebook.pageSize) }.getOrDefault(PageSize.A4))
+    PageGeometry.bounds(page, runCatching { PageSize.valueOf(notebook.pageSize) }.getOrDefault(PageSize.A4))
 
 private fun rowsOf(page: PageEntity, sheet: InkRect): PageRows =
     PageRows.of(runCatching { PageTemplate.valueOf(page.template) }.getOrDefault(PageTemplate.BLANK), sheet.width)

@@ -99,6 +99,9 @@ import app.wanki.input.toModelOrNull
 import app.wanki.data.NotebookKind
 import app.wanki.data.PageObjectEntity
 import app.wanki.data.PageObjectKind
+import app.wanki.pdf.SmartHighlight
+import app.wanki.pdf.TextLayer
+import app.wanki.pdf.WorldLine
 import app.wanki.input.FeedPageViewport
 import app.wanki.input.FeedViewport
 import app.wanki.input.Viewport
@@ -428,7 +431,7 @@ class PageEditorState(
     val layer = InkLayer()
 
     fun cardSource() = CardSource(SourceKind.PAGE, page.id, notebook.id, notebook.language)
-    val viewport: Viewport = (if (infinite) null else PageGeometry.bounds(page.landscape, pageSizeOf(notebook))).let { sheet ->
+    val viewport: Viewport = (if (infinite) null else PageGeometry.bounds(page, pageSizeOf(notebook))).let { sheet ->
         if (feed != null) FeedPageViewport(feed, page.id, sheet) else Viewport(minScale = if (infinite) 0.1f else 0.3f, bounds = sheet)
     }
 
@@ -497,6 +500,36 @@ class PageEditorState(
     /** World boxes of the lines that matched the search query, shown for [HIGHLIGHT_MS]. */
     var highlight by mutableStateOf<List<InkRect>>(emptyList())
         private set
+
+    /** The lines of the background's text (PDF text layer or OCR) where they are on the page; empty until read or without any. */
+    var textLines by mutableStateOf<List<WorldLine>>(emptyList())
+        private set
+    private var textRead = false
+
+    /**
+     * Reads the background's text lines once (the reader may have to read them now) and lets the smart highlighter snap to
+     * them. Main thread.
+     */
+    suspend fun readBackgroundText(): List<WorldLine> {
+        if (textRead || infinite || page.backgroundMedia == null) return textLines
+        val row = page
+        val got = try {
+            withContext(Dispatchers.IO) { graph.pageTexts.backgroundLines(row) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Wanki", "page ${row.id}: background text not read", e)
+            null
+        }
+        textRead = true
+        textLines = got?.let { (lines, aspect) -> TextLayer.placed(lines, aspect, row.backgroundTurn, PageBackgrounds.box(row.landscape, pageSize)) }.orEmpty()
+        val boxes = textLines.map { it.box }
+        layer.snapStroke = if (boxes.isEmpty()) null else { s -> if (graph.settings.smartHighlight) SmartHighlight.snap(s, boxes) else null }
+        return textLines
+    }
+
+    /** The background's text inside [area] (copying text from a PDF). */
+    fun backgroundTextIn(area: InkRect): String = if (textLines.isEmpty()) "" else TextLayer.textIn(textLines, area)
     /** The source area shown now ([sourceArea] while it is outlined). */
     var area by mutableStateOf<InkRect?>(null)
         private set
@@ -553,7 +586,7 @@ class PageEditorState(
         private set
 
     /** The sheet in world units, following the paper size and (for endless pages) the content. */
-    val bounds: InkRect get() = PageGeometry.bounds(page.landscape, pageSize, contentBottom)
+    val bounds: InkRect get() = PageGeometry.bounds(page, pageSize, contentBottom)
 
     /** Before the ink is read: the content is expected to end here (an endless page read again). */
     internal fun expectBottom(y: Float) {
@@ -605,6 +638,7 @@ class PageEditorState(
         if (row.landscape != old.landscape) next = next.copy(landscape = row.landscape)
         if (row.notebookId != old.notebookId || row.entryId != old.entryId) next = next.copy(notebookId = row.notebookId, entryId = row.entryId)
         if (row.pageIndex != old.pageIndex) next = next.copy(pageIndex = row.pageIndex)
+        if (row.marginRight != old.marginRight || row.marginBottom != old.marginBottom) next = next.copy(marginRight = row.marginRight, marginBottom = row.marginBottom)
         if (next == page) return
         page = next
         if (!infinite && viewport.bounds != bounds) viewport.bounds = bounds
@@ -704,6 +738,7 @@ class PageEditorState(
         loaded = true
         onLoaded()
         OpenTrace.mark("loaded")
+        if (page.backgroundMedia != null) graph.appScope.launch(Dispatchers.Main) { readBackgroundText() }
     }
 
     /** The page's ink and objects as stored at one moment (a write, e.g. a move, changes both at once). */
@@ -818,6 +853,8 @@ class PageEditorState(
             val list = objectEntities()
             PageWrites.around(page.id) { withContext(Dispatchers.IO) { graph.repository.savePageObjects(page, list) } }
             savedObjectsRev = rev
+            // a new picture is read for the search
+            if (list.any { it.kind == PageObjectKind.IMAGE.name }) graph.pageTexts.kick()
         }
     }
 
@@ -1151,7 +1188,8 @@ class PageEditorState(
                 Log.e("Wanki", "page ${page.id}: lines not read for the highlight", e)
             }
         }
-        highlight = lines.filter { LineMatch.matches(it.shown, q) }.map { InkRect(it.left, it.top, it.right, it.bottom) }
+        val fromText = readBackgroundText().filter { LineMatch.matches(it.text, q) }.map { it.box }
+        highlight = lines.filter { LineMatch.matches(it.shown, q) }.map { InkRect(it.left, it.top, it.right, it.bottom) } + fromText
         onHighlightShown()
         val first = highlight.firstOrNull() ?: return
         var waited = 0
@@ -1398,7 +1436,7 @@ fun PageEditor(
             background = {
                 if (state.infinite) drawBoard(state.viewport.visibleWorld(), state.viewport.scale, paint)
                 else {
-                    drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, state.viewport.visibleWorld(), paint)
+                    drawPage(state.template, state.page.landscape, state.pageSize, state.contentBottom, state.viewport.visibleWorld(), paint, state.page.marginRight, state.page.marginBottom)
                     state.background?.let { b ->
                         drawIntoCanvas { PageBackgrounds.draw(it.nativeCanvas, b, PageBackgrounds.box(state.page.landscape, state.pageSize)) }
                     }
@@ -1607,12 +1645,22 @@ internal fun PageChrome(
                     cardSource = state.cardSource(),
                     onOutline = onOutlineSelection,
                     onSnapshot = { snapshot = state.layer.selectionBounds()?.let { snapshotArea(it, if (state.infinite) null else state.bounds) } },
+                    onCopyPdfText = state.layer.selectionBounds()?.let { b -> state.backgroundTextIn(b) }?.takeIf { it.isNotBlank() }?.let { text ->
+                        { copyToClipboard(context, text); scope.launch { undo.say("Текст скопирован") } }
+                    },
                 )
             }
             val circled = state.layer.circled
             if (circled != null && !state.layer.hasSelection && state.tool.isLasso && state.writable) AreaBar(
                 onSnapshot = { snapshot = snapshotArea(circled, if (state.infinite) null else state.bounds, pad = 0f) },
                 onClose = { state.layer.circled = null }, Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                onCopyText = state.backgroundTextIn(circled).takeIf { it.isNotBlank() }?.let { text ->
+                    {
+                        copyToClipboard(context, text)
+                        state.layer.circled = null
+                        scope.launch { undo.say("Текст скопирован") }
+                    }
+                },
             )
             if (state.readOnly) {
                 Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {

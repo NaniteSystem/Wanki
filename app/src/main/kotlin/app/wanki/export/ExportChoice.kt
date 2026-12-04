@@ -39,6 +39,13 @@ data class ExportLayers(
     /** White paper behind the ink; only marks are drawn on a transparent sheet where the format allows it. */
     val drawPaper: Boolean get() = !onlyMarks
 
+    /** Whether an object of [kind] is drawn (tape never is: it is a study aid). */
+    fun takes(kind: app.wanki.data.PageObjectKind): Boolean = when (kind) {
+        app.wanki.data.PageObjectKind.TEXT -> drawTexts
+        app.wanki.data.PageObjectKind.IMAGE -> drawPictures
+        else -> false
+    }
+
     companion object {
         val ALL = ExportLayers()
     }

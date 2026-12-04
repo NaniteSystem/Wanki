@@ -38,8 +38,10 @@ object SmartHighlight {
         val first = touched.first()
         val last = touched.last()
         if (first == last) {
-            val xs = points.indices.filter { hits[it] == first }.map { points[it].x }
             val l = order[first]
+            // points level with the line count even past its ends: a stroke begun in the margin covers the line from its start
+            val slack = l.height * SLACK
+            val xs = points.filter { it.y >= l.top - slack && it.y <= l.bottom + slack }.map { it.x }
             val x0 = xs.min().coerceIn(l.left, l.right)
             val x1 = xs.max().coerceIn(l.left, l.right)
             return if (x1 - x0 < 1f) null else listOf(Bar(l, x0, x1))

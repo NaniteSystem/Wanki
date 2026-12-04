@@ -312,6 +312,7 @@ class SmokeTest {
         menu("menu-export-pdf")
         rule.waitUntilAtLeastOneExists(hasText("Эта страница"), 5_000)
         rule.onNode(hasText("Эта страница")).performClick()
+        rule.onNode(hasTestTag("export-send")).performClick()
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val app = rule.activity.packageName
         var chooser: String? = null

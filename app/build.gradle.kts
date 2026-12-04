@@ -110,6 +110,8 @@ dependencies {
     implementation(libs.mlkit.digital.ink)
     implementation(libs.mlkit.language.id)
     implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.document.scanner)
     // Japanese readings (ipadic dictionary is inside the jar)
     implementation(libs.kuromoji.ipadic)
     // Anki .apkg (new format) is a zstd-compressed SQLite database; the AAR carries the Android JNI libs

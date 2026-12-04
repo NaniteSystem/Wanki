@@ -17,6 +17,10 @@ const val CARD_WITH_NOTE_COLUMNS = "c.*, n.id AS note_id, n.noteTypeId AS note_n
 private const val PAGE_PLACE = "LEFT JOIN entries e ON e.id = p.entryId LEFT JOIN sections s ON s.id = e.sectionId"
 private const val PLACE_LIVE = "(p.entryId IS NULL OR (e.deleted = 0 AND s.deleted = 0))"
 
+/** A `page_texts t` row of page `p` that is about what the page shows now: its background, or a picture still on it. */
+private const val TEXT_LIVE = "((t.source = 'bg' AND t.media = p.backgroundMedia AND t.mediaPage IS p.backgroundPage) OR " +
+    "EXISTS (SELECT 1 FROM page_objects o WHERE o.id = t.source AND o.pageId = t.pageId AND o.media = t.media))"
+
 /** Reading order of a whole notebook: sections, their entries, their pages (diary and board pages just by index). */
 private const val PLACE_ORDER = "s.position, s.id, e.position, e.id, p.pageIndex"
 
@@ -555,14 +559,67 @@ interface NotebookDao {
     @Query(
         """
         SELECT p.id AS pageId, p.notebookId AS notebookId, n.title AS notebookTitle, p.pageIndex AS pageIndex,
-               p.date AS date, i.recognizedText AS recognizedText, n.kind AS kind, e.title AS entryTitle
-        FROM page_ink i JOIN pages p ON p.id = i.pageId JOIN notebooks n ON n.id = p.notebookId $PAGE_PLACE
-        WHERE p.deleted = 0 AND n.deleted = 0 AND $PLACE_LIVE AND i.recognizedText LIKE '%' || :query || '%'
+               p.date AS date, COALESCE(i.recognizedText, '') AS recognizedText, n.kind AS kind, e.title AS entryTitle,
+               p.entryId AS entryId,
+               (SELECT group_concat(t.text, char(10)) FROM page_texts t WHERE t.pageId = p.id AND $TEXT_LIVE) AS pictureText
+        FROM pages p JOIN notebooks n ON n.id = p.notebookId LEFT JOIN page_ink i ON i.pageId = p.id $PAGE_PLACE
+        WHERE p.deleted = 0 AND n.deleted = 0 AND $PLACE_LIVE
+          AND (i.recognizedText LIKE '%' || :query || '%'
+               OR EXISTS (SELECT 1 FROM page_texts t WHERE t.pageId = p.id AND $TEXT_LIVE AND t.text LIKE '%' || :query || '%'))
           AND (:kind IS NULL OR n.kind = :kind)
         ORDER BY p.updatedAt DESC LIMIT 100
         """,
     )
     suspend fun search(query: String, kind: String? = null): List<PageSearchHit>
+
+    @Query("SELECT * FROM page_texts WHERE pageId = :pageId")
+    suspend fun pageTexts(pageId: String): List<PageTextEntity>
+
+    /** The text read from what the page shows now (its background and pictures); stale rows are left out. */
+    @Query("SELECT t.* FROM page_texts t JOIN pages p ON p.id = t.pageId WHERE t.pageId = :pageId AND $TEXT_LIVE")
+    suspend fun livePageTexts(pageId: String): List<PageTextEntity>
+
+    @Upsert
+    suspend fun upsertPageText(row: PageTextEntity)
+
+    @Query("DELETE FROM page_texts WHERE pageId = :pageId")
+    suspend fun deletePageTexts(pageId: String)
+
+    @Query("DELETE FROM page_texts WHERE pageId IN (SELECT id FROM pages WHERE notebookId = :notebookId)")
+    suspend fun deletePageTextsOfNotebook(notebookId: String)
+
+    /** Rows of pictures that were removed or replaced, and of backgrounds no longer shown. */
+    @Query(
+        "DELETE FROM page_texts WHERE pageId = :pageId AND rowid NOT IN " +
+            "(SELECT t.rowid FROM page_texts t JOIN pages p ON p.id = t.pageId WHERE t.pageId = :pageId AND $TEXT_LIVE)",
+    )
+    suspend fun deleteStalePageTexts(pageId: String)
+
+    /** Live pages whose background has not been read yet (or was replaced), newest first. */
+    @Query(
+        """
+        SELECT p.* FROM pages p JOIN notebooks n ON n.id = p.notebookId $PAGE_PLACE
+        WHERE p.deleted = 0 AND n.deleted = 0 AND $PLACE_LIVE AND p.backgroundMedia IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM page_texts t WHERE t.pageId = p.id AND t.source = 'bg' AND t.media = p.backgroundMedia
+                          AND t.mediaPage IS p.backgroundPage)
+        ORDER BY p.updatedAt DESC LIMIT :limit
+        """,
+    )
+    suspend fun unreadBackgrounds(limit: Int): List<PageEntity>
+
+    /** Pictures on live pages that have not been read yet (or were replaced). */
+    @Query(
+        """
+        SELECT o.* FROM page_objects o JOIN pages p ON p.id = o.pageId JOIN notebooks n ON n.id = p.notebookId $PAGE_PLACE
+        WHERE p.deleted = 0 AND n.deleted = 0 AND $PLACE_LIVE AND o.kind = 'IMAGE' AND o.media IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM page_texts t WHERE t.pageId = o.pageId AND t.source = o.id AND t.media = o.media)
+        ORDER BY o.updatedAt DESC LIMIT :limit
+        """,
+    )
+    suspend fun unreadPictures(limit: Int): List<PageObjectEntity>
+
+    @Query("UPDATE pages SET marginRight = :right, marginBottom = :bottom, updatedAt = :now WHERE id = :pageId")
+    suspend fun setMargins(pageId: String, right: Float, bottom: Float, now: Long)
 }
 
 /** Sections and entries of notebooks. */

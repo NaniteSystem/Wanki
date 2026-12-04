@@ -994,6 +994,7 @@ class Repository(private val db: WankiDatabase) {
                 notebooks.deleteInkOfNotebook(id)
                 notebooks.deleteObjectsOfNotebook(id)
                 notebooks.deleteLinesOfNotebook(id)
+                notebooks.deletePageTextsOfNotebook(id)
                 notebooks.deletePagesOf(id)
                 structure.deleteEntriesOf(id)
                 structure.deleteSectionsOf(id)
@@ -1031,6 +1032,7 @@ class Repository(private val db: WankiDatabase) {
         notebooks.deleteInk(id)
         notebooks.deleteObjects(id)
         notebooks.deleteLines(id)
+        notebooks.deletePageTexts(id)
         marks.deleteBookmark(id)
         marks.deleteOutlineOfPage(id)
         notebooks.deletePageRow(id)
@@ -1210,7 +1212,7 @@ class Repository(private val db: WankiDatabase) {
         val targetSize = notebooks.get(target.notebookId)?.let { runCatching { PageSize.valueOf(it.pageSize) }.getOrNull() } ?: PageSize.A4
         // an endless target grows to take what arrives: only the width limits it
         val lowest = (existing.mapNotNull { it.bounds()?.bottom } + strokes.mapNotNull { it.bounds()?.bottom } + objects.map { it.toModel().bounds().bottom }).maxOrNull() ?: 0f
-        val m = fitInside(strokes, objects.map { it.toModel() }, PageGeometry.bounds(target.landscape, targetSize, lowest))
+        val m = fitInside(strokes, objects.map { it.toModel() }, PageGeometry.bounds(target, targetSize, lowest))
         val placed = strokes.map { InkCodec.encodeStroke(m.apply(it)) }
         val now = System.currentTimeMillis()
         if (placed.isNotEmpty()) writeInk(target, InkCodec.assemble(existing.map(InkCodec::encodeStroke) + placed), now)
@@ -1417,6 +1419,27 @@ class Repository(private val db: WankiDatabase) {
 
     suspend fun searchPages(query: String, kind: NotebookKind? = null) =
         if (query.isBlank()) emptyList() else notebooks.search(query.trim(), kind?.name)
+
+    // --- text of backgrounds and pictures (DB v17) ----------------------------------------------
+
+    /** What was read from the page's background and pictures that the page still shows. */
+    suspend fun pageTexts(pageId: String): List<PageTextEntity> = notebooks.livePageTexts(pageId)
+
+    suspend fun savePageText(row: PageTextEntity) = db.withTransaction {
+        notebooks.upsertPageText(row)
+        notebooks.deleteStalePageTexts(row.pageId)
+    }
+
+    suspend fun unreadBackgrounds(limit: Int): List<PageEntity> = notebooks.unreadBackgrounds(limit)
+
+    suspend fun unreadPictures(limit: Int): List<PageObjectEntity> = notebooks.unreadPictures(limit)
+
+    /** «Добавить поле»: the page's extra paper at the right and below (world units, ≥ 0). */
+    suspend fun setMargins(pageId: String, right: Float, bottom: Float) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        notebooks.setMargins(pageId, right.coerceAtLeast(0f), bottom.coerceAtLeast(0f), now)
+        touchOwners(pageId, now)
+    }
 
     // --- text notes --------------------------------------------------------------------------
 

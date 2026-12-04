@@ -114,6 +114,15 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
 - Page media are `page-<uuid>.jpg|png|pdf` in the media folder (pictures ≤ 2048 px, imported PDFs kept whole as
   backgrounds). The daily purge deletes unreferenced `page-*` files older than 24 h; pages in the trash keep theirs.
   Memory caches are bounded by bytes: tiles 64 MB, pictures min(32 MB, heap/8), PDF backgrounds 48 MB.
+- Backgrounds and pictures have their text in `page_texts` (DB v17; `PageTextReader`, `TextLayer`): the PDF text layer (`PageBackgrounds.pdfText`,
+  Android 15+) or ML Kit OCR (Play services), keyed by the media file it was read from; search (`NotebookDao.search` → `PageSearchHit.pictureText`)
+  and the smart highlighter (`SmartHighlight` through `InkLayer.snapStroke`, `Settings.smartHighlight`) use it. Lines are stored in the background's
+  unit square before any turn; `TextLayer.toWorld` places them. Search opened from a page has a `SearchScope` (`Route.Search.pageId/scope`).
+- «Добавить поле»: `pages.marginRight`/`marginBottom` (world units) make the sheet larger (`PageGeometry.size(page, …)`, use it rather than
+  `landscape` alone); the background box (`PageBackgrounds.box`) and the text column stay. Pages with margins do not turn.
+- Exports (`ExportDialog`, `export/ExportChoice`): range, PDF flat / with outline + bookmarks, PNG/JPEG (`PdfExporter.exportPictures`), `ExportLayers`;
+  «Печать» goes through `PdfPrint` (PrintManager). «Сканировать» is `rememberScanner` (ML Kit document scanner, else camera + `CropDialog`).
+  Word/PowerPoint imports only say «сохраните как PDF» (`OfficeFiles`).
 - Files shared out (camera shots, PDF exports in `cache/exports/`) go through the FileProvider authority
   `${applicationId}.files` (`res/xml/file_paths.xml`).
 - Eraser mode, size, target and auto-return are remembered per ink section (`Settings.eraser(section)`), apart from the pen tool.

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.isSpecified
+import app.wanki.data.PageEntity
 import app.wanki.data.PageSize
 import app.wanki.data.PageTemplate
 import app.wanki.ink.InkRect
@@ -27,17 +28,37 @@ object PageGeometry {
      * Portrait 1000 × 1414, landscape 1414 × 1000 (A4 and A5 have the same proportions, so they do not differ). An
      * [PageSize.ENDLESS] sheet is always portrait, 1000 wide, and as tall as [contentBottom] (the lowest painted
      * point of ink and objects) needs: at least [ENDLESS_STEP] below it, in whole steps, never under 1414.
+     * [marginRight] and [marginBottom] («Добавить поле») add paper at the right and below; an endless sheet only takes
+     * the one at the right.
      */
-    fun size(landscape: Boolean, pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f): Size = when {
-        pageSize == PageSize.ENDLESS ->
-            Size(WIDTH, maxOf(HEIGHT, ceil((contentBottom + ENDLESS_STEP) / ENDLESS_STEP) * ENDLESS_STEP))
-        landscape -> Size(HEIGHT, WIDTH)
-        else -> Size(WIDTH, HEIGHT)
+    fun size(
+        landscape: Boolean, pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f,
+        marginRight: Float = 0f, marginBottom: Float = 0f,
+    ): Size {
+        val r = marginRight.coerceAtLeast(0f)
+        return when {
+            pageSize == PageSize.ENDLESS ->
+                Size(WIDTH + r, maxOf(HEIGHT, ceil((contentBottom + ENDLESS_STEP) / ENDLESS_STEP) * ENDLESS_STEP))
+            landscape -> Size(HEIGHT + r, WIDTH + marginBottom.coerceAtLeast(0f))
+            else -> Size(WIDTH + r, HEIGHT + marginBottom.coerceAtLeast(0f))
+        }
     }
 
-    fun bounds(landscape: Boolean, pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f): InkRect =
-        if (pageSize != PageSize.ENDLESS) { if (landscape) InkRect(0f, 0f, HEIGHT, WIDTH) else BOUNDS }
-        else size(landscape, pageSize, contentBottom).let { InkRect(0f, 0f, it.width, it.height) }
+    fun bounds(
+        landscape: Boolean, pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f,
+        marginRight: Float = 0f, marginBottom: Float = 0f,
+    ): InkRect = size(landscape, pageSize, contentBottom, marginRight, marginBottom).let { InkRect(0f, 0f, it.width, it.height) }
+
+    /** The sheet of [page], with its margins. */
+    fun size(page: PageEntity, pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f): Size =
+        size(page.landscape, pageSize, contentBottom, page.marginRight, page.marginBottom)
+
+    fun bounds(page: PageEntity, pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f): InkRect =
+        bounds(page.landscape, pageSize, contentBottom, page.marginRight, page.marginBottom)
+
+    /** The sheet as it was made, without margins: where the background and the template's column stay. */
+    fun base(landscape: Boolean, pageSize: PageSize = PageSize.A4): InkRect =
+        if (pageSize == PageSize.ENDLESS) BOUNDS else bounds(landscape, pageSize)
 }
 
 // rules and guides are part of the paper, not of the interface: the same in every style
@@ -55,9 +76,9 @@ private val CornellRuleColor = Color(0xFF8DA0BC)
 fun DrawScope.drawPage(
     template: PageTemplate, landscape: Boolean = false,
     pageSize: PageSize = PageSize.A4, contentBottom: Float = 0f, visible: InkRect? = null,
-    paint: PagePaint = PagePaint.Neutral,
+    paint: PagePaint = PagePaint.Neutral, marginRight: Float = 0f, marginBottom: Float = 0f,
 ) {
-    val (w, h) = PageGeometry.size(landscape, pageSize, contentBottom).let { it.width to it.height }
+    val (w, h) = PageGeometry.size(landscape, pageSize, contentBottom, marginRight, marginBottom).let { it.width to it.height }
     drawRect(paint.desk, Offset(-5000f, -5000f), Size(w + 10000f, h + 10000f))
     drawSheet(template, w, h, visible, paint)
 }
