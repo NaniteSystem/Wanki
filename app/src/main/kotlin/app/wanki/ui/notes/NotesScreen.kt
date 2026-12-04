@@ -58,6 +58,7 @@ import app.wanki.ink.InkStroke
 import app.wanki.input.EraserSettings
 import app.wanki.input.InkLayer
 import app.wanki.input.InkSurface
+import app.wanki.input.InputPrefs
 import app.wanki.input.ToolKind
 import app.wanki.input.InkSection
 import app.wanki.input.ToolSelection
@@ -334,6 +335,7 @@ fun NoteEditorScreen(id: String?, onBack: () -> Unit, onCreated: (String) -> Uni
                             ) {
                                 InkSurface(
                                     layer = b.layer!!, tool = tool, modifier = Modifier.fillMaxSize(), gestures = true, eraser = eraser,
+                                    prefs = InputPrefs(scratchOut = graph.settings.scratchOut),
                                     background = { drawTemplate(PageTemplate.LINED, InkRect(0f, 0f, size.width, size.height)) },
                                 )
                             }

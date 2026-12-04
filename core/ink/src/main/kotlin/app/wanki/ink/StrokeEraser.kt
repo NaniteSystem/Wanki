@@ -26,7 +26,7 @@ object StrokeEraser {
 
     /**
      * The stroke without the part under the capsule: null when nothing is touched, an empty list when all of it goes,
-     * otherwise the pieces (same tool and brush; cut points have interpolated time and pressure). Pieces shorter than
+     * otherwise the pieces (same tool, brush and shape; cut points have interpolated time and pressure). Pieces shorter than
      * `max(brush size, 2)` are dropped. The effective radius is `r + brush.size / 2`.
      */
     fun cut(s: InkStroke, ax: Float, ay: Float, bx: Float, by: Float, r: Float): List<InkStroke>? {
@@ -72,7 +72,7 @@ object StrokeEraser {
         if (!touched) return null
         pieces.add(cur)
         val minLen = max(s.brush.size, 2f)
-        return pieces.filter { it.size >= 2 && length(it) >= minLen }.map { InkStroke(it, s.tool, s.brush) }
+        return pieces.filter { it.size >= 2 && length(it) >= minLen }.map { s.copy(points = it) }
     }
 
     private fun effective(s: InkStroke, r: Float) = r + s.brush.size / 2

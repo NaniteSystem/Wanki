@@ -56,9 +56,9 @@ import app.wanki.input.OpenTrace
 import app.wanki.input.PageBackgrounds
 import app.wanki.input.PageObjectPainter
 import app.wanki.input.drawHandles
-import app.wanki.input.drawLinePreview
 import app.wanki.input.drawObjects
 import app.wanki.input.drawSelection
+import app.wanki.input.drawShapePreview
 import app.wanki.ui.common.drawSheet
 import app.wanki.ui.theme.AppTheme
 import app.wanki.ui.theme.PagePaint
@@ -94,7 +94,7 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
     }
     for (p in feed.loaded.values.toList()) key(p) {
         PageEffects(p.state, keepView = false)
-        LaunchedEffect(p) { snapshotFlow { p.state.layer.selection.toList() }.collect { p.tiles.exclude(it) } }
+        LaunchedEffect(p) { snapshotFlow { p.state.layer.selection + p.state.layer.lifted }.collect { p.tiles.exclude(it) } }
     }
     DisposableEffect(feed) { onDispose { feed.dispose() } }
 
@@ -145,7 +145,8 @@ fun FeedCanvas(feed: FeedState, modifier: Modifier = Modifier, bookmarks: Map<St
                     it.reading = feed.locked
                     calls?.let(it::setCalls)
                     it.onEraserCursor = { c -> cursor = c }
-                    it.onLinePreview = { p -> feed.line = p }
+                    it.onShapePreview = { p -> feed.held = p }
+                    it.lasso = feed.tools.lasso
                 }
             },
         )
@@ -221,9 +222,9 @@ private fun DrawScope.drawInk(feed: FeedState, p: FeedPage, painter: PageObjectP
             p.tiles.draw(this, vp)
             if (layer.objects.isNotEmpty()) drawObjects(layer, painter, scale, masks = true, s.openMasks)
         }
-        if (layer.hasSelection) content() else clipRect(band.left, band.top, band.right, band.bottom) { content() }
+        if (layer.hasSelection || layer.lifted.isNotEmpty()) content() else clipRect(band.left, band.top, band.right, band.bottom) { content() }
         drawSelection(layer, scale, touchPx)
-        feed.line?.takeIf { feed.lastUsed == s.page.id }?.let { drawLinePreview(it) }
+        feed.held?.takeIf { feed.lastUsed == s.page.id }?.let { drawShapePreview(it) }
     }
 }
 

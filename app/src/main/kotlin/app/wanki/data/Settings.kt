@@ -10,6 +10,7 @@ import app.wanki.input.FavoritePen
 import app.wanki.input.FavoritePens
 import app.wanki.input.InkSection
 import app.wanki.input.InputPrefs
+import app.wanki.input.LassoSettings
 import app.wanki.input.Palettes
 import app.wanki.input.PenButton
 import app.wanki.input.ToolSelection
@@ -81,8 +82,17 @@ class Settings(context: Context) {
     var fingerHintShown by pref("fingerHintShown", false)
     /** A line is as wide on screen at any zoom. */
     var sizeOnScreen by pref("sizeOnScreen", false)
+    /** A quick zigzag over ink erases it. */
+    var scratchOut by pref("scratchOut", true)
+    /** Holding the pen still at the end of a stroke makes a clean shape of it. */
+    var heldShapes by pref("heldShapes", true)
     /** How pages take the pen and the fingers. */
-    val pageInput: InputPrefs get() = InputPrefs(penButton, fingerWrites, leftHanded, sizeOnScreen)
+    val pageInput: InputPrefs get() = InputPrefs(penButton, fingerWrites, leftHanded, sizeOnScreen, scratchOut, heldShapes)
+    private var zoomFrameRaw by pref("zoomFrame", ZOOM_FRAME)
+    /** How wide the frame of «Лупа письма» is on the page (world units). */
+    var zoomFrame: Float
+        get() = zoomFrameRaw.coerceIn(ZOOM_FRAME_MIN, ZOOM_FRAME_MAX)
+        set(v) { zoomFrameRaw = v.coerceIn(ZOOM_FRAME_MIN, ZOOM_FRAME_MAX) }
     private var favoritePensRaw by pref("favoritePens", "")
     var favoritePens: List<FavoritePen>
         get() = FavoritePens.decode(favoritePensRaw)
@@ -139,6 +149,16 @@ class Settings(context: Context) {
         prefs.edit().putString("eraser.${section.name}", e.encode()).apply()
     }
 
+    private val lassos = mutableStateMapOf<String, LassoSettings>()
+
+    /** How the lasso was last used in an ink section. */
+    fun lasso(section: InkSection): LassoSettings = lassos[section.name] ?: LassoSettings.decode(prefs.getString("lasso.${section.name}", null))
+
+    fun setLasso(section: InkSection, l: LassoSettings) {
+        lassos[section.name] = l
+        prefs.edit().putString("lasso.${section.name}", l.encode()).apply()
+    }
+
     private val listSorts = mutableStateMapOf<String, ListSort>()
 
     /** Sort order of a list: [SECTION_NOTEBOOKS], [SECTION_BOARDS] or [SECTION_NOTES]. */
@@ -184,6 +204,9 @@ class Settings(context: Context) {
         const val SECTION_BOARDS = "boards"
         const val SECTION_NOTES = "notes"
         const val TYPING_FONT_MIN = 16
+        const val ZOOM_FRAME = 320f
+        const val ZOOM_FRAME_MIN = 120f
+        const val ZOOM_FRAME_MAX = 700f
         const val TYPING_FONT_MAX = 32
 
         @Suppress("UNCHECKED_CAST")

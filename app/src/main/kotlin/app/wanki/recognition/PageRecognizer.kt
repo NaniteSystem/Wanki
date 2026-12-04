@@ -31,6 +31,24 @@ object LinePlan {
     }
 }
 
+/** Lines whose strokes were moved as a whole. Pure. */
+object MovedLines {
+    /**
+     * [stored] with the rows of moved lines under their new keys and [dy] lower, so they need not be read again and corrections
+     * stay. [lines]: the strokes of each line as they were; [keyOf]: a stroke's key; [movedTo]: the stroke it became, null: it stayed.
+     */
+    fun follow(
+        stored: List<PageLineEntity>, lines: List<List<InkStroke>>, keyOf: (InkStroke) -> Long, movedTo: (InkStroke) -> InkStroke?, dy: Float,
+    ): List<PageLineEntity> {
+        val keys = HashMap<Long, Long>()
+        for (l in lines) {
+            val to = l.map { movedTo(it) ?: continue }
+            keys[LineKeys.key(l.map(keyOf))] = LineKeys.key(to.map(keyOf))
+        }
+        return stored.map { r -> keys[r.lineKey]?.let { r.copy(lineKey = it, top = r.top + dy, bottom = r.bottom + dy) } ?: r }
+    }
+}
+
 /** Text matching for the search highlight: case-insensitive, ё = е. */
 object LineMatch {
     fun fold(s: String): String = s.lowercase().replace('ё', 'е')
@@ -65,8 +83,7 @@ class PageRecognizer(private val text: LineRecognizer) {
         language: String,
         pageId: String,
     ): Result {
-        val writing = strokes.filter { it.brush.kind != BrushKind.HIGHLIGHTER && it.points.isNotEmpty() }
-        val groups = LineSegmenter.segment(writing).map { g -> g.map { writing[it] } }
+        val groups = lines(strokes)
         val inputs = groups.mapIndexedNotNull { i, g ->
             val boxes = g.mapNotNull { it.bounds() }
             if (boxes.isEmpty()) null else LinePlan.LineInput(LineKeys.key(g.map(keyOf)), i, boxes.reduce(InkRect::union))
@@ -88,5 +105,13 @@ class PageRecognizer(private val text: LineRecognizer) {
             done += PageLineEntity(pageId, l.key, l.index, b.left, b.top, b.right, b.bottom, got.first, null, now)
         }
         return Result(done.sortedBy { it.lineIndex }, failedAt.size, failedAt)
+    }
+
+    companion object {
+        /** The strokes of each line, top to bottom: what is written, without highlighting and clean shapes. */
+        fun lines(strokes: List<InkStroke>): List<List<InkStroke>> {
+            val writing = strokes.filter { it.brush.kind != BrushKind.HIGHLIGHTER && it.shape == null && it.points.isNotEmpty() }
+            return LineSegmenter.segment(writing).map { g -> g.map { writing[it] } }
+        }
     }
 }

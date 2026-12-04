@@ -6,8 +6,8 @@ Plan and decisions: `docs/PLAN.md` (Russian). The user writes in Russian.
 ## Modules
 - `core/scoring` (JVM) — handwriting scoring against KanjiVG: normalization, Hungarian stroke
   matching, style grouping (connected/broken strokes), metrics, look-alike check, beauty score.
-- `core/ink` (JVM) — stroke model, `InkCodec` binary format (v3), `SpatialGrid`, `LiveCache` (per-stroke cache that keeps only live strokes), `InkAffine`, `StrokeEraser`, `StrokeSmoothing`, `PaintOrder`, `StraightLine`, `LineKeys`,
-  `LineSegmenter`, pen `Gestures`.
+- `core/ink` (JVM) — stroke model, `InkCodec` binary format (v3), `SpatialGrid`, `LiveCache` (per-stroke cache that keeps only live strokes), `InkAffine`, `StrokeEraser`, `StrokeSmoothing`, `PaintOrder`, `StraightLine` (the hold), `Shapes`/`Shape` (clean shapes of held strokes), `LineKeys`,
+  `LineSegmenter`, pen `Gestures` (scratch-out), `InsertSpace`, `ZoomFrame`.
 - `core/srs` (JVM) — FSRS-6 port of py-fsrs, verified against reference data in tests.
 - `core/texts` (JVM) — texts learned by heart: `PieceSplitter` (verse lines / prose sentences), `Words`,
   `VanishingCues`, `FirstLetters`, `Chain`, `TextRating` (recital → FSRS rating), `Portions`, `FsrsTextPlan`,
@@ -122,6 +122,15 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
   extras keeps its bytes, so its `strokeKey`). `BrushFamilies` makes the androidx.ink family: finished ink is drawn on software canvases, so no
   colour or opacity may change along a stroke (a pencil's shade is baked into its colour, `PencilShade`); every renderer is made with
   `InkTextures`; `InkBrush.reach` must cover the widest a line gets (tiles). Highlighters are painted under other ink (`PaintOrder`).
+- A quick zigzag of a pen over ink erases it (`Gestures`, `Settings.scratchOut`; not markers and highlighters, which go back and forth to fill). A stroke
+  held still at its end becomes a clean shape if it looks like one (`Shapes.recognize`, `Settings.heldShapes`), dragged until the pen lifts; the stroke
+  keeps `InkStroke.shape` (an extra of its chunk), which the lasso's filter and the recogniser (shapes are no writing) go by.
+- «Вставить место» (`ToolKind.SPACE`, `PageSpace`, `InkLayer.beginSpace`) moves everything below a line as one undo step; recognised lines follow it with
+  their corrections (`MovedLines`). On a sheet with pages after it, whole lines that no longer fit go to the next page or a new one (`carryOver`, one
+  transaction); undoing that step reaches both pages (`InkLayer.hookUndo`).
+- The lasso's mode and filter are `LassoSettings` (per ink section). «Снимок» renders the stored page (`renderArea`); a circled place with nothing to select in
+  it is `InkLayer.circled`. The zoom box (`ZoomBox`, `ZoomBoxState`) is a second `InkSurface` on the page's layer whose viewport shows `ZoomFrame`; the lines
+  of each template are in `PageRows` (keep it in step with `drawTemplate`).
 - `ToolSelection.pick` changes the tool (each pen keeps its colour, width and `PenTraits`); never `copy(kind = …)` for that. Smoothing is applied
   to the points once, when a stroke is committed; answers (review, practice) are never smoothed. Pages pass `Settings.pageInput` (`InputPrefs`: the
   pen's button, finger writing — off by default —, the writing hand); other canvases keep the defaults, where a finger writes. Instrumented tests

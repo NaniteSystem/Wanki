@@ -9,6 +9,9 @@ import app.wanki.anki.NoteType
 import app.wanki.catalog.CatalogDeck
 import app.wanki.catalog.CatalogRow
 import app.wanki.ink.InkAffine
+import app.wanki.recognition.MovedLines
+import app.wanki.recognition.PageRecognizer
+import java.util.IdentityHashMap
 import app.wanki.input.PageObject
 import app.wanki.input.toEntity
 import app.wanki.input.toModel
@@ -844,12 +847,16 @@ class Repository(private val db: WankiDatabase) {
 
     // --- pages: insert and move --------------------------------------------------------------
 
-    /** A new page at position [at] of an entry (clamped), with the notebook's paper and orientation. */
-    suspend fun insertPage(entryId: String, at: Int): PageEntity = db.withTransaction {
+    /** A new page at position [at] of an entry (clamped), with the notebook's paper and orientation unless given. */
+    suspend fun insertPage(
+        entryId: String, at: Int, id: String = newId(), template: String? = null, landscape: Boolean? = null,
+    ): PageEntity = db.withTransaction {
         val nb = notebookOfEntry(entryId)
         val live = structure.pages(entryId).toMutableList()
         val pos = at.coerceIn(0, live.size)
-        val p = PageEntity(notebookId = nb.id, pageIndex = pos, template = nb.template, landscape = nb.landscape, entryId = entryId)
+        val p = PageEntity(
+            id = id, notebookId = nb.id, pageIndex = pos, template = template ?: nb.template, landscape = landscape ?: nb.landscape, entryId = entryId,
+        )
         notebooks.insertPages(listOf(p))
         live.add(pos, p)
         renumber(live)
@@ -1195,8 +1202,9 @@ class Repository(private val db: WankiDatabase) {
      */
     suspend fun moveToPage(
         from: PageEntity, fromBlob: ByteArray?, to: PageEntity, strokes: List<InkStroke>,
-        objects: List<PageObjectEntity> = emptyList(), fromObjects: List<PageObjectEntity>? = null,
+        objects: List<PageObjectEntity> = emptyList(), fromObjects: List<PageObjectEntity>? = null, shift: Float = 0f,
     ): MovedInk = db.withTransaction {
+        shiftStored(to, shift)
         val target = notebooks.page(to.id)?.takeIf { !it.deleted } ?: throw IllegalStateException("page ${to.id} is missing")
         val existing = inkRow(to.id)?.let { InkCodec.decode(it.strokes).strokes }.orEmpty()
         val targetSize = notebooks.get(target.notebookId)?.let { runCatching { PageSize.valueOf(it.pageSize) }.getOrNull() } ?: PageSize.A4
@@ -1237,6 +1245,7 @@ class Repository(private val db: WankiDatabase) {
      */
     suspend fun takeBackFromPage(
         toPageId: String, keys: List<Long>, objectIds: List<String> = emptyList(), fromPageId: String? = null, masks: Map<String, String> = emptyMap(),
+        shift: Float = 0f,
     ): Int = db.withTransaction {
         if (fromPageId != null) for ((old, new) in masks) sourceRefs.repoint(toPageId, new, fromPageId, old)
         val page = notebooks.page(toPageId) ?: return@withTransaction 0
@@ -1264,7 +1273,33 @@ class Repository(private val db: WankiDatabase) {
             touchOwners(page.id, now)
         }
         removed += strokesRemoved
+        shiftStored(page, -shift)
         removed
+    }
+
+    /** Everything on the stored page moves down by [dy], its recognised lines with it. */
+    private suspend fun shiftStored(page: PageEntity, dy: Float) {
+        if (dy == 0f) return
+        val now = System.currentTimeMillis()
+        val m = InkAffine.translate(0f, dy)
+        val row = inkRow(page.id)
+        if (row != null) {
+            val strokes = InkCodec.decode(row.strokes).strokes
+            val moved = IdentityHashMap<InkStroke, InkStroke>().apply { strokes.forEach { put(it, m.apply(it)) } }
+            val lines = notebooks.lines(page.id)
+            writeInk(page, InkCodec.encode(InkDrawing(strokes.map(moved::getValue))), now)
+            if (lines.isNotEmpty()) {
+                val next = MovedLines.follow(lines, PageRecognizer.lines(strokes), ::keyOf, moved::get, dy)
+                if (next != lines) saveLines(page.id, next, row.recognizedText)
+            }
+        }
+        val objs = notebooks.objects(page.id)
+        if (objs.isNotEmpty()) {
+            notebooks.deleteObjects(page.id)
+            notebooks.insertObjects(objs.map { it.copy(y = it.y + dy, updatedAt = now) })
+        }
+        notebooks.touchPage(page.id, now)
+        touchOwners(page.id, now)
     }
 
     /**

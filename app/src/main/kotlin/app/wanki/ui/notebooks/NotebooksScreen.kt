@@ -447,6 +447,9 @@ fun NotebookScreen(
             state.layer.onWritten = { onWritten(state, it) }
         }
     }
+    androidx.compose.runtime.SideEffect {
+        pageUi.carry = { s, spaced -> carryOver(graph, undo, s, nb, pages.getOrNull(pages.indexOfFirst { it.id == s.page.id } + 1), spaced) }
+    }
     var moving by remember { mutableStateOf(false) }
     var bookmarking by rememberSaveable { mutableStateOf<String?>(null) }
     var outlining by remember { mutableStateOf<OutlineDraft?>(null) }
@@ -587,7 +590,7 @@ fun NotebookScreen(
         if (feed != null) PageChrome(
             state, feed.savers, title, onBack, { onSearch(page.id) }, Modifier.fillMaxSize(), subtitle, menu, nav,
             onMoveSelection = { moving = true }, history = feed, onOutlineSelection = ::addSelectionToOutline, panel = panel, bookmark = bookmarkOf[page.id],
-            onUnlock = ::allowEditing,
+            onUnlock = ::allowEditing, onUsed = { feed.used(it.page.id) },
         ) { calls -> FeedCanvas(feed, Modifier.fillMaxSize().testTag("page-canvas"), bookmarkOf, calls) }
         else PageEditor(
             state, title, onBack, { onSearch(page.id) }, Modifier.fillMaxSize(), subtitle, menu, nav,

@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -109,13 +110,15 @@ fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: Pag
 internal suspend fun renderPage(
     graph: app.wanki.AppGraph, page: PageEntity, pageSize: PageSize, crop: InkRect? = null, open: Set<String> = emptySet(),
     longSide: Int = THUMB_LONG_SIDE, paint: PagePaint = PagePaint.Neutral,
+    /** How large pictures and the background are decoded. */
+    pictureSide: Int = THUMB_PICTURE_SIDE, backgroundSide: Int = longSide,
 ): ImageBitmap = withContext(Dispatchers.IO) {
     val repository = graph.repository
     val strokes = repository.loadInk(page.id)
     val objects = repository.pageObjects(page.id).mapNotNull { it.toModelOrNull() }.sortedWith(PageObject.ORDER)
-    val background = page.backgroundMedia?.let { PageBackgrounds.render(graph.media, it, page.backgroundPage, longSide, page.backgroundTurn) }
+    val background = page.backgroundMedia?.let { PageBackgrounds.render(graph.media, it, page.backgroundPage, backgroundSide, page.backgroundTurn) }
     val pictures = objects.mapNotNull { o -> o.media?.takeIf { o.kind == PageObjectKind.IMAGE } }.distinct()
-        .associateWith { runCatching { graph.media.bitmap(it, THUMB_PICTURE_SIDE) }.getOrNull() }
+        .associateWith { runCatching { graph.media.bitmap(it, pictureSide) }.getOrNull() }
     try {
         withContext(Dispatchers.Default) {
             renderThumbnail(PageTemplate.valueOf(page.template), page.landscape, strokes, pageSize, objects, background, pictures, crop, open, longSide, paint)
@@ -125,6 +128,35 @@ internal suspend fun renderPage(
         background?.recycle()
         pictures.values.forEach { it?.recycle() }
     }
+}
+
+/** An area of [page] as it looks, sharp: for «Снимок». [board]: the page is a board. */
+internal suspend fun renderArea(
+    graph: app.wanki.AppGraph, page: PageEntity, pageSize: PageSize, board: Boolean, area: InkRect, open: Set<String>, paint: PagePaint,
+): Bitmap {
+    val side = maxOf(area.width, area.height)
+    val px = (side * AREA_SCALE).roundToInt().coerceIn(AREA_MIN_SIDE, AREA_MAX_SIDE)
+    if (board) return withContext(Dispatchers.IO) { graph.repository.loadInk(page.id) }.let { strokes ->
+        withContext(Dispatchers.Default) { renderBoard(strokes, area, px / side, paint).asAndroidBitmap() }
+    }
+    val sheet = PageGeometry.size(page.landscape, pageSize)
+    val whole = (px / side * maxOf(sheet.width, sheet.height)).roundToInt().coerceAtMost(PageBackgrounds.MAX_SIDE)
+    return renderPage(graph, page, pageSize, area, open, px, paint, pictureSide = AREA_MAX_SIDE / 2, backgroundSide = whole).asAndroidBitmap()
+}
+
+/** Pixels of a «Снимок» to a world unit, and its longer side. */
+private const val AREA_SCALE = 2.5f
+private const val AREA_MIN_SIDE = 480
+private const val AREA_MAX_SIDE = 2048
+
+private fun renderBoard(strokes: List<InkStroke>, area: InkRect, scale: Float, paint: PagePaint): ImageBitmap {
+    val image = ImageBitmap((area.width * scale).roundToInt().coerceAtLeast(1), (area.height * scale).roundToInt().coerceAtLeast(1))
+    val canvas = ComposeCanvas(image)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, androidx.compose.ui.geometry.Size(image.width.toFloat(), image.height.toFloat())) {
+        withTransform({ scale(scale, scale, pivot = Offset.Zero); translate(-area.left, -area.top) }) { drawBoard(area, scale, paint) }
+        if (strokes.isNotEmpty()) drawIntoCanvas { InkRaster.draw(it.nativeCanvas, strokes, scale, area.left, area.top, MIN_STROKE_PX) }
+    }
+    return image
 }
 
 /** What a mask card shows: the page around the mask, null when the ref, page or mask is gone (or the ref is detached). */
@@ -242,13 +274,5 @@ internal fun renderBoardThumbnail(strokes: List<InkStroke>, paint: PagePaint = P
     if (w / h < BOARD_ASPECT) w = h * BOARD_ASPECT else h = w / BOARD_ASPECT
     val cx = bounds?.let { (it.left + it.right) / 2 } ?: 600f
     val cy = bounds?.let { (it.top + it.bottom) / 2 } ?: 450f
-    val scale = BOARD_THUMB_WIDTH / w
-    val image = ImageBitmap(BOARD_THUMB_WIDTH, (h * scale).roundToInt())
-    val canvas = ComposeCanvas(image)
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, androidx.compose.ui.geometry.Size(image.width.toFloat(), image.height.toFloat())) {
-        val visible = app.wanki.ink.InkRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
-        withTransform({ scale(scale, scale, pivot = Offset.Zero); translate(-visible.left, -visible.top) }) { drawBoard(visible, scale, paint) }
-        if (strokes.isNotEmpty()) drawIntoCanvas { InkRaster.draw(it.nativeCanvas, strokes, scale, visible.left, visible.top, MIN_STROKE_PX) }
-    }
-    return image
+    return renderBoard(strokes, InkRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), BOARD_THUMB_WIDTH / w, paint)
 }

@@ -37,24 +37,28 @@ object PictureImport {
             throw IOException("unreadable", e)
         }
         try {
-            val png = bitmap.hasAlpha()
-            val name = "page-${UUID.randomUUID()}.${if (png) "png" else "jpg"}"
-            media.dir.mkdirs()
-            val target = File(media.dir, name)
-            val part = File(media.dir, "$name.part")
-            try {
-                val ok = part.outputStream().use { out ->
-                    bitmap.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, if (png) 100 else JPEG_QUALITY, out)
-                }
-                if (!ok) throw IOException("picture not encoded")
-                if (!part.renameTo(target)) throw IOException("picture not stored")
-            } finally {
-                part.delete()
-            }
-            return name
+            return store(bitmap, media)
         } finally {
             bitmap.recycle()
         }
+    }
+
+    /** Stores [bitmap] as a page's picture and returns its media name. IO thread. */
+    fun store(bitmap: Bitmap, media: MediaStore, png: Boolean = bitmap.hasAlpha()): String {
+        val name = "page-${UUID.randomUUID()}.${if (png) "png" else "jpg"}"
+        media.dir.mkdirs()
+        val target = File(media.dir, name)
+        val part = File(media.dir, "$name.part")
+        try {
+            val ok = part.outputStream().use { out ->
+                bitmap.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, if (png) 100 else JPEG_QUALITY, out)
+            }
+            if (!ok) throw IOException("picture not encoded")
+            if (!part.renameTo(target)) throw IOException("picture not stored")
+        } finally {
+            part.delete()
+        }
+        return name
     }
 
     /** Width and height in pixels of the stored picture [name], or null when it cannot be read. */

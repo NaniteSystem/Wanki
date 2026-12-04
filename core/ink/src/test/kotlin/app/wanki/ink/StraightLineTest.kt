@@ -34,7 +34,7 @@ class StraightLineTest {
     @Test
     fun lineEndpointsAndSpacing() {
         val stroke = InkStroke(listOf(InkPoint(0f, 0f, 0, 0.4f), InkPoint(20f, 5f, 100, 0.6f)), InkTool.STYLUS)
-        val line = StraightLine.line(stroke, InkPoint(100f, 0f, 700))
+        val line = Shape(ShapeKind.LINE, listOf(Vec(0f, 0f), Vec(100f, 0f))).stroke(stroke, 700)
         assertEquals(14, line.points.size)
         assertEquals(0f, line.points.first().x); assertEquals(0f, line.points.first().y)
         assertEquals(100f, line.points.last().x); assertEquals(0f, line.points.last().y)
@@ -47,6 +47,6 @@ class StraightLineTest {
     @Test
     fun nanPressureStaysNan() {
         val stroke = InkStroke(listOf(InkPoint(0f, 0f, 0), InkPoint(20f, 0f, 100)), InkTool.FINGER)
-        assertTrue(StraightLine.line(stroke, InkPoint(50f, 0f, 200)).points.all { it.pressure.isNaN() })
+        assertTrue(Shape(ShapeKind.LINE, listOf(Vec(0f, 0f), Vec(50f, 0f))).stroke(stroke, 200).points.all { it.pressure.isNaN() })
     }
 }

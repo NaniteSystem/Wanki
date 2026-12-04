@@ -1,13 +1,12 @@
 package app.wanki.ink
 
-import kotlin.math.ceil
 import kotlin.math.hypot
 
-/** Holding the pen still at the end of a stroke straightens it into a line from the stroke's start to the pen. */
+/** Holding the pen still at the end of a stroke turns it into a clean shape ([Shapes]). */
 object StraightLine {
     const val HOLD_MS = 500L
 
-    /** Distance between the points of a generated line, world units. */
+    /** Distance between the points of a generated shape, world units. */
     const val STEP = 8f
 
     /**
@@ -23,22 +22,5 @@ object StraightLine {
         var start = points.lastIndex
         while (start > 0 && hypot(points[start - 1].x - last.x, points[start - 1].y - last.y) <= slop) start--
         return nowMs - points[start].timeMs >= HOLD_MS
-    }
-
-    /** The straight replacement of [stroke], ending at [end]: a point every [STEP] units, time interpolated, mean pressure. */
-    fun line(stroke: InkStroke, end: InkPoint): InkStroke {
-        val first = stroke.points.first()
-        val pressures = stroke.points.map { it.pressure }.filter { !it.isNaN() }
-        val pressure = if (pressures.isEmpty()) Float.NaN else pressures.average().toFloat()
-        val n = maxOf(1, ceil(hypot(end.x - first.x, end.y - first.y) / STEP).toInt())
-        val endTime = maxOf(end.timeMs, first.timeMs)
-        val pts = List(n + 1) { i ->
-            val f = i.toFloat() / n
-            InkPoint(
-                first.x + (end.x - first.x) * f, first.y + (end.y - first.y) * f,
-                first.timeMs + ((endTime - first.timeMs) * f).toLong(), pressure,
-            )
-        }
-        return InkStroke(pts, stroke.tool, stroke.brush)
     }
 }

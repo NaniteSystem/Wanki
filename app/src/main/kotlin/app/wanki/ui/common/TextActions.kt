@@ -65,8 +65,8 @@ fun copyToClipboard(context: Context, text: String) {
 /**
  * Bar shown while handwriting or page objects are selected with the lasso: the count, recognize → text actions (copy,
  * translate, make a card; the text of selected text blocks when no strokes are selected), delete, and «⋮» with
- * «Изменить текст» (exactly one text block selected, [onEditText]), copy, duplicate, colour, (notebooks only,
- * [onMoveToPage]) «На другую страницу…» and «Снять выделение». The count is a bare number so the bar fits a 360 dp
+ * «Изменить текст» (exactly one text block selected, [onEditText]), copy, duplicate, colour, to the front or back, a picture
+ * of it ([onSnapshot]), (notebooks only, [onMoveToPage]) «На другую страницу…» and «Снять выделение». The count is a bare number so the bar fits a 360 dp
  * phone at font scale 1.3.
  */
 @Composable
@@ -79,6 +79,8 @@ fun SelectionBar(
     cardSource: CardSource? = null,
     /** «В оглавление» with what is selected. */
     onOutline: (() -> Unit)? = null,
+    /** «Снимок выделения». */
+    onSnapshot: (() -> Unit)? = null,
 ) {
     val graph = LocalContext.current.graph
     var dialog by remember { mutableStateOf(false) }
@@ -128,6 +130,9 @@ fun SelectionBar(
                     }
                     SelectionMenuItem("Дублировать", R.drawable.ic_add, "sel-duplicate") { menu = false; layer.duplicateSelection() }
                     SelectionMenuItem("Цвет…", R.drawable.ic_palette, "sel-color") { menu = false; coloring = true }
+                    SelectionMenuItem("На передний план", R.drawable.ic_flip_to_front, "sel-front") { menu = false; layer.restack(front = true) }
+                    SelectionMenuItem("На задний план", R.drawable.ic_flip_to_back, "sel-back") { menu = false; layer.restack(front = false) }
+                    if (onSnapshot != null) SelectionMenuItem("Снимок выделения…", R.drawable.ic_photo_camera, "sel-snapshot") { menu = false; onSnapshot() }
                     if (onMoveToPage != null) SelectionMenuItem("На другую страницу…", R.drawable.ic_move_item, "sel-move-page") {
                         menu = false
                         onMoveToPage()
