@@ -58,12 +58,14 @@ import app.wanki.R
 import app.wanki.data.Settings
 import app.wanki.input.EraserSettings
 import app.wanki.input.FavoritePens
+import app.wanki.input.LassoSettings
 import app.wanki.input.ToolKind
 import app.wanki.input.ToolSelection
 import app.wanki.ui.common.AppBar
 import app.wanki.ui.common.COLOR_NAMES
 import app.wanki.ui.common.CustomColorDialog
 import app.wanki.ui.common.EraserOptionsContent
+import app.wanki.ui.common.LassoOptionsContent
 import app.wanki.ui.common.ToolColorDot
 import app.wanki.ui.common.ToolOptionsContent
 import app.wanki.ui.common.UndoRedo
@@ -142,6 +144,11 @@ fun FloatingToolbar(
     onPipette: (() -> Unit)? = null,
     /** «Очистить страницу» (of what the eraser takes). */
     onClear: (() -> Unit)? = null,
+    lasso: LassoSettings = LassoSettings(),
+    onLasso: (LassoSettings) -> Unit = {},
+    /** «Лупа письма» is open ([zoomOn]) and the button of it; null: there is none. */
+    zoomOn: Boolean = false,
+    onZoom: (() -> Unit)? = null,
 ) {
     val cell = if (compact) COMPACT_CELL else CELL
     val shape = MaterialTheme.shapes.extraLarge
@@ -193,7 +200,7 @@ fun FloatingToolbar(
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides cell) {
                 Wrapped(vertical) {
                     Grip(vertical, cell)
-                    BarItems(settings, bar, cell, tool, onTool, eraser, onEraser, history, objects, side, onPipette, onClear)
+                    BarItems(settings, bar, cell, tool, onTool, eraser, onEraser, history, objects, side, onPipette, onClear, lasso, onLasso, zoomOn, onZoom)
                     HideButton(cell, onHide)
                 }
             }
@@ -230,23 +237,31 @@ private fun HideButton(cell: Dp, onHide: () -> Unit) {
 private fun BarItems(
     settings: Settings, bar: BarState, cell: Dp, tool: ToolSelection, onTool: (ToolSelection) -> Unit, eraser: EraserSettings, onEraser: (EraserSettings) -> Unit,
     history: UndoRedo, objects: Boolean, side: BarSide, onPipette: (() -> Unit)?, onClear: (() -> Unit)?,
+    lasso: LassoSettings, onLasso: (LassoSettings) -> Unit, zoomOn: Boolean, onZoom: (() -> Unit)?,
 ) {
     for (item in settings.barConfig.items(objects)) key(item) {
         when {
-            item.tool != null -> BarTool(item.tool, cell, tool, onTool, eraser, onEraser, bar, side, settings, objects, onPipette, onClear)
+            item.tool != null -> BarTool(item.tool, cell, tool, onTool, eraser, onEraser, bar, side, settings, objects, onPipette, onClear, lasso, onLasso)
             item == BarItem.FAVORITES -> Favorites(settings, cell, tool, onTool, bar, side)
             item == BarItem.COLORS -> (tool.traits.slots ?: settings.quickColors).forEachIndexed { i, c ->
                 QuickColor(i, c, cell, tool.kind.hasColor && tool.color == c) { onTool(tool.withColor(c)) }
             }
-            item == BarItem.UNDO -> BarButton(R.drawable.ic_undo, "Отменить", "undo", cell, history.canUndo, history::undo)
-            item == BarItem.REDO -> BarButton(R.drawable.ic_redo, "Повторить", "redo", cell, history.canRedo, history::redo)
+            item == BarItem.UNDO -> BarButton(R.drawable.ic_undo, "Отменить", "undo", cell, history.canUndo, onClick = history::undo)
+            item == BarItem.REDO -> BarButton(R.drawable.ic_redo, "Повторить", "redo", cell, history.canRedo, onClick = history::redo)
+            item == BarItem.ZOOM && onZoom != null -> BarButton(R.drawable.ic_zoom_in, "Лупа письма", "zoom-button", cell, true, zoomOn, onZoom)
         }
     }
 }
 
 @Composable
-private fun BarButton(icon: Int, label: String, tag: String, cell: Dp, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(cell).testTag(tag)) {
+private fun BarButton(icon: Int, label: String, tag: String, cell: Dp, enabled: Boolean, on: Boolean = false, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick, enabled = enabled, modifier = Modifier.size(cell).semantics { if (on) selected = true }.testTag(tag),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            contentColor = if (on) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current,
+        ),
+    ) {
         Icon(painterResource(icon), contentDescription = label)
     }
 }
@@ -271,14 +286,14 @@ private fun QuickColor(i: Int, color: Int, cell: Dp, selected: Boolean, onClick:
 @Composable
 private fun BarTool(
     kind: ToolKind, cell: Dp, tool: ToolSelection, onTool: (ToolSelection) -> Unit, eraser: EraserSettings, onEraser: (EraserSettings) -> Unit, bar: BarState, side: BarSide,
-    settings: Settings, objects: Boolean, onPipette: (() -> Unit)?, onClear: (() -> Unit)?,
+    settings: Settings, objects: Boolean, onPipette: (() -> Unit)?, onClear: (() -> Unit)?, lasso: LassoSettings, onLasso: (LassoSettings) -> Unit,
 ) {
     val selected = tool.kind == kind
     var open by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf(false) }
     Box {
         IconButton(
-            onClick = { if (!selected) onTool(tool.pick(kind)) else if (kind.hasOptions) open = true },
+            onClick = { if (!selected) onTool(tool.pick(kind)) else if (kind.hasOptions || kind == ToolKind.LASSO) open = true },
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                 contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current,
@@ -290,6 +305,7 @@ private fun BarTool(
         }
         if (open) BarPopup(side, bar.metrics.margin, onDismiss = { open = false }) {
             if (kind == ToolKind.ERASER) EraserOptionsContent(eraser, onEraser, objects, onClear?.let { clear -> { open = false; clear() } })
+            else if (kind == ToolKind.LASSO) LassoOptionsContent(lasso, onLasso, objects)
             else ToolOptionsContent(
                 tool, onTool, onCustom = { open = false; custom = true }, onPipette = onPipette?.let { take -> { open = false; take() } },
                 onFavorite = if (FavoritePens.added(settings.favoritePens, tool) == settings.favoritePens) null else ({ settings.favoritePens = FavoritePens.added(settings.favoritePens, tool) }),

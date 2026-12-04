@@ -21,8 +21,11 @@ import app.wanki.ink.InkStroke
 import app.wanki.ink.InkTool
 import app.wanki.ink.PencilShade
 import app.wanki.ink.Smoothing
+import app.wanki.ink.Shape
+import app.wanki.ink.Shapes
 import app.wanki.ink.StraightLine
 import app.wanki.ink.StrokeSmoothing
+import app.wanki.ink.Vec
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -45,7 +48,18 @@ internal class InkTarget(
     val onReadTap: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
     /** A moved selection's centre stays inside this (world units). */
     val moveLimits: app.wanki.ink.InkRect? = null,
+    /** «Вставить место» on the page. */
+    val space: SpaceHost? = null,
 )
+
+/** A page «Вставить место» works on (world units): it knows its edges and what becomes of what no longer fits. */
+interface SpaceHost {
+    fun begin(y: Float)
+    /** The line is [dy] from where it began. */
+    fun move(dy: Float)
+    fun end()
+    fun cancel()
+}
 
 /** What a canvas asks of the screen around it: the toolbar at a point (screen px), the focus mode. */
 class CanvasCalls(
@@ -71,8 +85,8 @@ internal interface ScrubHandle {
     fun up()
 }
 
-/** A straight line held with the pen, in world coordinates, drawn instead of the stroke while the pen is still down. */
-internal data class LinePreview(val from: androidx.compose.ui.geometry.Offset, val to: androidx.compose.ui.geometry.Offset, val brush: InkBrush)
+/** The shape of a held stroke, in world coordinates (corner to corner), drawn instead of the stroke while the pen is still down. */
+internal data class ShapePreview(val line: List<Vec>, val brush: InkBrush)
 
 /**
  * All canvas input in one place, no mode buttons:
@@ -91,8 +105,10 @@ internal data class LinePreview(val from: androidx.compose.ui.geometry.Offset, v
  * - one eraser drag is one undo step ([InkLayer.beginErase]);
  * - with the lasso, a touch on the selection or its handles ([SelectionHandles]) moves, scales or turns it; the drag
  *   is shown live through [InkLayer.liveTransform] and becomes one undo step when it ends;
- * - holding the pen still for [StraightLine.HOLD_MS] at the end of a stroke straightens it into a line (canvases with a
- *   [viewport]); the line follows the pen until it lifts;
+ * - holding the pen still for [StraightLine.HOLD_MS] at the end of a stroke makes a clean shape of it, if it looks like one
+ *   ([Shapes], canvases with a [viewport]); until the pen lifts it resizes and turns the shape;
+ * - a quick zigzag of a pen over ink erases it ([Gestures]);
+ * - «Вставить место» ([ToolKind.SPACE]): a line, dragged down or up with everything below it ([SpaceHost]);
  * - a two-finger fling past 30 % of the width, with the page edge in view, calls [onPageSwipe] (pages of notebooks).
  */
 internal class InkInputHandler(
@@ -101,6 +117,11 @@ internal class InkInputHandler(
     var layer: InkLayer? = null
     var viewport: Viewport? = null
     var tool: ToolSelection = ToolSelection()
+        set(t) {
+            // a line that waits to be dragged goes with its tool
+            if (t.kind != ToolKind.SPACE && field.kind == ToolKind.SPACE && spacePointer < 0) layer?.space = null
+            field = t
+        }
     /** The tool before [tool] (for the pen's button). */
     var previous: ToolSelection = ToolSelection()
     var prefs: InputPrefs = InputPrefs()
@@ -112,6 +133,9 @@ internal class InkInputHandler(
     var reading: Boolean = false
     /** Pen gestures (scratch-out to erase). Off where every stroke is an answer (review cells). */
     var gestures: Boolean = false
+    var lasso: LassoSettings = LassoSettings()
+    /** «Вставить место»; null where there is none. */
+    var space: SpaceHost? = null
     /** Mode and size of the eraser; the radius is [EraserSize.radiusDp] on screen at any zoom. */
     var eraser: EraserSettings = EraserSettings()
     /** The eraser circle under the pen (screen px, radius px), null when not erasing. */
@@ -122,8 +146,8 @@ internal class InkInputHandler(
     var onViewGestureEnd: () -> Unit = {}
     /** A two-finger fling at the page edge: +1 next page, -1 previous. Null where pages do not turn. */
     var onPageSwipe: ((Int) -> Unit)? = null
-    /** The straight line being held (world coordinates and brush), null when no hold is active. */
-    var onLinePreview: (LinePreview?) -> Unit = {}
+    /** The shape being held (world coordinates and brush), null when no hold is active. */
+    var onShapePreview: (ShapePreview?) -> Unit = {}
     /** A finished «Скотч» gesture: its outline in world coordinates (the rectangle for [MaskGesture.RECT]). */
     var onMask: ((List<androidx.compose.ui.geometry.Offset>, MaskGesture) -> Unit)? = null
     /** A tap with the «Текст» tool (world coordinates). */
@@ -187,8 +211,10 @@ internal class InkInputHandler(
 
     private var capture: Capture? = null
 
-    // straight line: after a hold the in-progress stroke is cancelled and this line follows the pen
-    private var lineEnd: InkPoint? = null
+    // after a hold the in-progress stroke is cancelled; this shape, made with the pen at [shapeFrom], follows it
+    private var shape: Shape? = null
+    private var shapeFrom = Vec(0f, 0f)
+    private var shapeTo = Vec(0f, 0f)
     private val density get() = view.resources.displayMetrics.density
     private val holdCheck = Runnable { checkHold() }
     // a pen held still still sends moves (pressure and tilt noise): only a move out of the slop restarts the timer
@@ -214,6 +240,11 @@ internal class InkInputHandler(
     private var moveHandle = Handle.NONE
     private var moveStart = androidx.compose.ui.geometry.Offset.Zero
     private var moveBounds: app.wanki.ink.InkRect? = null
+
+    // «Вставить место»: where the line was drawn
+    private var spacePointer = -1
+    private var spaceY = 0f
+    private var spaceDragged = false
 
     // a tap with the «Текст» tool, or while reading
     private var tapPointer = -1
@@ -300,7 +331,7 @@ internal class InkInputHandler(
     /** The pen's button undoes: once for every press. */
     private fun pressButton(down: Boolean) {
         if (!buttonPress.state(down) || !enabled || reading) return
-        if (drawStroke != null || lineEnd != null || erasePointer >= 0 || movePointer >= 0) return
+        if (drawStroke != null || shape != null || erasePointer >= 0 || movePointer >= 0 || spacePointer >= 0) return
         val onTap = onTap
         if (onTap != null) onTap(Tap.TWO_FINGER) else if (!readOnly) layer?.undo()
     }
@@ -343,7 +374,7 @@ internal class InkInputHandler(
                 val tap = trackTapUp(event)
                 onUp(event)
                 // a pen stroke, eraser drag or move still open: undo now would race it, drop the tap
-                val busy = drawStroke != null || lineEnd != null || erasePointer >= 0 || movePointer >= 0
+                val busy = drawStroke != null || shape != null || erasePointer >= 0 || movePointer >= 0 || spacePointer >= 0
                 val onTap = onTap
                 if (tap != null && enabled && !busy) {
                     if (tap == Tap.FOUR_FINGER) onFocusTap?.invoke()
@@ -390,7 +421,7 @@ internal class InkInputHandler(
     /** On a canvas of several pages: the page under the point becomes the one this gesture works on, unless one is running. */
     private fun retarget(x: Float, y: Float) {
         val pick = pick ?: return
-        if (drawStroke != null || lineEnd != null || erasePointer >= 0 || lassoPointer >= 0 || movePointer >= 0) return
+        if (drawStroke != null || shape != null || erasePointer >= 0 || lassoPointer >= 0 || movePointer >= 0 || spacePointer >= 0) return
         val t = pick(x, y)
         target = t
         layer = t.layer
@@ -399,6 +430,7 @@ internal class InkInputHandler(
         onMask = t.onMask
         onText = t.onText
         onReadTap = t.onReadTap
+        space = t.space
     }
 
     /** A pen (or mouse) pointer anywhere in the event: fingers next to it are a resting hand, not a tap. */
@@ -485,6 +517,7 @@ internal class InkInputHandler(
                 inHand.isLasso -> startLasso(id, e.getX(i), e.getY(i))
                 inHand.kind == ToolKind.MASK -> startMask(id, e, i)
                 inHand.kind == ToolKind.TEXT -> startTap(e, i, id)
+                inHand.kind == ToolKind.SPACE -> startSpace(id, e.getX(i), e.getY(i))
                 else -> startDraw(v, e, id)
             }
             return
@@ -504,14 +537,14 @@ internal class InkInputHandler(
         val nav = viewport != null
         if (nav && fingerCount(e) >= 2) {
             // second finger: this is a pinch/pan, not writing
-            if ((drawStroke != null || lineEnd != null) && isFingerPointer(e, drawPointer)) cancelDraw(e)
+            if ((drawStroke != null || shape != null) && isFingerPointer(e, drawPointer)) cancelDraw(e)
             cancelFingerErase(e)
             cancelFingerSelect(e)
             if (tapPointer >= 0 && isFingerPointer(e, tapPointer)) tapPointer = -1
             startPinch(e)
             return
         }
-        if (drawStroke != null || lineEnd != null || erasePointer >= 0 || pinching) return
+        if (drawStroke != null || shape != null || erasePointer >= 0 || spacePointer >= 0 || pinching) return
         val fingerDraws = !readOnly && if (canvasRules) prefs.fingerWrites && StylusTracker.fingerDraws() && !isPalm(e, i) && !isCanceled(e)
         else !StylusTracker.isStylusActive(e.eventTime)
         if (!fingerDraws) {
@@ -525,6 +558,7 @@ internal class InkInputHandler(
             tool.isEraser -> startErase(id, e.getX(i), e.getY(i))
             tool.isLasso -> startLasso(id, e.getX(i), e.getY(i))
             tool.kind == ToolKind.MASK -> startMask(id, e, i)
+            tool.kind == ToolKind.SPACE -> startSpace(id, e.getX(i), e.getY(i))
             tool.kind == ToolKind.TEXT -> {
                 if (nav) startPan(id, e.getX(i), e.getY(i))
                 startTap(e, i, id)
@@ -676,9 +710,15 @@ internal class InkInputHandler(
             }
             return
         }
+        if (spacePointer >= 0) {
+            val i = e.findPointerIndex(spacePointer)
+            if (i >= 0) moveSpace(e.getY(i))
+            return
+        }
         if (lassoPointer >= 0) {
             val i = e.findPointerIndex(lassoPointer)
             if (i >= 0 && masking) moveMask(e.getX(i), e.getY(i), e.eventTime)
+            else if (i >= 0 && !circling && lasso.mode == LassoMode.RECT) layer?.lasso = rectangle(lassoFrom, world(e.getX(i), e.getY(i)))
             else if (i >= 0) layer?.let { l -> l.lasso = l.lasso.orEmpty() + world(e.getX(i), e.getY(i)) }
             return
         }
@@ -686,9 +726,9 @@ internal class InkInputHandler(
             val i = e.findPointerIndex(erasePointer)
             if (i >= 0) erase(e.getX(i), e.getY(i))
         }
-        lineEnd?.let {
+        if (shape != null) {
             val di = e.findPointerIndex(drawPointer)
-            if (di >= 0) moveLine(e, di)
+            if (di >= 0) moveShape(e, di)
         }
         drawStroke?.let { s ->
             val di = e.findPointerIndex(drawPointer)
@@ -761,12 +801,22 @@ internal class InkInputHandler(
                 l.lasso = null
                 if (circling) { if (!isCanceled(e) && l.eraseInside(around, eraser.target)) erasedSome() }
                 else if (masking) { if (!isCanceled(e)) onMask?.invoke(around, maskGesture) }
-                else l.selectInside(around)
+                else {
+                    l.selectInside(around, lasso)
+                    if (!l.hasSelection && !isCanceled(e)) l.circled = areaOf(around)
+                }
+            }
+        }
+        if (id == spacePointer) {
+            spacePointer = -1
+            if (isCanceled(e)) space?.cancel() else {
+                space?.end()
+                onStrokeFinished()
             }
         }
         if (id == erasePointer) liftEraser(penTap)
-        if (id == drawPointer && lineEnd != null) {
-            if (isCanceled(e)) clearLine() else commitLine(e)
+        if (id == drawPointer && shape != null) {
+            if (isCanceled(e)) clearShape() else commitShape(e)
             drawPointer = -1
         }
         if (id == drawPointer) {
@@ -823,6 +873,7 @@ internal class InkInputHandler(
         cancelDraw(e)
         drawPointer = -1
         if (movePointer >= 0) { movePointer = -1; layer?.cancelTransform() }
+        if (spacePointer >= 0) { spacePointer = -1; space?.cancel() }
         lassoPointer = -1
         layer?.lasso = null
         finishErase()
@@ -851,7 +902,48 @@ internal class InkInputHandler(
         masking = false
         circling = false
         lassoPointer = pointerId
-        layer?.let { it.clearSelection(); it.lasso = listOf(world(x, y)) }
+        lassoFrom = w
+        layer?.let { it.clearSelection(); it.lasso = listOf(w) }
+    }
+
+    /** Where a rectangle of the lasso began. */
+    private var lassoFrom = androidx.compose.ui.geometry.Offset.Zero
+
+    private fun rectangle(a: androidx.compose.ui.geometry.Offset, b: androidx.compose.ui.geometry.Offset) =
+        listOf(a, androidx.compose.ui.geometry.Offset(b.x, a.y), b, androidx.compose.ui.geometry.Offset(a.x, b.y), a)
+
+    /** What a lasso with nothing in it circled; null when it was a tap or a slip. */
+    private fun areaOf(around: List<androidx.compose.ui.geometry.Offset>): app.wanki.ink.InkRect? {
+        if (around.size < 3) return null
+        val r = app.wanki.ink.InkRect(around.minOf { it.x }, around.minOf { it.y }, around.maxOf { it.x }, around.maxOf { it.y })
+        val least = TOUCH_DP / 2 * density / (viewport?.scale ?: 1f)
+        return r.takeIf { it.width >= least && it.height >= least }
+    }
+
+    // --- «Вставить место»
+
+    private fun startSpace(pointerId: Int, x: Float, y: Float) {
+        val l = layer ?: return
+        val host = space ?: return
+        val at = world(x, y).y
+        // a line drawn before waits: a touch near it goes on with it
+        spaceY = l.space?.y?.takeIf { kotlin.math.abs(it - at) <= TOUCH_DP / 2 * density / (viewport?.scale ?: 1f) } ?: at
+        spacePointer = pointerId
+        spaceDragged = false
+        tapDownY = y
+        host.begin(spaceY)
+    }
+
+    /** Drawing the line sideways does not move it: only past the slop it goes with the pen. */
+    private fun moveSpace(y: Float) {
+        val slop = SPACE_SLOP_DP * density
+        if (!spaceDragged) {
+            if (abs(y - tapDownY) < slop) return
+            spaceDragged = true
+        }
+        val past = y - tapDownY - if (y > tapDownY) slop else -slop
+        val inside = abs(y - tapDownY) < slop
+        space?.move(if (inside) 0f else past / (viewport?.scale ?: 1f))
     }
 
     /** [EraserMode.AREA]: what is circled goes when the pen lifts. */
@@ -920,7 +1012,7 @@ internal class InkInputHandler(
 
     /** A still pen sends no moves, so the hold is checked by a timer that every move pushes back. */
     private fun scheduleHold() {
-        if (viewport == null || readOnly) return
+        if (viewport == null || readOnly || !prefs.shapes) return
         capture?.points?.lastOrNull()?.let { anchorX = it.x; anchorY = it.y }
         view.removeCallbacks(holdCheck)
         view.postDelayed(holdCheck, StraightLine.HOLD_MS)
@@ -937,51 +1029,59 @@ internal class InkInputHandler(
             scheduleHold() // too short or drifted: look again later
             return
         }
+        // not a shape: it stays as written, and is looked at again when the pen has moved on
+        val found = Shapes.recognize(c.points, SLOP_DP * density / scale, MIN_LENGTH_DP * density / scale) ?: return
         view.cancelStroke(s)
         drawStroke = null
-        lineEnd = c.points.last()
-        showLine()
+        shape = found
+        shapeFrom = c.points.last().let { Vec(it.x, it.y) }
+        shapeTo = shapeFrom
+        showShape()
     }
 
-    private fun moveLine(e: MotionEvent, i: Int) {
-        val c = capture ?: return
-        val base = layer?.timeBaseUptime?.takeIf { it >= 0 } ?: e.eventTime
+    private fun moveShape(e: MotionEvent, i: Int) {
         val w = world(e.getX(i), e.getY(i))
-        lineEnd = InkPoint(w.x, w.y, (e.eventTime - base).coerceAtLeast(c.points.last().timeMs))
-        showLine()
+        shapeTo = Vec(w.x, w.y)
+        showShape()
     }
 
-    private fun showLine() {
+    /** The shape as the pen has dragged it; a pen that only trembles changes nothing. */
+    private fun draggedShape(): Shape? {
+        val s = shape ?: return null
+        val still = (shapeTo - shapeFrom).length <= SLOP_DP / 2 * density / (viewport?.scale ?: 1f)
+        return if (still) s else s.dragged(shapeFrom, shapeTo)
+    }
+
+    private fun showShape() {
         val c = capture ?: return
-        val end = lineEnd ?: return
-        val a = c.points.first()
-        onLinePreview(LinePreview(androidx.compose.ui.geometry.Offset(a.x, a.y), androidx.compose.ui.geometry.Offset(end.x, end.y), c.brush))
+        val s = draggedShape() ?: return
+        onShapePreview(ShapePreview(s.outline(c.brush.size), c.brush))
     }
 
-    private fun clearLine() {
-        if (lineEnd == null) return
-        lineEnd = null
-        onLinePreview(null)
+    private fun clearShape() {
+        if (shape == null) return
+        shape = null
+        onShapePreview(null)
     }
 
-    /** The pen lifted after a hold: the line replaces the stroke, as one undo step. */
-    private fun commitLine(e: MotionEvent) {
+    /** The pen lifted after a hold: the shape replaces the stroke, as one undo step. */
+    private fun commitShape(e: MotionEvent) {
         val c = capture
-        val end = lineEnd
         val l = layer
         val i = e.findPointerIndex(drawPointer)
-        if (i >= 0) moveLine(e, i)
-        val last = lineEnd ?: end
-        clearLine()
+        if (i >= 0) moveShape(e, i)
+        val made = draggedShape()
+        clearShape()
         capture = null
-        if (c == null || last == null || l == null || c.points.isEmpty()) return
-        l.add(StraightLine.line(c.stroke(), last))
+        if (c == null || made == null || l == null || c.points.isEmpty()) return
+        val base = l.timeBaseUptime.takeIf { it >= 0 } ?: e.eventTime
+        l.add(made.stroke(c.stroke(), e.eventTime - base))
         onStrokeFinished()
     }
 
     private fun cancelDraw(e: MotionEvent) {
         drawStroke?.let { view.cancelStroke(it, e) }
-        clearLine()
+        clearShape()
         view.removeCallbacks(holdCheck)
         capture = null
         drawStroke = null
@@ -1053,6 +1153,10 @@ internal class InkInputHandler(
 
     /** A finger lasso or selection drag that turned out to be a pinch or a tap: drop it without an undo step. */
     private fun cancelFingerSelect(e: MotionEvent) {
+        if (spacePointer >= 0 && isFingerPointer(e, spacePointer)) {
+            spacePointer = -1
+            space?.cancel()
+        }
         if (movePointer >= 0 && isFingerPointer(e, movePointer)) {
             movePointer = -1
             layer?.cancelTransform()
@@ -1137,11 +1241,12 @@ internal class InkInputHandler(
         val l = layer ?: return
         if (c.points.isEmpty()) return
         val stroke = c.stroke()
-        if (gestures && Gestures.isScratchOut(stroke)) {
-            val hit = Gestures.scratchedStrokes(stroke, l.strokes)
-            if (hit.isNotEmpty()) {
-                l.removeAt(hit)
-                Log.d(TAG, "scratch-out erased ${hit.size} strokes")
+        // markers and highlighters go back and forth to fill
+        val scratches = gestures && prefs.scratchOut && c.brush.kind != BrushKind.MARKER && c.brush.kind != BrushKind.HIGHLIGHTER
+        if (scratches && Gestures.isScratchOut(stroke)) {
+            val erased = l.scratchOut(stroke)
+            if (erased > 0) {
+                Log.d(TAG, "scratch-out erased $erased strokes")
                 onStrokeFinished()
                 return
             }
@@ -1223,6 +1328,8 @@ internal class InkInputHandler(
         const val TAG = "WankiInk"
         const val SLOP_DP = 6f
         const val MIN_LENGTH_DP = 24f
+        /** «Вставить место»: how far the pen goes before the line does. */
+        const val SPACE_SLOP_DP = 12f
         const val TOUCH_DP = 48f
         const val TAP_MS = 400L
         /** Events come late: a second touch made in time may be told after it. */

@@ -55,6 +55,7 @@ import app.wanki.data.NotebookEntity
 import app.wanki.data.PageEntity
 import app.wanki.data.PageLineEntity
 import app.wanki.recognition.LineMatch
+import app.wanki.recognition.MovedLines
 import app.wanki.recognition.PageRecognizer
 import app.wanki.recognition.SearchText
 import kotlinx.coroutines.sync.Mutex
@@ -76,6 +77,7 @@ import app.wanki.input.LoadedInk
 import app.wanki.input.OpenTrace
 import app.wanki.input.InkSurface
 import app.wanki.input.EraserSettings
+import app.wanki.input.LassoSettings
 import app.wanki.input.EraserTarget
 import app.wanki.input.InkSection
 import app.wanki.input.ToolSelection
@@ -192,6 +194,14 @@ class PageTools(private val settings: Settings, notebookKind: String) {
         eraser = e
         settings.setEraser(section, e)
     }
+
+    var lasso by mutableStateOf(settings.lasso(section))
+        private set
+
+    fun selectLasso(l: LassoSettings) {
+        lasso = l
+        settings.setLasso(section, l)
+    }
 }
 
 /**
@@ -208,11 +218,16 @@ class PageUiState {
     var textTap by mutableStateOf<TextTap?>(null)
     /** An address tapped while reading: opened by the screen. */
     var link by mutableStateOf<String?>(null)
+    /** «Лупа письма» is open. */
+    var zoomBox by mutableStateOf(false)
+
+    /** «Вставить место» pushed things off the page, whose saves are held until the next one has them; null: there are no next pages. */
+    var carry: ((PageEditorState, InkLayer.Spaced) -> Unit)? = null
 
     companion object {
         val Saver = androidx.compose.runtime.saveable.listSaver<PageUiState, Boolean>(
-            save = { listOf(it.showText, it.showPaper) },
-            restore = { PageUiState().apply { showText = it[0]; showPaper = it[1] } },
+            save = { listOf(it.showText, it.showPaper, it.zoomBox) },
+            restore = { PageUiState().apply { showText = it[0]; showPaper = it[1]; zoomBox = it.getOrElse(2) { false } } },
         )
     }
 }
@@ -398,8 +413,12 @@ class PageEditorState(
     }
     val tool: ToolSelection get() = tools.tool
     val eraser: EraserSettings get() = tools.eraser
+    val lasso: LassoSettings get() = tools.lasso
+    /** «Вставить место». */
+    internal val space = PageSpace(this)
     fun selectTool(t: ToolSelection) = tools.selectTool(t)
     fun selectEraser(e: EraserSettings) = tools.selectEraser(e)
+    fun selectLasso(l: LassoSettings) = tools.selectLasso(l)
     val previousTool: ToolSelection get() = tools.previous
     /** The tool before the one in hand is taken again. */
     fun toolBack() = tools.back()
@@ -851,6 +870,20 @@ class PageEditorState(
         return true
     }
 
+    /** The stored picture [media] of the page's [area], a little aside of it, as large; selected. */
+    fun insertPictureAt(media: String, area: InkRect): Boolean {
+        if (!objectsEditable) return false
+        val b = bounds
+        val x = if (infinite) area.left + PICTURE_ASIDE else (area.left + PICTURE_ASIDE).coerceAtMost(b.right - area.width).coerceAtLeast(b.left)
+        val y = if (infinite) area.top + PICTURE_ASIDE else (area.top + PICTURE_ASIDE).coerceAtMost(b.bottom - area.height).coerceAtLeast(b.top)
+        val o = PageObject(
+            PageObject.newId(), PageObjectKind.IMAGE, x, y, area.width, area.height, 0f, layer.nextZ(), "", ToolSelection.DEFAULT_INK, 0f, media,
+        )
+        layer.addObject(o)
+        selectObject(o.id)
+        return true
+    }
+
     /** Tape masks shown open; view state only, so every mask opens closed. */
     var openMasks by mutableStateOf(emptySet<String>())
 
@@ -884,6 +917,34 @@ class PageEditorState(
         return true
     }
 
+    /** The rows of [lines] as they were before a move, so undoing it finds them (and their corrections) again. */
+    private var movedFrom: List<PageLineEntity> = emptyList()
+
+    /** Lines moved as a whole ([moved], by [dy]; [before]: all strokes as they were): they keep their text and corrections. */
+    internal fun linesMoved(before: List<InkStroke>, moved: List<Pair<InkStroke, InkStroke>>, dy: Float) {
+        if (lines.isEmpty() || moved.isEmpty()) return
+        graph.appScope.launch {
+            try {
+                linesLock.withLock {
+                    val rows = ui { lines }
+                    val next = withContext(Dispatchers.Default) {
+                        val to = java.util.IdentityHashMap<InkStroke, InkStroke>().apply { moved.forEach { (a, b) -> put(a, b) } }
+                        MovedLines.follow(rows, PageRecognizer.lines(before), layer::strokeKey, to::get, dy)
+                    }
+                    ui {
+                        // the stored lines follow with the next recognition; until then they are only out of place
+                        movedFrom = (movedFrom + rows).associateBy { it.lineKey }.values.toList().takeLast(MOVED_LINES)
+                        lines = next
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Wanki", "page ${page.id}: lines not moved", e) // they are read again
+            }
+        }
+    }
+
     private fun joined(l: List<PageLineEntity>) = l.sortedBy { it.lineIndex }.joinToString("\n") { it.shown }
 
     suspend fun recognizeIfDirty() {
@@ -903,12 +964,13 @@ class PageEditorState(
     private suspend fun recognizeNow() {
         val v = layer.version
         val strokes: List<InkStroke> = layer.strokes.toList()
-        val before = lines
+        val before = linesLock.withLock { lines }
+        val undone = before.mapTo(HashSet()) { it.lineKey }.let { known -> movedFrom.filter { it.lineKey !in known } }
         recognizing = true
         val result = try {
             // segmentation and key hashing of a big page stay off the main thread
             withContext(Dispatchers.Default) {
-                PageRecognizer(graph.lineRecognizer).recognize(strokes, layer::strokeKey, before, notebook.language, page.id)
+                PageRecognizer(graph.lineRecognizer).recognize(strokes, layer::strokeKey, before + undone, notebook.language, page.id)
             }
         } finally {
             recognizing = false
@@ -1098,8 +1160,11 @@ class PageEditorState(
 /** Header actions shared by every page screen. «Бумага…» only makes sense for sheets, not for boards. */
 fun PageEditorState.paperAction(enabled: Boolean = true) = HeaderAction(R.drawable.ic_article, "Бумага…", "menu-template", enabled) { showPaper = true }
 fun PageEditorState.fitAction() = HeaderAction(R.drawable.ic_fit_screen, "Вписать", "fit") { viewport.fitWidth() }
+/** How many rows of moved lines are remembered for undoing it. */
+private const val MOVED_LINES = 400
 private const val TEXT_BLOCK_WIDTH = 600f
 private const val PICTURE_BOX = 600f
+private const val PICTURE_ASIDE = 24f
 /** Kept free to the right of a text block, and the least width of one (world units). */
 private const val TEXT_MARGIN = 24f
 private const val TEXT_MIN_WIDTH = 160f
@@ -1126,7 +1191,7 @@ internal fun PageEffects(state: PageEditorState, keepView: Boolean = true) {
     LaunchedEffect(state.layer.version, state.layer.strokesRev, state.layer.objectsRev, state.pageSize, state.loaded) {
         if (state.loaded) state.refreshBounds()
     }
-    LaunchedEffect(state, state.locked) { if (state.locked) state.layer.clearSelection() }
+    LaunchedEffect(state, state.locked) { if (state.locked) { state.layer.clearSelection(); state.layer.space = null } }
     // version only changes when a gesture ends: save each one; recognize after a pause
     LaunchedEffect(state.layer.version, state.loaded) {
         if (!state.loaded) return@LaunchedEffect
@@ -1210,6 +1275,8 @@ fun PageEditor(
             onText = if (state.objectsAllowed) state::onText else null,
             onReadTap = state::onReadTap,
             calls = calls,
+            lasso = state.lasso,
+            space = state.space,
             modifier = Modifier.fillMaxSize().testTag("page-canvas"),
             background = {
                 if (state.infinite) drawBoard(state.viewport.visibleWorld(), state.viewport.scale, paint)
@@ -1267,6 +1334,8 @@ internal fun PageChrome(
     bookmark: BookmarkEntity? = null,
     /** «Править»: shown while the pages are for reading only. */
     onUnlock: (() -> Unit)? = null,
+    /** Something is written on the page [state] other than on the canvas (in the zoom box). */
+    onUsed: (PageEditorState) -> Unit = {},
     canvas: @Composable BoxScope.(CanvasCalls) -> Unit,
 ) {
     val context = LocalContext.current
@@ -1313,10 +1382,17 @@ internal fun PageChrome(
     val back = rememberGuardedBack(savers, onBack)
     BackHandler(focus.on) { focus.on = false }
     BackHandler(state.pipette) { state.pipette = false }
+    var snapshot by remember(state) { mutableStateOf<InkRect?>(null) }
+    // lines to write on are on sheets only
+    val zoomAllowed = barAllowed && state.objectsAllowed && !state.infinite && state.loaded
+    val zoom = if (zoomAllowed && state.ui.zoomBox) remember(state) { ZoomBoxState(state, settings) } else null
+    BackHandler(zoom != null) { state.ui.zoomBox = false }
 
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 600.dp
         val sheetMax = maxHeight / 2
+        // the page stays the larger part
+        val zoomHeight = (maxHeight * 0.3f).coerceIn(120.dp, 260.dp)
         val canDock = maxWidth >= PANEL_DOCK_MIN
         val panelButton = panel?.let { HeaderAction(R.drawable.ic_side_panel, "Панель тетради", "side-panel-button") { it.state.toggle(canDock) } }
         Column(Modifier.fillMaxSize()) {
@@ -1344,6 +1420,8 @@ internal fun PageChrome(
             )) + (if (!state.writable) emptyList() else listOf(
                 HeaderAction(R.drawable.ic_edit, if (settings.fingerWrites) "Не писать пальцем" else "Писать пальцем", "menu-finger") { settings.fingerWrites = !settings.fingerWrites },
                 HeaderAction(R.drawable.ic_ink_eraser, "Очистить страницу", "menu-clear-page") { clearPage(graph, undo, scope, state, null) },
+            )) + (if (!zoomAllowed) emptyList() else listOf(
+                HeaderAction(R.drawable.ic_zoom_in, if (zoom != null) "Закрыть лупу письма" else "Лупа письма", "menu-zoom-box") { state.ui.zoomBox = !state.ui.zoomBox },
             )) + HeaderAction(R.drawable.ic_settings, "Панель и перо…", "menu-editor-settings") { editorSettings = true }
             if (!focus.on) EditorHeader(
                 title, subtitle, wide, onBack = back, nav = nav, leading = panelButton.takeIf { wide },
@@ -1361,8 +1439,14 @@ internal fun PageChrome(
                     onEditText = if (state.objectsAllowed) ({ id -> insert.editing = id }) else null,
                     cardSource = state.cardSource(),
                     onOutline = onOutlineSelection,
+                    onSnapshot = { snapshot = state.layer.selectionBounds()?.let { snapshotArea(it, if (state.infinite) null else state.bounds) } },
                 )
             }
+            val circled = state.layer.circled
+            if (circled != null && !state.layer.hasSelection && state.tool.isLasso && state.writable) AreaBar(
+                onSnapshot = { snapshot = snapshotArea(circled, if (state.infinite) null else state.bounds, pad = 0f) },
+                onClose = { state.layer.circled = null }, Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            )
             if (state.readOnly) {
                 Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -1378,11 +1462,14 @@ internal fun PageChrome(
                     if (panel != null && panel.state.docked(canDock) && !focus.on) PanelDocked(panel)
                     Box(Modifier.weight(1f).fillMaxSize().onSizeChanged { bar.area = it }) {
                         Box(Modifier.fillMaxSize().panelEdgeSwipe(panel != null && !focus.on && !panel.state.isOpen(canDock)) { panel?.state?.open(canDock) }) { canvas(calls) }
+                        if (zoom != null) ZoomFrameOverlay(zoom)
                         if (barShown) FloatingToolbar(
                             bar, settings, state.tool, state::selectTool, state.eraser, state::selectEraser, history ?: state.history, state.objectsAllowed, compact = !wide,
                             onHide = { showBar(false) },
                             onPipette = { state.pipette = true },
                             onClear = { clearPage(graph, undo, scope, state, state.eraser.target.takeUnless { it == EraserTarget.INK }) },
+                            lasso = state.lasso, onLasso = state::selectLasso,
+                            zoomOn = zoom != null, onZoom = if (zoomAllowed) ({ state.ui.zoomBox = !state.ui.zoomBox }) else null,
                         )
                         if (barAllowed && state.pipette) PipetteHint(onCancel = { state.pipette = false }, Modifier.align(Alignment.TopCenter))
                     }
@@ -1393,6 +1480,9 @@ internal fun PageChrome(
                     }
                 }
                 if (panel != null && !focus.on) PanelOverlay(panel, canDock)
+            }
+            if (zoom != null) androidx.compose.runtime.key(zoom) {
+                ZoomBox(zoom, history ?: state.history, zoomHeight, onUsed = { onUsed(state) }, onClose = { state.ui.zoomBox = false })
             }
             if (focus.on || wide || (panelButton == null && nav == null)) Unit
             else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1468,6 +1558,13 @@ internal fun PageChrome(
             },
             confirmButton = { TextButton(onClick = { state.showPaper = false }) { Text("Закрыть") } },
         )
+    }
+    val paper = AppTheme.tokens.page
+    snapshot?.let { area ->
+        SnapshotDialog(onPage = state.objectsAllowed, onPick = { to ->
+            snapshot = null
+            takeSnapshot(context.applicationContext, graph, undo, state, area, to, paper)
+        }, onDismiss = { snapshot = null })
     }
     if (editorSettings) EditorSettingsDialog(settings, onDismiss = { editorSettings = false })
     var pageCard by remember { mutableStateOf<Pair<String, String?>?>(null) }
@@ -1601,7 +1698,7 @@ private fun InsertDialogs(state: PageEditorState, insert: InsertUi) {
 }
 
 @Composable
-private fun PictureSource(label: String, icon: Int, tag: String, onClick: () -> Unit) {
+internal fun PictureSource(label: String, icon: Int, tag: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) {
         androidx.compose.material3.Icon(painterResource(icon), contentDescription = null)
         Text(label, modifier = Modifier.padding(start = 12.dp).weight(1f))

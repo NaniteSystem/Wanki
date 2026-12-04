@@ -6,8 +6,11 @@ import app.wanki.ink.LineStyle
 import app.wanki.ink.Smoothing
 import kotlin.math.roundToInt
 
-/** [MASK] = «Скотч»: draws tape masks, [TEXT] puts text blocks where it taps (page objects, on notebook pages). */
-enum class ToolKind { PEN, MARKER, HIGHLIGHTER, ERASER, LASSO, MASK, TEXT;
+/**
+ * [MASK] = «Скотч»: draws tape masks, [TEXT] puts text blocks where it taps (page objects, on notebook pages), [SPACE] =
+ * «Вставить место»: moves what is below a line.
+ */
+enum class ToolKind { PEN, MARKER, HIGHLIGHTER, ERASER, LASSO, MASK, TEXT, SPACE;
 
     /** Leaves ink: it has a colour, a width and an opacity. */
     val draws: Boolean get() = this == PEN || this == MARKER || this == HIGHLIGHTER

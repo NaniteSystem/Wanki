@@ -71,6 +71,11 @@ fun InkSurface(
     onText: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
     onReadTap: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
     calls: CanvasCalls? = null,
+    lasso: LassoSettings = LassoSettings(),
+    /** «Вставить место»; null where there is none. */
+    space: SpaceHost? = null,
+    /** A two- or three-finger tap; null: undo and redo on the [layer]. */
+    onTap: ((Tap) -> Unit)? = null,
     overlay: DrawScope.() -> Unit = {},
 ) {
     // made at first use: canvases with tiles never draw strokes one by one
@@ -80,13 +85,13 @@ fun InkSurface(
     val tiles = if (viewport != null) remember(layer) { InkTiles(layer, scope) } else null
     if (tiles != null) {
         DisposableEffect(tiles) { onDispose { tiles.dispose() } }
-        LaunchedEffect(tiles) { snapshotFlow { layer.selection.toList() }.collect { tiles.exclude(it) } }
+        LaunchedEffect(tiles) { snapshotFlow { layer.selection + layer.lifted }.collect { tiles.exclude(it) } }
     }
     val started by rememberUpdatedState(onStrokeStarted)
     val finished by rememberUpdatedState(onStrokeFinished)
     val viewEnded by rememberUpdatedState(onViewGestureEnd)
     var cursor by remember { mutableStateOf<EraserCursor?>(null) }
-    var line by remember { mutableStateOf<LinePreview?>(null) }
+    var held by remember { mutableStateOf<ShapePreview?>(null) }
     val swiped by rememberUpdatedState(onPageSwipe)
     val masked by rememberUpdatedState(onMask)
     val textTapped by rememberUpdatedState(onText)
@@ -118,7 +123,7 @@ fun InkSurface(
                 }
                 if (layer.objects.isNotEmpty()) drawObjects(layer, objectPainter, scale, masks = true, openMasks)
                 drawSelection(layer, scale, touchPx)
-                line?.let { drawLinePreview(it) }
+                held?.let { drawShapePreview(it) }
             }
             if (!readOnly && !reading) drawHandles(layer, scale, ox, oy, touchPx, scaleIcon, rotateIcon)
             overlay()
@@ -160,7 +165,10 @@ fun InkSurface(
                     it.onStrokeStarted = { started() }
                     it.onStrokeFinished = { finished() }
                     it.onViewGestureEnd = { viewEnded() }
-                    it.onLinePreview = { p -> line = p }
+                    it.onShapePreview = { p -> held = p }
+                    it.lasso = lasso
+                    it.space = space
+                    it.onTap = onTap
                     it.onMask = if (onMask != null) ({ pts, g -> masked?.invoke(pts, g) }) else null
                     it.onText = if (onText != null) ({ p -> textTapped?.invoke(p) }) else null
                     it.onReadTap = { p -> readTapped?.invoke(p) }
@@ -172,8 +180,8 @@ fun InkSurface(
     }
 }
 
-/** The held straight line, in the stroke's own brush (highlighter translucent). */
-internal fun DrawScope.drawLinePreview(p: LinePreview) {
+/** The held shape, in the stroke's own brush (highlighter translucent). */
+internal fun DrawScope.drawShapePreview(p: ShapePreview) {
     val color = androidx.compose.ui.graphics.Color(p.brush.color)
     val w = p.brush.size
     // as BrushFamilies spaces them
@@ -182,10 +190,15 @@ internal fun DrawScope.drawLinePreview(p: LinePreview) {
         app.wanki.ink.LineStyle.DASHED -> floatArrayOf(w, w * 2.4f)
         app.wanki.ink.LineStyle.DOTTED -> floatArrayOf(0.01f, w * 2.4f)
     }
-    drawLine(
-        if (p.brush.kind == app.wanki.ink.BrushKind.HIGHLIGHTER) color.copy(alpha = color.alpha * 0.4f) else color,
-        p.from, p.to, strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        pathEffect = gaps?.let { androidx.compose.ui.graphics.PathEffect.dashPathEffect(it) },
+    val path = androidx.compose.ui.graphics.Path().apply {
+        p.line.forEachIndexed { i, v -> if (i == 0) moveTo(v.x, v.y) else lineTo(v.x, v.y) }
+    }
+    drawPath(
+        path, if (p.brush.kind == app.wanki.ink.BrushKind.HIGHLIGHTER) color.copy(alpha = color.alpha * 0.4f) else color,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(
+            w, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            pathEffect = gaps?.let { androidx.compose.ui.graphics.PathEffect.dashPathEffect(it) },
+        ),
     )
 }
 
@@ -228,6 +241,33 @@ internal fun DrawScope.drawObjects(layer: InkLayer, painter: PageObjectPainter, 
     }
 }
 
+/** The line of «Вставить место» and where it has been dragged to; the place between them is tinted. */
+private fun DrawScope.drawSpace(s: InkLayer.Space, scale: Float, w: Float, dash: androidx.compose.ui.graphics.PathEffect) {
+    fun line(y: Float, effect: androidx.compose.ui.graphics.PathEffect?) =
+        drawLine(SelectionColor, androidx.compose.ui.geometry.Offset(s.left, y), androidx.compose.ui.geometry.Offset(s.right, y), w, pathEffect = effect)
+    if (s.dy != 0f) {
+        drawRect(
+            SelectionColor.copy(alpha = 0.08f), androidx.compose.ui.geometry.Offset(s.left, minOf(s.y, s.y + s.dy)),
+            androidx.compose.ui.geometry.Size(s.right - s.left, kotlin.math.abs(s.dy)),
+        )
+        line(s.y, dash)
+    }
+    val y = s.y + s.dy
+    line(y, null)
+    // it can be pulled both ways
+    val c = (s.left + s.right) / 2
+    val a = 10f / scale
+    for (dir in listOf(-1f, 1f)) drawPath(
+        androidx.compose.ui.graphics.Path().apply {
+            moveTo(c - a, y + dir * a * 0.6f)
+            lineTo(c + a, y + dir * a * 0.6f)
+            lineTo(c, y + dir * a * 1.8f)
+            close()
+        },
+        SelectionColor,
+    )
+}
+
 /** Lasso path while drawing it, then a dashed frame around the selection (world coordinates), turned with a running drag. */
 internal fun DrawScope.drawSelection(layer: InkLayer, scale: Float, touchPx: Float) {
     val w = 2f / scale
@@ -238,6 +278,13 @@ internal fun DrawScope.drawSelection(layer: InkLayer, scale: Float, touchPx: Flo
             for (p in pts.drop(1)) lineTo(p.x, p.y)
         }
         drawPath(path, SelectionColor, style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = dash))
+    }
+    layer.space?.let { drawSpace(it, scale, w, dash) }
+    layer.circled?.let { r ->
+        val at = androidx.compose.ui.geometry.Offset(r.left, r.top)
+        val size = androidx.compose.ui.geometry.Size(r.width, r.height)
+        drawRect(SelectionColor.copy(alpha = 0.08f), at, size)
+        drawRect(SelectionColor, at, size, style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = dash))
     }
     val b = layer.selectionBounds() ?: return
     val f = SelectionHandles.frame(b, scale, touchPx)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -64,6 +65,9 @@ import app.wanki.input.ColorPalette
 import app.wanki.input.Palettes
 import app.wanki.graph
 import app.wanki.input.InkLayer
+import app.wanki.input.LassoMode
+import app.wanki.input.LassoSettings
+import app.wanki.input.LassoTarget
 import app.wanki.input.ToolKind
 import app.wanki.input.ToolSelection
 import app.wanki.ui.theme.AppTheme
@@ -79,6 +83,7 @@ internal fun ToolKind.icon() = when (this) {
     ToolKind.LASSO -> R.drawable.ic_lasso_select
     ToolKind.MASK -> R.drawable.ic_tape
     ToolKind.TEXT -> R.drawable.ic_text_fields
+    ToolKind.SPACE -> R.drawable.ic_expand
 }
 
 internal fun ToolKind.label() = when (this) {
@@ -89,6 +94,7 @@ internal fun ToolKind.label() = when (this) {
     ToolKind.LASSO -> "Лассо"
     ToolKind.MASK -> "Скотч"
     ToolKind.TEXT -> "Текст"
+    ToolKind.SPACE -> "Вставить место"
 }
 
 internal val ToolKind.hasOptions get() = hasColor || this == ToolKind.ERASER
@@ -199,6 +205,36 @@ private fun EraserTarget.label() = when (this) {
     EraserTarget.HIGHLIGHTER -> "Только выделитель"
     EraserTarget.TAPE -> "Только скотч"
     EraserTarget.PICTURES -> "Только картинки"
+}
+
+private fun LassoTarget.label() = when (this) {
+    LassoTarget.WRITING -> "Почерк"
+    LassoTarget.TEXT -> "Текст"
+    LassoTarget.PICTURES -> "Картинки"
+    LassoTarget.SHAPES -> "Фигуры"
+    LassoTarget.TAPE -> "Скотч"
+}
+
+/** How the lasso is drawn and what it takes ([objects]: the page has text blocks, pictures and tape). */
+@Composable
+internal fun LassoOptionsContent(lasso: LassoSettings, onLasso: (LassoSettings) -> Unit, objects: Boolean) {
+    Column(Modifier.testTag("lasso-options").padding(horizontal = 8.dp).width(IntrinsicSize.Max)) {
+        for ((m, name) in listOf(LassoMode.FREE to "Свободное лассо", LassoMode.RECT to "Прямоугольник")) {
+            EraserChoice("lasso-${m.name}", name, lasso.mode == m, null) { onLasso(lasso.copy(mode = m)) }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        Text("Что выделять", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+        for (t in LassoTarget.entries) if (objects || t == LassoTarget.WRITING || t == LassoTarget.SHAPES) {
+            val on = t in lasso.targets
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox) { onLasso(lasso.with(t, it)) }.testTag("lasso-target-${t.name}"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(on, onCheckedChange = null)
+                Text(t.label(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
+    }
 }
 
 private fun EraserSize.label() = when (this) {

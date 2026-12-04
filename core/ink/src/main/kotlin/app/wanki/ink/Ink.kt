@@ -76,6 +76,8 @@ data class InkStroke(
     val points: List<InkPoint>,
     val tool: InkTool = InkTool.UNKNOWN,
     val brush: InkBrush = InkBrush.DEFAULT,
+    /** The clean shape the stroke was turned into ([Shapes]); null: it is as it was written. */
+    val shape: ShapeKind? = null,
 ) {
     val startTimeMs: Long get() = points.firstOrNull()?.timeMs ?: 0
     val endTimeMs: Long get() = points.lastOrNull()?.timeMs ?: 0

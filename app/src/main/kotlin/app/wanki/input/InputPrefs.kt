@@ -24,6 +24,10 @@ data class InputPrefs(
     val leftHanded: Boolean = false,
     /** A line is as wide on screen at any zoom. */
     val sizeOnScreen: Boolean = false,
+    /** A quick zigzag over ink erases it. */
+    val scratchOut: Boolean = true,
+    /** Holding the pen still at the end of a stroke makes a clean shape of it. */
+    val shapes: Boolean = true,
 )
 
 /** A press of the pen's button, once, however often its state is told. Pure. */

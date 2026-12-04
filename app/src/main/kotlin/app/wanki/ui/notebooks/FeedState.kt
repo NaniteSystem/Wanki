@@ -30,10 +30,10 @@ import app.wanki.input.FeedWindow
 import app.wanki.input.Handle
 import app.wanki.input.InkTarget
 import app.wanki.input.InkTiles
-import app.wanki.input.LinePreview
 import app.wanki.input.OpenTrace
 import app.wanki.input.ScrubHandle
 import app.wanki.input.SelectionHandles
+import app.wanki.input.ShapePreview
 import app.wanki.input.Tap
 import app.wanki.input.TilePool
 import app.wanki.ui.common.PageGeometry
@@ -85,8 +85,8 @@ class FeedState(
     /** The page written on last. */
     var lastUsed by mutableStateOf<String?>(null)
         private set
-    /** The straight line being held, on [lastUsed]. */
-    internal var line by mutableStateOf<LinePreview?>(null)
+    /** The shape being held, on [lastUsed]. */
+    internal var held by mutableStateOf<ShapePreview?>(null)
 
     /** A stroke was written on a page. */
     var onWritten: (PageEditorState, InkStroke) -> Unit = { _, _ -> }
@@ -257,7 +257,7 @@ class FeedState(
 
     private fun target(p: FeedPage) = InkTarget(
         p.state.page.id, p.state.layer, p.state.viewport, p.state.loaded && !p.state.readOnly && !p.state.retired && !locked,
-        p.state::onMask, p.state::onText, p.state::onReadTap, p.state.bounds,
+        p.state::onMask, p.state::onText, p.state::onReadTap, p.state.bounds, p.state.space,
     )
 
     /** Writing, erasing or selecting starts on a page: a selection on another one is over. */
@@ -265,7 +265,17 @@ class FeedState(
         val id = t.key ?: return
         lastUsed = id
         viewport.release()
-        for (p in loaded.values) if (p.state.page.id != id && p.state.layer.hasSelection) p.state.layer.clearSelection()
+        for (p in loaded.values) if (p.state.page.id != id) {
+            val l = p.state.layer
+            if (l.hasSelection || l.circled != null) l.clearSelection()
+            l.space = null // a line that waited there
+        }
+    }
+
+    /** The page [id] is written on in the zoom box. */
+    internal fun used(id: String) {
+        lastUsed = id
+        viewport.release()
     }
 
     internal fun onTap(t: Tap) = when (t) {

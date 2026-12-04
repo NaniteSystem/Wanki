@@ -36,6 +36,7 @@ object InkCodec {
     private const val TAG_PRESSURE = 2
     private const val TAG_SHARPNESS = 3
     private const val TAG_ANGLE = 4
+    private const val TAG_SHAPE = 5
     private val TILT_RANGE = (PI / 2).toFloat()
     private val ORIENTATION_RANGE = (2 * PI).toFloat()
 
@@ -73,11 +74,12 @@ object InkCodec {
                 quantize(p.orientationRadians, ORIENTATION_RANGE).let { writeSigned(out, it - por); por = it }
             }
         }
-        writeExtras(out, s.brush)
+        writeExtras(out, s)
         return out.toByteArray()
     }
 
-    private fun writeExtras(out: ByteArrayOutputStream, b: InkBrush) {
+    private fun writeExtras(out: ByteArrayOutputStream, s: InkStroke) {
+        val b = s.brush
         fun extra(tag: Int, value: Int) {
             out.write(tag)
             out.write(1)
@@ -87,12 +89,14 @@ object InkCodec {
         if (percent(b.pressure) != percent(InkBrush.DEFAULT_PRESSURE)) extra(TAG_PRESSURE, percent(b.pressure))
         if (percent(b.sharpness) != 0) extra(TAG_SHARPNESS, percent(b.sharpness))
         if (b.angle >= 0) extra(TAG_ANGLE, b.angle % 180)
+        s.shape?.let { extra(TAG_SHAPE, it.ordinal) }
     }
 
     private fun percent(v: Float): Int = if (v.isNaN()) 0 else (v.coerceIn(0f, 1f) * 100).roundToInt()
 
-    private fun readExtras(r: Reader, brush: InkBrush): InkBrush {
-        var b = brush
+    private fun readExtras(r: Reader, stroke: InkStroke): InkStroke {
+        var b = stroke.brush
+        var shape: ShapeKind? = null
         while (r.pos < r.limit) {
             val tag = r.u8()
             val len = r.varint()
@@ -100,6 +104,8 @@ object InkCodec {
             val next = r.pos + len.toInt()
             if (len == 1L) {
                 val v = r.u8()
+                // a shape of a newer version is a shape still
+                if (tag == TAG_SHAPE) shape = ShapeKind.entries.getOrElse(v) { ShapeKind.POLYGON }
                 b = when (tag) {
                     TAG_STYLE -> b.copy(style = LineStyle.entries.getOrElse(v) { LineStyle.SOLID })
                     TAG_PRESSURE -> b.copy(pressure = v.coerceAtMost(100) / 100f)
@@ -110,7 +116,7 @@ object InkCodec {
             }
             r.pos = next
         }
-        return b
+        return if (b == stroke.brush && shape == null) stroke else stroke.copy(brush = b, shape = shape)
     }
 
     /** `"WINK" 3 strokeCount`, then per stroke `chunkLength chunk`. */
@@ -186,7 +192,7 @@ object InkCodec {
             } else Float.NaN
             points += InkPoint(st.x / POS_SCALE, st.y / POS_SCALE, st.t, pressure, tilt, orientation)
         }
-        return InkStroke(points, tool, if (version >= 3) readExtras(r, brush) else brush)
+        return InkStroke(points, tool, brush).let { if (version >= 3) readExtras(r, it) else it }
     }
 
     private fun quantize(v: Float, range: Float): Long = (v.coerceIn(0f, range) / range * Q).roundToInt().toLong()

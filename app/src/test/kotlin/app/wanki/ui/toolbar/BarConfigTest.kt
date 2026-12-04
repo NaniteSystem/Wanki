@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 class BarConfigTest {
     @Test fun everythingIsOnItAtFirst() {
         assertEquals(BarItem.entries, BarConfig.decode("").shown)
-        assertEquals(BarItem.entries - BarItem.TEXT - BarItem.MASK, BarConfig().items(objects = false))
+        assertEquals(BarItem.entries - BarItem.TEXT - BarItem.MASK - BarItem.ZOOM, BarConfig().items(objects = false))
     }
 
     @Test fun orderAndHiddenItemsAreStored() {

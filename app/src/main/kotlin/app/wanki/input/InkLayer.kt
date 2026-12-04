@@ -14,6 +14,7 @@ import app.wanki.ink.InkCodec
 import app.wanki.ink.InkDrawing
 import app.wanki.ink.InkRect
 import app.wanki.ink.InkStroke
+import app.wanki.ink.InsertSpace
 import app.wanki.ink.LiveCache
 import app.wanki.ink.SpatialGrid
 import app.wanki.ink.StrokeEraser
@@ -137,19 +138,21 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     val isEmpty: Boolean get() = strokes.isEmpty()
     val hasSelection: Boolean get() = selection.isNotEmpty() || selectedObjects.isNotEmpty()
 
+    /** An area circled with nothing in it to select (a place on a picture, on a PDF): it can be taken as a picture. */
+    var circled by mutableStateOf<InkRect?>(null)
+
     /**
-     * Selects strokes with most of their points inside the polygon, and objects whose bounds centre is inside it.
-     * Main thread (asks the grid).
+     * Selects strokes with most of their points inside the polygon, and objects whose bounds centre is inside it, those
+     * [lasso] takes. Main thread (asks the grid).
      */
-    fun selectInside(polygon: List<Offset>) {
-        selection.clear()
-        selectedObjects.clear()
+    fun selectInside(polygon: List<Offset>, lasso: LassoSettings = LassoSettings()) {
+        clearSelection()
         if (polygon.size < 3) return
-        selectedObjects.addAll(objects.filter { o -> o.bounds().let { inside(polygon, (it.left + it.right) / 2, (it.top + it.bottom) / 2) } }.map { it.id })
+        selectedObjects.addAll(objects.filter { o -> lasso.takes(o) && o.bounds().let { inside(polygon, (it.left + it.right) / 2, (it.top + it.bottom) / 2) } }.map { it.id })
         val box = InkRect(polygon.minOf { it.x }, polygon.minOf { it.y }, polygon.maxOf { it.x }, polygon.maxOf { it.y })
         val near = grid.query(box)
         if (near.isEmpty()) return
-        selection.addAll(inLayerOrder(near.filter { mostlyInside(it, polygon) }))
+        selection.addAll(inLayerOrder(near.filter { lasso.takes(it) && mostlyInside(it, polygon) }))
     }
 
     private fun mostlyInside(s: InkStroke, polygon: List<Offset>): Boolean =
@@ -185,6 +188,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     fun clearSelection() {
         selection.clear()
         selectedObjects.clear()
+        circled = null
     }
 
     /** Around the selected strokes and objects. */
@@ -263,7 +267,15 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         selectedObjects.addAll(keep)
     }
 
-    /** Removes strokes by index (undoable), e.g. after a scratch-out gesture. */
+    /** The strokes a scratch-out (in world units, not in the layer) covers are removed, as one undo step. How many. Main thread. */
+    fun scratchOut(scratch: InkStroke): Int {
+        val near = strokesIn(scratch.bounds() ?: return 0)
+        val hit = app.wanki.ink.Gestures.scratchedStrokes(scratch, near).map { near[it] }
+        if (hit.isNotEmpty()) removeAt(indicesOf(hit))
+        return hit.size
+    }
+
+    /** Removes strokes by index (undoable). */
     fun removeAt(indices: List<Int>) { outsideErase {
         val hit = indices.sorted().filter { it in strokes.indices }.map { it to strokes[it] }
         if (hit.isEmpty()) return
@@ -329,9 +341,15 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     /** Drops the drag (it turned out to be a pinch or a tap): the strokes never changed, so nothing needs saving. */
     fun cancelTransform() {
         if (transforming == null) return
+        dropTransform()
+    }
+
+    private fun dropTransform() {
         transforming = null
         transformingObjects = emptyList()
         liveTransform = null
+        lifted = emptyList()
+        space = null
     }
 
     fun beginMove() = beginTransform()
@@ -344,6 +362,105 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
 
     fun endMove() = endTransform()
     fun cancelMove() = cancelTransform()
+
+    // --- «Вставить место»: what is below a line moves with it; like a transform, the strokes change when it ends
+
+    /** The line at [y] across [left]..[right], dragged by [dy]. */
+    data class Space(val y: Float, val left: Float, val right: Float, val dy: Float = 0f)
+
+    /** The line of «Вставить место», while it is dragged or waits to be. */
+    var space by mutableStateOf<Space?>(null)
+
+    /** The strokes below the line while it is dragged (like the selection, they are drawn where the drag puts them). */
+    var lifted by mutableStateOf<List<InkStroke>>(emptyList())
+        private set
+    private var spaceRoom = 0f
+    private var spaceDown: Float? = null
+
+    /**
+     * Starts moving everything below [y]. [top]: the edge of the page (null: there is none); [bottom]: what moves stays
+     * above it (null: it may go on, the page grows or the next one takes it). Nothing below: only the line.
+     */
+    fun beginSpace(y: Float, left: Float, right: Float, top: Float?, bottom: Float?) {
+        if (gestureOpen) return
+        clearSelection()
+        space = Space(y, left, right)
+        val (moved, stay) = plain.partition { s -> bounds(s)?.let { InsertSpace.isBelow(it, y) } == true }
+        val (objs, stayObjects) = objects.partition { InsertSpace.isBelow(it.bounds(), y) }
+        if (moved.isEmpty() && objs.isEmpty()) return
+        val boxes = moved.mapNotNull(::bounds) + objs.map { it.bounds() }
+        spaceRoom = InsertSpace.room(stay.mapNotNull(::bounds) + stayObjects.map { it.bounds() }, boxes, top)
+        spaceDown = bottom?.let { InsertSpace.roomBelow(boxes, it) }
+        transforming = moved
+        transformingObjects = objs.map { it.id }
+        lifted = moved
+        liveTransform = InkAffine.identity
+    }
+
+    /** The line is [dy] from where it was drawn now. */
+    fun moveSpace(dy: Float) {
+        if (transforming == null) return
+        val s = space ?: return
+        val to = InsertSpace.limit(dy, spaceRoom, spaceDown)
+        space = s.copy(dy = to)
+        liveTransform = InkAffine.translate(0f, to)
+    }
+
+    /** What «Вставить место» did: the strokes it moved (before → after), and what did not fit ([strokes], [objects], moved too) and is not in the layer any more. */
+    class Spaced(val moved: List<Pair<InkStroke, InkStroke>>, val strokes: List<InkStroke>, val objects: List<PageObject>) {
+        val overflows: Boolean get() = strokes.isNotEmpty() || objects.isNotEmpty()
+    }
+
+    /**
+     * Ends the drag, as one undo step: what is below the line moves; the lines that end below [bottom] then (null: there is no
+     * end) leave the layer. Null when nothing was moved (the line waits where it is).
+     */
+    fun endSpace(bottom: Float?): Spaced? {
+        val list = transforming ?: return null
+        val ids = transformingObjects.toHashSet()
+        val line = space
+        val dy = line?.dy ?: 0f
+        dropTransform()
+        if (dy == 0f) {
+            space = line
+            return null
+        }
+        val m = InkAffine.translate(0f, dy)
+        val at = indicesOf(list)
+        val objs = objects.filter { it.id in ids }
+        if (at.isEmpty() && objs.isEmpty()) return null
+        val before = plain.toList()
+        // a stroke without points has no place: it moves with the others, and never alone
+        val boxed = at.filter { bounds(before[it]) != null }
+        val over = if (bottom == null) emptySet() else
+            InsertSpace.overflow(boxed.map { bounds(before[it])!! } + objs.map { it.bounds() }, dy, bottom).toSet()
+        val goes = boxed.filterIndexed { i, _ -> i in over }.toSet()
+        val moved = at.filter { it !in goes }.map { i -> before[i] to m.apply(before[i]).also { setAt(i, it) } }
+        val leaving = goes.sorted().map { m.apply(before[it]) }
+        goes.sortedDescending().forEach(::removeIndex)
+        val left = objs.filterIndexed { i, _ -> boxed.size + i in over }
+        val changes = objs.map { o -> ObjectChange(o, if (o in left) null else o.transformed(m)) }
+        applyObjects(changes, forward = true)
+        push(if (at.isEmpty()) Edit.Objects(changes) else Edit.Replaced(before, plain.toList(), objs = changes))
+        return Spaced(moved, leaving, left.map { it.transformed(m) })
+    }
+
+    /**
+     * What came from the page before is put here and everything that was here moves down by [shift], as one undo step
+     * ([silent]: not told to [onEdit]). The objects keep their ids.
+     */
+    fun placeStored(list: List<InkStroke>, objs: List<PageObject>, shift: Float, silent: Boolean = false) { outsideErase {
+        if (gestureOpen) cancelTransform()
+        val m = InkAffine.translate(0f, shift)
+        val before = plain.toList()
+        val changes = ArrayList<ObjectChange>()
+        if (shift != 0f) objects.toList().mapTo(changes) { ObjectChange(it, it.transformed(m)) }
+        objs.filter { o -> objects.none { it.id == o.id } }.mapTo(changes) { ObjectChange(null, it) }
+        clearSelection()
+        resetStrokes((if (shift == 0f) before else before.map(m::apply)) + list)
+        applyObjects(changes, forward = true)
+        push(Edit.Replaced(before, plain.toList(), objs = changes), silent)
+    } }
 
     /** Indices of [subset] in the layer, ascending. */
     private fun indicesOf(subset: Collection<InkStroke>): List<Int> {
@@ -379,6 +496,26 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         val c = (color and 0x00FFFFFF) or (s.brush.color and 0xFF000000.toInt()) // the opacity stays
         if (c == s.brush.color) s else s.copy(brush = s.brush.copy(color = c))
     }) { o -> if (o.kind == app.wanki.data.PageObjectKind.TEXT) o.copy(color = color) else o }
+
+    /** The selection is painted over ([front]) or under everything else of its kind (ink over pictures and text as ever), as one undo step. */
+    fun restack(front: Boolean) { outsideErase {
+        val picked = plainSelection()
+        val objs = selectedObjectList()
+        val before = plain.toList()
+        val chosen = java.util.Collections.newSetFromMap(IdentityHashMap<InkStroke, Boolean>()).apply { addAll(picked) }
+        val rest = before.filter { it !in chosen }
+        val after = if (front) rest + picked else picked + rest
+        val sorted = after.indices.all { after[it] === before[it] }
+        val z = if (front) nextZ() else (objects.minOfOrNull { it.z } ?: 0) - objs.size
+        val others = objects.filter { it.id !in selectedObjects }
+        // already there: no step
+        val placed = objs.isEmpty() || others.none { o -> objs.any { (PageObject.ORDER.compare(o, it) > 0) == front } }
+        val changes = if (placed) emptyList() else objs.mapIndexed { i, o -> ObjectChange(o, o.copy(z = z + i)) }
+        if (sorted && changes.isEmpty()) return@outsideErase
+        if (!sorted) resetStrokes(after)
+        applyObjects(changes, forward = true)
+        push(if (sorted) Edit.Objects(changes) else Edit.Replaced(before, after, objs = changes))
+    } }
 
     /** The selected strokes and objects in layer order, relative to the top-left corner of their bounds. */
     fun copySelection(): InkClip {
@@ -754,15 +891,13 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         val before = strokes.toList()
         eraseBefore = null // a reload or replace ends any eraser drag or move in progress
         erasedObjects.clear()
-        transforming = null
-        transformingObjects = emptyList()
-        liveTransform = null
+        dropTransform()
         resetStrokes(newStrokes)
         fixSelection()
         val live = java.util.Collections.newSetFromMap(IdentityHashMap<InkStroke, Boolean>()).apply { addAll(strokes) }
         synchronized(chunks) { chunks.keys.retainAll(live) }
         if (undoable) push(Edit.Replaced(before, newStrokes)) else {
-            undoStack.clear(); redoStack.clear(); version++
+            undoStack.clear(); redoStack.clear(); undoHooks.clear(); version++
         }
     }
 
@@ -774,9 +909,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     fun adoptLoaded(ink: LoadedInk) {
         eraseBefore = null
         erasedObjects.clear()
-        transforming = null
-        transformingObjects = emptyList()
-        liveTransform = null
+        dropTransform()
         val old = if (plain.isEmpty()) emptyList() else plain.toList()
         render = ink.render
         boundsCache.putAll(ink.bounds)
@@ -796,6 +929,7 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         }
         undoStack.clear()
         redoStack.clear()
+        undoHooks.clear()
         version++
     }
 
@@ -811,6 +945,11 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
     fun undo(): Boolean {
         settle()
         if (gestureOpen) return false
+        val hook = undoStack.lastOrNull()?.let(undoHooks::remove)
+        if (hook != null) {
+            hook()
+            return true
+        }
         val e = undoStack.removeLastOrNull() ?: return false
         when (e) {
             is Edit.Added -> e.strokes.forEach { s -> removeIndex(strokes.indexOfLast { it === s }) }
@@ -823,6 +962,20 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         redoStack.addLast(e)
         version++
         return true
+    }
+
+    private val undoHooks = IdentityHashMap<Any, () -> Unit>()
+
+    /** Undoing [step] (an [undoTop]) runs [hook] instead, once: it reaches further than this layer. Null: it does not any more. */
+    fun hookUndo(step: Any, hook: (() -> Unit)?) {
+        if (hook == null) undoHooks.remove(step) else undoHooks[step] = hook
+    }
+
+    /** What was undone cannot be done again. */
+    fun forgetRedo() {
+        if (redoStack.isEmpty()) return
+        redoStack.clear()
+        version++
     }
 
     /** What the pen's last tap made and the input still holds back (it may be half of a double tap); run to add it. Main thread. */
@@ -981,11 +1134,11 @@ class InkLayer(initial: List<InkStroke> = emptyList()) {
         }
     }
 
-    private fun push(e: Edit) {
+    private fun push(e: Edit, silent: Boolean = false) {
         undoStack.addLast(e)
-        if (undoStack.size > 200) undoStack.removeFirst()
+        if (undoStack.size > 200) undoHooks.remove(undoStack.removeFirst())
         redoStack.clear()
         version++
-        onEdit?.invoke()
+        if (!silent) onEdit?.invoke()
     }
 }

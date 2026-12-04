@@ -54,6 +54,7 @@ private fun BarItem.label(): String = tool?.label() ?: when (this) {
     BarItem.UNDO -> "Отменить"
     BarItem.REDO -> "Повторить"
     BarItem.FAVORITES -> "Избранные перья"
+    BarItem.ZOOM -> "Лупа письма"
     else -> "Быстрые цвета"
 }
 
@@ -61,6 +62,7 @@ private fun BarItem.icon(): Int = tool?.icon() ?: when (this) {
     BarItem.UNDO -> R.drawable.ic_undo
     BarItem.REDO -> R.drawable.ic_redo
     BarItem.FAVORITES -> R.drawable.ic_star
+    BarItem.ZOOM -> R.drawable.ic_zoom_in
     else -> R.drawable.ic_palette
 }
 
@@ -87,6 +89,8 @@ fun EditorSettingsDialog(settings: Settings, onDismiss: () -> Unit) {
 private fun EditorSettings(s: Settings) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Option("Двойной тап пером вызывает панель", "Панель появляется там, где перо дважды коснулось страницы; точки не остаются", s.penDoubleTap, "set-pen-double-tap") { s.penDoubleTap = it }
+        Option("Зачеркнуть — стереть", "Быстрый зигзаг пером поверх написанного стирает то, что под ним", s.scratchOut, "set-scratch-out") { s.scratchOut = it }
+        Option("Фигуры удержанием", "Нарисуйте и задержите перо — линия, стрелка, круг или многоугольник станут ровными", s.heldShapes, "set-held-shapes") { s.heldShapes = it }
         Option("Не гасить экран", "Пока открыта страница", s.keepScreenOn, "set-keep-screen-on") { s.keepScreenOn = it }
         Option("Писать пальцем", "Пока на экране не появилось перо; иначе палец только листает страницу", s.fingerWrites, "set-finger-writes") { s.fingerWrites = it }
         Option("Толщина следует за масштабом", "Линия одинаковой толщины на экране при любом увеличении", s.sizeOnScreen, "set-size-on-screen") { s.sizeOnScreen = it }
