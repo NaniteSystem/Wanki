@@ -147,6 +147,8 @@ fun SettingsScreen(onOpenLab: () -> Unit, onOpenTrash: () -> Unit) {
             }
             if (s.reminderEnabled) OutlinedButton(onClick = { timePicking = true }) { Text("Изменить время") }
             HorizontalDivider()
+            QuickNoteSettings()
+            HorizontalDivider()
             Text("Корзина", style = MaterialTheme.typography.titleMedium)
             OutlinedButton(onClick = onOpenTrash, modifier = Modifier.testTag("settings-trash")) {
                 Text("Корзина · удалённое хранится $TRASH_DAYS дней")

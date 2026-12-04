@@ -424,7 +424,35 @@ class MigrationTest {
         assertEquals(listOf(listOf("Лемма")), rows("SELECT text FROM page_texts WHERE pageId = 'p'"))
     }
 
+    @Test
+    fun migrate17To18AddsQuickNotesAndTimetables() {
+        helper.createDatabase(DB18, 17).apply {
+            execSQL(
+                "INSERT INTO notebooks (id, title, kind, language, template, updatedAt, deleted, pinned, createdAt, deletedAt, pageSize, landscape, color, icon, cover, term, archived, pageMode, readOnly) " +
+                    "VALUES ('nb', 'Матан', 'NOTEBOOK', 'ru', 'GRID', 900, 0, 1, 800, NULL, 'A4', 0, 'BLUE', 'BOOK', '', '1 курс', 0, 'FEED', 1)",
+            )
+            execSQL(
+                "INSERT INTO pages (id, notebookId, pageIndex, template, updatedAt, deleted, landscape, entryId, viewScale, viewX, viewY, backgroundTurn, backgroundMedia, backgroundPage, marginRight, marginBottom) " +
+                    "VALUES ('p', 'nb', 0, 'BLANK', 5, 0, 0, NULL, 1, 0, 0, 0, NULL, 0, 12.5, 0)",
+            )
+            execSQL("INSERT INTO page_ink (pageId, strokes, recognizedText, recognizedAt, updatedAt) VALUES ('p', X'0A0B', 'ряд', 7, 8)")
+            execSQL("INSERT INTO source_refs (id, noteId, kind, sourceId, objectId, linked, detached, createdAt, suspendedByDetach) VALUES ('r', 'n', 'PAGE', 'p', NULL, 0, 0, 5, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB18, 18, true, WankiDatabase.MIGRATION_17_18)
+        fun rows(sql: String): List<List<String?>> = db.query(sql).use { c ->
+            buildList { while (c.moveToNext()) add((0 until c.columnCount).map { c.getString(it) }) }
+        }
+        assertEquals(listOf(listOf("Матан", "1", "0", "")), rows("SELECT title, readOnly, quick, schedule FROM notebooks"))
+        assertEquals(listOf(listOf("2", "ряд")), rows("SELECT length(strokes), recognizedText FROM page_ink"))
+        assertEquals(listOf(listOf("12.5")), rows("SELECT marginRight FROM pages"))
+        assertEquals(listOf(listOf("p")), rows("SELECT sourceId FROM source_refs"))
+        db.execSQL("UPDATE notebooks SET schedule = '1 08:30 10:00' WHERE id = 'nb'")
+        assertEquals(listOf(listOf("1 08:30 10:00")), rows("SELECT schedule FROM notebooks"))
+    }
+
     private companion object {
+        const val DB18 = "migration-test-18"
         const val DB17 = "migration-test-17"
         const val DB16 = "migration-test-16"
         const val DB15 = "migration-test-15"

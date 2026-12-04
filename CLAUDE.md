@@ -88,6 +88,20 @@ classpath (see build.gradle.kts) so AGP and KGP share a classloader.
   entry (`Repository.openingPages`); edits call `touchOwners`. `autoTitle` entries follow the first recognised line
   (`followFirstLine`); a user's rename clears the flag. Lesson names and numbers are in `LessonTitles`.
   Cover photos are `page-*` media; `SubjectColor` fills (`ui/theme/SubjectColors.kt`) are the same in every style.
+- Starting the app for something (`launch/`): `LaunchRequest` (`QuickNote`, `StartLesson`, `OpenPage`) is read from an intent's action/extras;
+  `Launch` builds those intents (static shortcuts in `res/xml/shortcuts.xml`, the tile, notifications) and holds the pending request, which
+  `MainActivity` posts (onCreate without saved state, onNewIntent) and `MainShell` carries out (`ui/Launches.kt`: a new entry's page over the
+  notebooks tab). `QuickNoteActivity` takes `CREATE_NOTE` (Android 14 `ROLE_NOTES`, asked for in settings) and the quick settings tile
+  (`QuickNoteTile`): unlocked it hands over to `QuickNote`; over the lock screen it shows one blank page and nothing else of the library,
+  the entry is made with the first stroke. Quick notes go to the notebook with `notebooks.quick` («Быстрые заметки», made by `Repository.quickNote`).
+- Lesson timetables: `notebooks.schedule` (`LessonSchedule.encode`, "" = none; DB v18 with `quick`). `LessonReminders` keeps one alarm for the
+  next lesson of all live, not archived subjects (exact if allowed, else a window in the 10 minutes before; `LessonAlarm`), posts «Начать пару:
+  <предмет>» 5 minutes before and remembers what it told of (`Settings.lessonNotifiedUntil`); `Reminders.schedule` sets both alarms.
+  «Начать пару» without a notebook takes the lesson on now (`LessonSchedule.current`), else the user picks one.
+- Paper in the dark theme (`Settings.darkPaper`, `DarkPaper`): light (default) or inverted — page canvases, the zoom box and thumbnails draw
+  through `Modifier.invertedPaper` (`PaperInversion.MATRIX`: lightness turned over, hues kept) with `PagePaint.underInversion()` (the desk is
+  put behind the inverted layer); the stroke being written is coloured with `PaperInversion.invert`. Stored ink, exports and print are never
+  inverted. `StyleMatrixTest` screenshots the core screens in the 4 styles × light/dark.
 - Whole pages are worked on through `NotebookPages` (`repository.notebookPages`): each operation (insert, duplicate, trash, reorder, paper,
   turn, move/copy to another entry) is one transaction and returns a `PageUndo`; the screens call it through `PageActions`, which stores
   open editors first and shows «Отменить» through `LocalUndo`. Pages keep their ids when they move, so card sources, bookmarks and

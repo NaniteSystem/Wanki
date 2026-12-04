@@ -58,7 +58,14 @@ import app.wanki.R
 import app.wanki.data.EndlessPagesException
 import app.wanki.data.EntryEntity
 import app.wanki.data.EntryWithCount
+import app.wanki.data.LessonSchedule
 import app.wanki.data.LessonTitles
+import app.wanki.reminders.Reminders
+import kotlinx.coroutines.launch
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import app.wanki.data.PageEntity
 import app.wanki.data.PageSize
 import app.wanki.data.SectionChoice
@@ -110,6 +117,12 @@ fun NotebookHomeScreen(
     var renaming by remember { mutableStateOf<EntryEntity?>(null) }
     var moving by remember { mutableStateOf<EntryEntity?>(null) }
     var settings by remember { mutableStateOf(false) }
+    var timetable by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) scope.launch { undo.say("Без разрешения на уведомления напоминаний о парах не будет") }
+    }
+    val lessons = remember(notebook?.schedule) { LessonSchedule.decode(notebook?.schedule.orEmpty()) }
 
     fun select(id: String) { selectedId = id; onSection(id) }
     fun act(failure: String, block: suspend () -> Unit) = scope.listAction(undo, failure, block)
@@ -148,12 +161,15 @@ fun NotebookHomeScreen(
         val wide = maxWidth >= 600.dp
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(
-                notebook?.title.orEmpty(), onBack = onBack, subtitle = notebook?.term?.takeIf { it.isNotBlank() }, subtitleMaxLines = 1,
+                notebook?.title.orEmpty(), onBack = onBack, subtitleMaxLines = 1,
+                subtitle = listOfNotNull(notebook?.term?.takeIf { it.isNotBlank() }, LessonSchedule.summary(lessons).takeIf { it.isNotEmpty() })
+                    .joinToString(" · ").takeIf { it.isNotEmpty() },
                 primary = listOf(HeaderAction(R.drawable.ic_add, "Новая запись", "entry-new", enabled = selected != null) { newEntry() }),
                 menu = listOfNotNull(
                     HeaderAction(R.drawable.ic_add, "Новый раздел", "menu-section-new") { sectionDialog = SectionDialogFor(null) },
                     selected?.let { s -> HeaderAction(R.drawable.ic_edit, "Изменить раздел", "menu-section-edit") { sectionDialog = SectionDialogFor(s) } },
                     HeaderAction(R.drawable.ic_settings, "Настройки тетради", "menu-notebook-settings", enabled = notebook != null) { settings = true },
+                    HeaderAction(R.drawable.ic_calendar_month, "Расписание пар", "menu-schedule", enabled = notebook != null) { timetable = true },
                     notebook?.let { nb ->
                         HeaderAction(if (nb.archived) R.drawable.ic_unarchive else R.drawable.ic_archive, if (nb.archived) "Вернуть из архива" else "В архив", "menu-archive") {
                             act("Не удалось изменить архив") { repository.setArchived(nb.id, !nb.archived) }
@@ -245,6 +261,18 @@ fun NotebookHomeScreen(
                 } catch (x: EndlessPagesException) {
                     undo.say("Бесконечные страницы можно перенести только в тетрадь с бесконечными страницами")
                 }
+            }
+        }
+    }
+    if (timetable) {
+        ScheduleDialog(lessons, sections.orEmpty(), onDismiss = { timetable = false }) { slots ->
+            timetable = false
+            if (slots.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Reminders.canNotify(context)) {
+                notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            graph.appScope.listAction(undo, "Не удалось сохранить расписание") {
+                repository.setSchedule(notebookId, slots)
+                Reminders.schedule(context.applicationContext)
             }
         }
     }

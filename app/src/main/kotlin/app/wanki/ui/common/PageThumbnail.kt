@@ -43,6 +43,7 @@ import app.wanki.input.drawPageObject
 import app.wanki.input.toModelOrNull
 import app.wanki.data.PageObjectKind
 import app.wanki.ui.theme.AppTheme
+import app.wanki.ui.theme.invertedPaper
 import app.wanki.ui.theme.PagePaint
 import android.graphics.Bitmap
 import android.util.Log
@@ -100,7 +101,9 @@ fun PageThumbnail(page: PageEntity, modifier: Modifier = Modifier, pageSize: Pag
         }
     }
     val size = PageGeometry.size(page, pageSize)
-    Canvas(modifier.aspectRatio(size.width / size.height).semantics { contentDescription = "Страница" }) {
+    // «Инвертированная» paper in the dark theme: thumbnails look like the pages they open (the picture is cached as stored)
+    val inverted = app.wanki.ui.theme.paperInverted()
+    Canvas(modifier.aspectRatio(size.width / size.height).invertedPaper(inverted).semantics { contentDescription = "Страница" }) {
         val b = bitmap
         if (b == null) drawRect(paint.paper)
         else drawImage(b, dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()), filterQuality = FilterQuality.Medium)

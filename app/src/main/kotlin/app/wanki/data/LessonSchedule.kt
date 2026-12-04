@@ -58,6 +58,17 @@ object LessonSchedule {
         return LessonSlot(day, start, e, sectionId?.takeIf { it.isNotBlank() })
     }
 
+    /**
+     * A slot as typed in the timetable dialog: [start] must be a time ([parseTime]); a blank [end] means [DEFAULT_LENGTH], else it
+     * must be a time after [start]. Null when it is not a lesson.
+     */
+    fun parseSlot(day: DayOfWeek, start: String, end: String, sectionId: String? = null): LessonSlot? {
+        val s = parseTime(start)?.takeIf { it < DAY } ?: return null
+        if (end.isBlank()) return slot(day, s, null, sectionId)
+        val e = parseTime(end)?.takeIf { it > s } ?: return null
+        return slot(day, s, e, sectionId)
+    }
+
     /** Monday first, by start; the same day and start once. */
     fun normalized(slots: List<LessonSlot>): List<LessonSlot> =
         slots.sortedWith(compareBy({ it.day.value }, { it.start })).distinctBy { it.day to it.start }

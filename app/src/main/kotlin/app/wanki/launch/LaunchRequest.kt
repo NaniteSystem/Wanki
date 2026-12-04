@@ -27,6 +27,13 @@ sealed interface LaunchRequest {
         const val EXTRA_SECTION = "app.wanki.extra.SECTION"
         const val EXTRA_PAGE = "app.wanki.extra.PAGE"
 
+        /**
+         * Where «Начать пару» [request] starts the lesson: its own notebook and section, else those of the lesson on [now]
+         * ([app.wanki.data.LessonSchedule.current]); null: the user has to pick a subject.
+         */
+        fun lessonTarget(request: StartLesson, now: app.wanki.data.Lesson?): Pair<String, String?>? =
+            request.notebookId?.let { it to request.sectionId } ?: now?.let { it.notebookId to it.slot.sectionId }
+
         fun of(action: String?, notebookId: String?, sectionId: String?, pageId: String?): LaunchRequest? = when (action) {
             ACTION_QUICK_NOTE, ACTION_CREATE_NOTE -> QuickNote
             ACTION_START_LESSON -> StartLesson(notebookId?.takeIf { it.isNotBlank() }, sectionId?.takeIf { it.isNotBlank() })
