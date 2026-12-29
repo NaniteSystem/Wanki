@@ -1,0 +1,400 @@
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.test.TestBuildersJvmKt.createTestResult(TestBuildersJvm.kt:10)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:309)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:167)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:585)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:334)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.Suite.runChild(Suite.java:128)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.Suite.runChild(Suite.java:27)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-29 18:04:01.845  5755  5776 E TestRunner: 		at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-29 18:04:01.845  5755  5776 E TestRunner: ----- end exception -----
+12-29 18:04:01.848  5755  5776 I TestRunner: finished: importPdfFromMenuAndWriteOverIt(app.wanki.ui.PdfUiTest)
+12-29 18:04:01.877  5755  5776 I TestRunner: started: missingBackgroundSaysSo(app.wanki.ui.PdfUiTest)
+12-29 18:04:05.478  5755  5776 I TestRunner: finished: missingBackgroundSaysSo(app.wanki.ui.PdfUiTest)
+12-29 18:04:05.480  5755  5776 I TestRunner: started: aFavouriteIsTakenWithATap(app.wanki.ui.PenToolsTest)
+12-29 18:04:07.458  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:04:07.475  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:07.557  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:09.558  5755  5776 I TestRunner: finished: aFavouriteIsTakenWithATap(app.wanki.ui.PenToolsTest)
+12-29 18:04:09.563  5755  5776 I TestRunner: started: aPenIsChosenSetAndKeptAsAFavourite(app.wanki.ui.PenToolsTest)
+12-29 18:04:14.481  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:04:14.485  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:14.617  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:16.612  5755  5776 I TestRunner: finished: aPenIsChosenSetAndKeptAsAFavourite(app.wanki.ui.PenToolsTest)
+12-29 18:04:16.616  5755  5776 I TestRunner: started: theButtonUndoesOnce(app.wanki.ui.PenToolsTest)
+12-29 18:04:18.084  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:04:18.086  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:18.194  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:18.477  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:18.483  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:18.515  5755  5755 D WankiInk: stroke committed: 20 points, layer=2
+12-29 18:04:18.846  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:19.353  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:19.354  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:19.411  5755  5755 D WankiInk: stroke committed: 20 points, layer=2
+12-29 18:04:21.304  5755  5776 I TestRunner: finished: theButtonUndoesOnce(app.wanki.ui.PenToolsTest)
+12-29 18:04:21.328  5755  5776 I TestRunner: started: quickColoursOfOnePen(app.wanki.ui.PenToolsTest)
+12-29 18:04:25.522  5755  5776 I TestRunner: finished: quickColoursOfOnePen(app.wanki.ui.PenToolsTest)
+12-29 18:04:25.525  5755  5776 I TestRunner: started: aFingerOnlyMovesThePageUnlessToldTo(app.wanki.ui.PenToolsTest)
+12-29 18:04:27.115  5755  5755 D WankiInk: down type=1 enabled=true layer=false stylusActive=false
+12-29 18:04:27.794  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:04:27.800  5755  5755 D WankiInk: stroke start tool=1
+12-29 18:04:27.919  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:29.339  5755  5776 I TestRunner: finished: aFingerOnlyMovesThePageUnlessToldTo(app.wanki.ui.PenToolsTest)
+12-29 18:04:29.340  5755  5776 I TestRunner: started: thePageIsClearedAndPutBack(app.wanki.ui.PenToolsTest)
+12-29 18:04:30.784  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:04:30.788  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:30.874  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:31.121  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:31.123  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:31.171  5755  5755 D WankiInk: stroke committed: 20 points, layer=2
+12-29 18:04:35.722  5755  5776 I TestRunner: finished: thePageIsClearedAndPutBack(app.wanki.ui.PenToolsTest)
+12-29 18:04:35.723  5755  5776 I TestRunner: started: theEraserGivesWayToThePen(app.wanki.ui.PenToolsTest)
+12-29 18:04:37.210  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:04:37.214  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:37.295  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:40.345  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:44.603  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:50.618  5755  5776 I TestRunner: finished: theEraserGivesWayToThePen(app.wanki.ui.PenToolsTest)
+12-29 18:04:50.619  5755  5776 I TestRunner: started: theButtonSentAsAKeyDoesNotStickWhenTheWindowLosesTheFocus(app.wanki.ui.PenToolsTest)
+12-29 18:04:51.918  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:51.921  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:52.047  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:52.246  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:53.585  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:53.586  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:53.691  5755  5755 D WankiInk: stroke committed: 20 points, layer=3
+12-29 18:04:55.832  5755  5776 I TestRunner: finished: theButtonSentAsAKeyDoesNotStickWhenTheWindowLosesTheFocus(app.wanki.ui.PenToolsTest)
+12-29 18:04:55.833  5755  5776 I TestRunner: started: theButtonHeldErasesAndThePenIsBackAfterIt(app.wanki.ui.PenToolsTest)
+12-29 18:04:57.525  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:57.528  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:57.625  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:04:57.898  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:59.375  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:04:59.376  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:04:59.455  5755  5755 D WankiInk: stroke committed: 20 points, layer=3
+12-29 18:04:59.895  5755  5755 D WankiInk: down type=4 enabled=true layer=true stylusActive=true
+12-29 18:05:05.393  5755  5776 I TestRunner: finished: theButtonHeldErasesAndThePenIsBackAfterIt(app.wanki.ui.PenToolsTest)
+12-29 18:05:05.394  5755  5776 I TestRunner: started: theHandBesideThePenDoesNotMoveThePage(app.wanki.ui.PenToolsTest)
+12-29 18:05:06.749  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:05:06.751  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:05:06.793  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=true
+12-29 18:05:06.804  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=true
+12-29 18:05:06.813  5755  5755 D WankiInk: stroke committed: 11 points, layer=1
+12-29 18:05:08.351  5755  5776 I TestRunner: finished: theHandBesideThePenDoesNotMoveThePage(app.wanki.ui.PenToolsTest)
+12-29 18:05:08.352  5755  5776 I TestRunner: started: thePipetteTakesATouchAndIsPutAway(app.wanki.ui.PenToolsTest)
+12-29 18:05:11.406  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:05:12.177  5755  5776 I TestRunner: finished: thePipetteTakesATouchAndIsPutAway(app.wanki.ui.PenToolsTest)
+12-29 18:05:12.178  5755  5776 I TestRunner: started: theButtonCircles(app.wanki.ui.PenToolsTest)
+12-29 18:05:13.543  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:05:13.549  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:05:13.606  5755  5755 D WankiInk: stroke committed: 20 points, layer=1
+12-29 18:05:13.896  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:05:19.288  5755  5776 I TestRunner: finished: theButtonCircles(app.wanki.ui.PenToolsTest)
+12-29 18:05:19.301  5755  5776 I TestRunner: started: resetCorrection(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:26.242  5755  5776 I TestRunner: finished: resetCorrection(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:26.250  5755  5776 I TestRunner: started: searchHitHighlightsLine(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:34.567  5755  5776 I TestRunner: finished: searchHitHighlightsLine(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:34.569  5755  5776 I TestRunner: started: correctionSurvivesRecognition(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:43.577  5755  5776 I TestRunner: finished: correctionSurvivesRecognition(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:43.580  5755  5776 I TestRunner: started: oneFailedLineKeepsOthers(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:49.101  5755  5776 I TestRunner: finished: oneFailedLineKeepsOthers(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:49.216  5755  5776 I TestRunner: started: legacyPageHitGetsHighlight(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:52.737  5755  5776 I TestRunner: finished: legacyPageHitGetsHighlight(app.wanki.ui.RecognizedLinesTest)
+12-29 18:05:52.743  5755  5776 I TestRunner: started: onlyChangedLineIsSentAgain(app.wanki.ui.RecognizedLinesTest)
+12-29 18:06:04.603  5755  5776 I TestRunner: finished: onlyChangedLineIsSentAgain(app.wanki.ui.RecognizedLinesTest)
+12-29 18:06:04.770  5755  5776 I TestRunner: started: failedFirstRecognitionKeepsLegacyText(app.wanki.ui.RecognizedLinesTest)
+12-29 18:06:12.222  5755  5776 I TestRunner: finished: failedFirstRecognitionKeepsLegacyText(app.wanki.ui.RecognizedLinesTest)
+12-29 18:06:12.229  5755  5776 I TestRunner: started: boardAndNotebookHitRoutes(app.wanki.ui.SearchOpenTest)
+12-29 18:06:13.826  5755  5776 I TestRunner: finished: boardAndNotebookHitRoutes(app.wanki.ui.SearchOpenTest)
+12-29 18:06:13.832  5755  5776 I TestRunner: started: diaryHitRoute(app.wanki.ui.SearchOpenTest)
+12-29 18:06:15.461  5755  5776 I TestRunner: finished: diaryHitRoute(app.wanki.ui.SearchOpenTest)
+12-29 18:06:15.462  5755  5776 I TestRunner: started: hitOpensItsPage(app.wanki.ui.SearchOpenTest)
+12-29 18:06:19.374  5755  5776 I TestRunner: finished: hitOpensItsPage(app.wanki.ui.SearchOpenTest)
+12-29 18:06:19.379  5755  5776 I TestRunner: started: aPageIsAddedToTheOutlineFromThePanel(app.wanki.ui.SidePanelTest)
+12-29 18:06:23.819  5755  5776 I TestRunner: finished: aPageIsAddedToTheOutlineFromThePanel(app.wanki.ui.SidePanelTest)
+12-29 18:06:23.913  5755  5776 I TestRunner: started: theOpenPageChangesItsPaper(app.wanki.ui.SidePanelTest)
+12-29 18:06:28.090  5755  5776 I TestRunner: finished: theOpenPageChangesItsPaper(app.wanki.ui.SidePanelTest)
+12-29 18:06:28.142  5755  5776 I TestRunner: started: aSelectionGoesToTheOutline(app.wanki.ui.SidePanelTest)
+12-29 18:06:33.424  5755  5776 I TestRunner: finished: aSelectionGoesToTheOutline(app.wanki.ui.SidePanelTest)
+12-29 18:06:33.436  5755  5776 I TestRunner: started: bookmarkIsSetShownRemovedAndBack(app.wanki.ui.SidePanelTest)
+12-29 18:06:39.558  5755  5776 I TestRunner: finished: bookmarkIsSetShownRemovedAndBack(app.wanki.ui.SidePanelTest)
+12-29 18:06:39.572  5755  5776 I TestRunner: started: aThumbnailShowsItsPageAndTheCurrentOneIsMarked(app.wanki.ui.SidePanelTest)
+12-29 18:06:42.512  5755  5776 I TestRunner: finished: aThumbnailShowsItsPageAndTheCurrentOneIsMarked(app.wanki.ui.SidePanelTest)
+12-29 18:06:42.552  5755  5776 I TestRunner: started: worksOnePageAtATimeToo(app.wanki.ui.SidePanelTest)
+12-29 18:06:47.081  5755  5776 I TestRunner: finished: worksOnePageAtATimeToo(app.wanki.ui.SidePanelTest)
+12-29 18:06:47.082  5755  5776 I TestRunner: started: outlineItemsFoldOpenTheirPlaceAndChange(app.wanki.ui.SidePanelTest)
+12-29 18:06:51.804  5755  5776 I TestRunner: finished: outlineItemsFoldOpenTheirPlaceAndChange(app.wanki.ui.SidePanelTest)
+12-29 18:06:51.806  5755  5776 I TestRunner: started: theOpenPageTurns(app.wanki.ui.SidePanelTest)
+12-29 18:06:56.201  5755  5776 I TestRunner: finished: theOpenPageTurns(app.wanki.ui.SidePanelTest)
+12-29 18:06:56.203  5755  5776 I TestRunner: started: outlineItemsAreDragged(app.wanki.ui.SidePanelTest)
+12-29 18:06:58.524  5755  5776 I TestRunner: finished: outlineItemsAreDragged(app.wanki.ui.SidePanelTest)
+12-29 18:06:58.540  5755  5776 I TestRunner: started: swipesFromTheEdgeAndBack(app.wanki.ui.SidePanelTest)
+12-29 18:06:59.960  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:06:59.963  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:07:00.288  5755  5755 D WankiInk: stroke committed: 13 points, layer=1
+12-29 18:07:00.616  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=true
+12-29 18:07:01.777  5755  5776 I TestRunner: finished: swipesFromTheEdgeAndBack(app.wanki.ui.SidePanelTest)
+12-29 18:07:01.818  5755  5776 I TestRunner: started: aPinnedPanelStays(app.wanki.ui.SidePanelTest)
+12-29 18:07:05.406  5755  5776 I TestRunner: finished: aPinnedPanelStays(app.wanki.ui.SidePanelTest)
+12-29 18:07:05.407  5755  5776 I TestRunner: started: aBookmarkOpensAnotherEntry(app.wanki.ui.SidePanelTest)
+12-29 18:07:08.282  5755  5776 I TestRunner: finished: aBookmarkOpensAnotherEntry(app.wanki.ui.SidePanelTest)
+12-29 18:07:08.303  5755  5776 I TestRunner: started: cardsFromHereListsPageCards(app.wanki.ui.SourceLinksTest)
+12-29 18:07:20.684  5755  5776 E TestRunner: failed: cardsFromHereListsPageCards(app.wanki.ui.SourceLinksTest)
+12-29 18:07:20.685  5755  5776 E TestRunner: ----- begin exception -----
+12-29 18:07:20.685  5755  5776 E TestRunner: androidx.compose.ui.test.ComposeTimeoutException: Condition (at least one node matches (Text + InputText + EditableText contains 'second1182929831485' (ignoreCase: false))) still not satisfied after 10000 ms
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:809)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.ComposeUiTestKt.waitUntilAtLeastOneExists(ComposeUiTest.kt:234)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntilAtLeastOneExists(AndroidComposeTestRule.android.kt:394)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at app.wanki.ui.SourceLinksTest.cardsFromHereListsPageCards(SourceLinksTest.kt:97)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at java.lang.reflect.Method.invoke(Native Method)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:322)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:334)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:8)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:4)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:605)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:8)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:2)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.EspressoLink.withStrategy(EspressoLink.android.kt:69)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invokeSuspend(ComposeUiTest.android.kt:602)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:8)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:4)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestDispatcher.processEvent$kotlinx_coroutines_test(TestDispatcher.kt:24)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestCoroutineScheduler.tryRunNextTaskUnless$kotlinx_coroutines_test(TestCoroutineScheduler.kt:99)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$workRunner$1.invokeSuspend(TestBuilders.kt:326)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersJvmKt.createTestResult(TestBuildersJvm.kt:10)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:309)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:167)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:585)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:334)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-29 18:07:20.685  5755  5776 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-29 18:07:20.685  5755  5776 E TestRunner: ----- end exception -----
+12-29 18:07:20.686  5755  5776 I TestRunner: finished: cardsFromHereListsPageCards(app.wanki.ui.SourceLinksTest)
+12-29 18:07:20.756  5755  5776 I TestRunner: started: reviewOpensSourceWithArea(app.wanki.ui.SourceLinksTest)
+12-29 18:07:23.437  5755  5776 I TestRunner: finished: reviewOpensSourceWithArea(app.wanki.ui.SourceLinksTest)
+12-29 18:07:23.440  5755  5776 I TestRunner: started: trashedSourceIsRestoredAndOpened(app.wanki.ui.SourceLinksTest)
+12-29 18:07:26.562  5755  5776 I TestRunner: finished: trashedSourceIsRestoredAndOpened(app.wanki.ui.SourceLinksTest)
+12-29 18:07:26.582  5755  5776 I TestRunner: started: tapPageNumberJumps(app.wanki.ui.StraightLineTest)
+12-29 18:07:30.758  5755  5776 I TestRunner: finished: tapPageNumberJumps(app.wanki.ui.StraightLineTest)
+12-29 18:07:30.761  5755  5776 I TestRunner: started: liftingEarlyKeepsStroke(app.wanki.ui.StraightLineTest)
+12-29 18:07:33.283  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:07:33.286  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:07:34.328  5755  5755 D WankiInk: stroke committed: 41 points, layer=1
+12-29 18:07:35.781  5755  5776 I TestRunner: finished: liftingEarlyKeepsStroke(app.wanki.ui.StraightLineTest)
+12-29 18:07:35.786  5755  5776 I TestRunner: started: penSwipeAtEdgeDoesNotTurn(app.wanki.ui.StraightLineTest)
+12-29 18:07:38.118  5755  5755 D WankiInk: down type=2 enabled=true layer=true stylusActive=true
+12-29 18:07:38.120  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:07:38.573  5755  5755 D WankiInk: stroke committed: 21 points, layer=1
+12-29 18:07:39.583  5755  5776 I TestRunner: finished: penSwipeAtEdgeDoesNotTurn(app.wanki.ui.StraightLineTest)
+12-29 18:07:39.652  5755  5776 I TestRunner: started: jitteringPenStillStraightens(app.wanki.ui.StraightLineTest)
+12-29 18:07:42.045  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:07:42.048  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:07:44.872  5755  5776 E TestRunner: failed: jitteringPenStillStraightens(app.wanki.ui.StraightLineTest)
+12-29 18:07:44.877  5755  5776 E TestRunner: ----- begin exception -----
+12-29 18:07:44.877  5755  5776 E TestRunner: java.lang.AssertionError: a straight line: 0.833313
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at org.junit.Assert.fail(Assert.java:89)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at org.junit.Assert.assertTrue(Assert.java:42)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at app.wanki.ui.StraightLineTest.jitteringPenStillStraightens(StraightLineTest.kt:143)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at java.lang.reflect.Method.invoke(Native Method)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.test.internal.runner.junit4.statement.RunBefores.evaluate(RunBefores.java:80)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:322)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:334)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:8)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:4)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:605)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:8)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:2)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.EspressoLink.withStrategy(EspressoLink.android.kt:69)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invokeSuspend(ComposeUiTest.android.kt:602)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:8)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:4)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestDispatcher.processEvent$kotlinx_coroutines_test(TestDispatcher.kt:24)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestCoroutineScheduler.tryRunNextTaskUnless$kotlinx_coroutines_test(TestCoroutineScheduler.kt:99)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$workRunner$1.invokeSuspend(TestBuilders.kt:326)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersJvmKt.createTestResult(TestBuildersJvm.kt:10)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:309)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:167)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(Unknown Source:1)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:585)
+12-29 18:07:44.877  5755  5776 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:334)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-29 18:07:44.896  5755  5776 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-29 18:07:44.896  5755  5776 E TestRunner: ----- end exception -----
+12-29 18:07:44.898  5755  5776 I TestRunner: finished: jitteringPenStillStraightens(app.wanki.ui.StraightLineTest)
+12-29 18:07:44.938  5755  5776 I TestRunner: started: holdingStraightens(app.wanki.ui.StraightLineTest)
+12-29 18:07:47.229  5755  5755 D WankiInk: down type=2 enabled=true layer=false stylusActive=true
+12-29 18:07:47.235  5755  5755 D WankiInk: stroke start tool=2
+12-29 18:07:50.550  5755  5776 I TestRunner: finished: holdingStraightens(app.wanki.ui.StraightLineTest)
+12-29 18:07:50.551  5755  5776 I TestRunner: started: swipeTurnsPage(app.wanki.ui.StraightLineTest)
+12-29 18:07:52.828  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:52.830  5755  5755 D WankiInk: stroke start tool=1
+12-29 18:07:52.832  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:53.205  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:53.216  5755  5755 D WankiInk: stroke start tool=1
+12-29 18:07:53.218  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:53.877  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:53.879  5755  5755 D WankiInk: stroke start tool=1
+12-29 18:07:53.883  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:55.100  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:55.101  5755  5755 D WankiInk: stroke start tool=1
+12-29 18:07:55.110  5755  5755 D WankiInk: down type=1 enabled=true layer=true stylusActive=false
+12-29 18:07:56.497  5755  5776 I TestRunner: finished: swipeTurnsPage(app.wanki.ui.StraightLineTest)
+12-29 18:07:56.499  5755  5776 I TestRunner: started: coreScreensInEveryStyleAndMode(app.wanki.ui.StyleMatrixTest)
+12-29 18:08:35.625  5755  5776 I TestRunner: finished: coreScreensInEveryStyleAndMode(app.wanki.ui.StyleMatrixTest)
+12-29 18:08:35.653  5755  5776 I TestRunner: started: aCheckboxOnThePageTicks(app.wanki.ui.TextBlocksTest)
+12-29 18:08:37.848  5755  5776 I TestRunner: finished: aCheckboxOnThePageTicks(app.wanki.ui.TextBlocksTest)
+12-29 18:08:37.852  5755  5776 I TestRunner: started: keyboardShortcuts(app.wanki.ui.TextBlocksTest)
+12-29 18:08:40.841  5755  5776 I TestRunner: finished: keyboardShortcuts(app.wanki.ui.TextBlocksTest)
+12-29 18:08:40.842  5755  5776 I TestRunner: started: aFieldOfTheScreenKeepsItsKeys(app.wanki.ui.TextBlocksTest)
+12-29 18:08:43.102  5755  5776 I TestRunner: finished: aFieldOfTheScreenKeepsItsKeys(app.wanki.ui.TextBlocksTest)
+12-29 18:08:43.103  5755  5776 I TestRunner: started: theToolComesBackUnlessPinned(app.wanki.ui.TextBlocksTest)
+12-29 18:08:48.637  5755  5776 I TestRunner: finished: theToolComesBackUnlessPinned(app.wanki.ui.TextBlocksTest)
+12-29 18:08:48.663  5755  5776 I TestRunner: started: boldButtonAndKeys(app.wanki.ui.TextBlocksTest)
+12-29 18:08:52.474  5755  5776 I TestRunner: finished: boldButtonAndKeys(app.wanki.ui.TextBlocksTest)
+12-29 18:08:52.486  5755  5776 I TestRunner: started: aTickOnTheBlockBeingTypedStays(app.wanki.ui.TextBlocksTest)
+12-29 18:08:57.727  5755  5776 I TestRunner: finished: aTickOnTheBlockBeingTypedStays(app.wanki.ui.TextBlocksTest)
+12-29 18:08:57.734  5755  5776 I TestRunner: started: markdownWhileTyping(app.wanki.ui.TextBlocksTest)
+12-29 18:09:02.345  5755  5776 I TestRunner: finished: markdownWhileTyping(app.wanki.ui.TextBlocksTest)
+12-29 18:09:02.351  5755  5776 I TestRunner: started: aTypedPageGoesOnToTheNext(app.wanki.ui.TextBlocksTest)
+12-29 18:09:05.087  5755  5776 I TestRunner: finished: aTypedPageGoesOnToTheNext(app.wanki.ui.TextBlocksTest)
+12-29 18:09:05.130  5755  5776 I TestRunner: started: diaryUndoOnTakenDayShowsMessage(app.wanki.ui.TrashTest)
+12-29 18:09:08.297  5755  5776 I TestRunner: finished: diaryUndoOnTakenDayShowsMessage(app.wanki.ui.TrashTest)
+12-29 18:09:08.305  5755  5776 I TestRunner: started: deletedPageShowsNotebookAndNumber(app.wanki.ui.TrashTest)
+12-29 18:09:11.368  5755  5776 I TestRunner: finished: deletedPageShowsNotebookAndNumber(app.wanki.ui.TrashTest)
+12-29 18:09:11.378  5755  5776 I TestRunner: started: emptyTrash(app.wanki.ui.TrashTest)
+12-29 18:09:14.946  5755  5776 I TestRunner: finished: emptyTrash(app.wanki.ui.TrashTest)
+12-29 18:09:14.961  5755  5776 I TestRunner: started: deletedNotebookAppearsAndRestores(app.wanki.ui.TrashTest)
+12-29 18:09:18.051  5755  5776 I TestRunner: finished: deletedNotebookAppearsAndRestores(app.wanki.ui.TrashTest)
+12-29 18:09:18.060  5755  5776 I TestRunner: started: diaryMenuDeletesDayWithUndo(app.wanki.ui.TrashTest)
+12-29 18:09:21.143  5755  5776 I TestRunner: finished: diaryMenuDeletesDayWithUndo(app.wanki.ui.TrashTest)
+12-29 18:09:21.239  5755  5776 I TestRunner: started: daysLeftShown(app.wanki.ui.TrashTest)
+12-29 18:09:23.751  5755  5776 I TestRunner: finished: daysLeftShown(app.wanki.ui.TrashTest)
+12-29 18:09:23.755  5755  5776 I TestRunner: started: diaryDayDeleteAndRestore(app.wanki.ui.TrashTest)
+12-29 18:09:26.328  5755  5776 I TestRunner: finished: diaryDayDeleteAndRestore(app.wanki.ui.TrashTest)
+12-29 18:09:26.380  5755  5776 I TestRunner: started: purgeForeverAsksAndRemoves(app.wanki.ui.TrashTest)
+12-29 18:09:30.325  5755  5776 I TestRunner: finished: purgeForeverAsksAndRemoves(app.wanki.ui.TrashTest)
+12-29 18:09:30.328  5755  5776 I TestRunner: started: deletedEntryIsRestoredFromTheTrash(app.wanki.ui.TrashTest)
+12-29 18:09:32.948  5755  5776 I TestRunner: finished: deletedEntryIsRestoredFromTheTrash(app.wanki.ui.TrashTest)
+12-29 18:09:32.954  5755  5776 I TestRunner: started: diaryUndoOverReopenedDayShowsRestoredPage(app.wanki.ui.TrashTest)
+12-29 18:09:37.431  5755  5776 I TestRunner: finished: diaryUndoOverReopenedDayShowsRestoredPage(app.wanki.ui.TrashTest)
+12-29 18:09:37.432  5755  5776 I TestRunner: started: restoreOfTakenDayShowsMessage(app.wanki.ui.TrashTest)
+12-29 18:09:39.818  5755  5776 I TestRunner: finished: restoreOfTakenDayShowsMessage(app.wanki.ui.TrashTest)
+12-29 18:09:39.842  5755  5776 I TestRunner: started: deleteShowsSnackbarAndUndoRestores(app.wanki.ui.UndoSnackbarTest)
+12-29 18:09:42.212  5755  5776 I TestRunner: finished: deleteShowsSnackbarAndUndoRestores(app.wanki.ui.UndoSnackbarTest)
+12-29 18:09:42.218  5755  5776 I TestRunner: run finished: 367 tests, 14 failed, 0 ignored
+12-29 18:09:42.455  5742  5742 I AndroidRuntime: VM exiting with result code 0.
